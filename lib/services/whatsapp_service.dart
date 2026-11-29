@@ -214,4 +214,68 @@ _إدارة الحسابات - شركة إيليت جراند_
 
     openChat(context: context, phone: phone, message: message.trim());
   }
+
+  /// 5. إرسال خطاب إخلاء المسؤولية الطبية والجنائية والتحذير القانوني للعميل عند إنهاء الخدمة
+  static void shareLegalTerminationNotice({
+    required BuildContext context,
+    required String phone,
+    required String clientName,
+    String? patientName,
+    String? companyName,
+  }) {
+    final company = companyName?.trim().isNotEmpty == true ? companyName! : 'شركة إيليت للتمريض المنزلي والرعاية الصحية';
+    final message = '''
+*إخطار رسمي وإخلاء مسؤولية طبية وقانونية 📄⚖️*
+*صادر عن إدارة: $company*
+━━━━━━━━━━━━━━━━━━━
+السيد/ة المحترم/ة: *$clientName*
+تحية طيبة وبعد،،
+بناءً على طلبكم بإنهاء الخدمة التمريضية للمريض: *${patientName ?? clientName}*.
+
+⚠️ *تنويه وإخلاء مسؤولية قانوني في غاية الأهمية:*
+تُحيط إدارة الشركة سيادتكم علماً بأنه:
+١. *يُحظر تماماً التعامل المباشر أو تشغيل أي ممرض/ة من أطقم الشركة بدون عقد رسمي عبر إدارة الشركة*.
+٢. في حال استمرار أو تشغيل أي ممرض تابع لنا بشكل منفرد:
+   • *تسقط الشركة تماماً وتتبرأ من أي مسؤولية طبية، جنائية، أو مدنية* عن صحة وسلامة الحالة ومسار العلاج.
+   • لا تتحمل الشركة أي مسؤولية تجاه أي خطأ طبي، مضاعفات سريرية، أو وقائع فقد وسرقة لا قدر الله.
+   • يُعتبر ذلك مخالفة صريحة لبنود التعاقد ولوائح العمل المنظمة لحقوق الشركة.
+
+نسأل الله العظيم دوام الشفاء وتمام الصحة والعافية لمريضكم الكريم 🌸
+_إدارة الشؤون القانونية والمتابعة - ${company}_
+''';
+
+    openChat(context: context, phone: phone, message: message.trim());
+  }
+
+  /// 6. إنذار إداري ومواجهة فورية للممرض عند رصده جغرافياً بجوار حالة ملغاة (رادار التسريب)
+  static void shareNurseLeakageWarning({
+    required BuildContext context,
+    required String phone,
+    required String nurseName,
+    required String clientName,
+    required int distanceMeters,
+    String? companyName,
+  }) {
+    final company = companyName?.trim().isNotEmpty == true ? companyName! : 'شركة إيليت للتمريض المنزلي';
+    final nowFormatted = DateFormat('yyyy/MM/dd - hh:mm a').format(DateTime.now());
+
+    final message = '''
+*⚠️ إنذار إداري وتحذير قانوني عاجل ⚠️*
+*صادر عن إدارة المتابعة والرقابة - $company*
+━━━━━━━━━━━━━━━━━━━
+الزميل/ة: *$nurseName*
+بناءً على إحداثيات الرصد الجغرافي المسجلة بالنظام بتاريخ: *$nowFormatted*:
+
+تم رصد تواجدك جغرافياً على مسافة قريبة جداً (*$distanceMeters متر*) من النطاق السكني للحالة: *$clientName* (والتي تم إنهاء خدمتها رسمياً بالشركة).
+
+نُحيطك علماً بالآتي:
+١. يُحظر حظراً باتاً التعامل أو تقديم أي خدمات تمريضية مباشرة لأي حالة تم التعرف عليها عن طريق الشركة.
+٢. أي اتفاق فردي من وراء الشركة يُعرضك فوراً لتطبيق *الشرط الجزائي*، ومصادرة كافة المستحقات المالية، وحظر الكود الخاص بك وإدراجك بالقائمة السوداء لنقابة ومكاتب التمريض.
+٣. يرجى توضيح موقفك كتابياً لإدارة العمليات فور استلام هذه الرسالة.
+
+_إدارة المتابعة القانونية والرقابة الميدانية - ${company}_
+''';
+
+    openChat(context: context, phone: phone, message: message.trim());
+  }
 }

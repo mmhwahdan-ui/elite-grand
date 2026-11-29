@@ -25,6 +25,8 @@ import '../widgets/management_instructions_dialog.dart';
 import '../widgets/all_users_passwords_dialog.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
+import '../widgets/leakage_radar_dialog.dart';
+import '../widgets/leakage_radar_test_dialog.dart';
 import '../services/pwa_install_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -162,6 +164,39 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           actions: [
+            // Radar Alert Badge in AppBar (if active alerts exist)
+            if (provider.activeLeakageAlertsCount > 0)
+              InkWell(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const LeakageRadarDialog(),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.redAccent, width: 1.3),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.radar_rounded, size: 16, color: Colors.redAccent),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${provider.activeLeakageAlertsCount} إنذار تسريب!',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (provider.activeLeakageAlertsCount > 0) const SizedBox(width: 8),
+
             // Install App Button
             InkWell(
               onTap: () => PwaInstallService.handleInstallClick(context),
@@ -673,6 +708,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   showDialog(context: context, builder: (_) => const ManagementInstructionsDialog(isCaregiverView: false));
                 },
               ),
+              _buildActionTile(
+                icon: Icons.radar_rounded,
+                title: 'رادار كشف تسريب الحالات 🛰️',
+                color: provider.activeLeakageAlertsCount > 0 ? Colors.redAccent : const Color(0xFF38BDF8),
+                badgeText: provider.activeLeakageAlertsCount > 0 ? '${provider.activeLeakageAlertsCount} إنذار' : 'نشط ✓',
+                badgeColor: provider.activeLeakageAlertsCount > 0 ? Colors.redAccent : const Color(0xFF00D09C),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const LeakageRadarDialog());
+                },
+              ),
+              _buildActionTile(
+                icon: Icons.science_outlined,
+                title: 'مختبر اختبار الرادار 🧪',
+                color: const Color(0xFFA855F7),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const LeakageRadarTestDialog());
+                },
+              ),
               if (provider.canManagePermissions || provider.isManager) ...[
                 _buildNavTile(
                   index: 8,
@@ -853,6 +908,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required String title,
     required Color color,
+    String? badgeText,
+    Color? badgeColor,
     required VoidCallback onTap,
   }) {
     return Padding(
@@ -877,6 +934,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              if (badgeText != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: (badgeColor ?? color).withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: (badgeColor ?? color).withOpacity(0.4), width: 0.8),
+                  ),
+                  child: Text(
+                    badgeText,
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: badgeColor ?? color,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

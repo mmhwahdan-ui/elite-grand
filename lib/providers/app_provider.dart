@@ -19,6 +19,7 @@ import '../models/chat_message_model.dart';
 import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
 import '../models/settlement_report_model.dart';
+import '../models/leakage_alert_model.dart';
 import '../services/storage_service.dart';
 import '../services/cloud_sync_service.dart';
 
@@ -54,6 +55,9 @@ class AppProvider extends ChangeNotifier {
   int _unreadNotificationCount = 0;
   bool _soundAlertsEnabled = true;
 
+  List<LeakageAlertModel> _leakageAlerts = [];
+  final Set<String> _knownLeakageAlertIds = {};
+
   bool _isLoading = false;
   String? _statusMessage;
   String _companyName = 'إيليت هوم كير';
@@ -74,6 +78,9 @@ class AppProvider extends ChangeNotifier {
   String get companyName => _companyName;
   String get companySubtitle => _companySubtitle;
   String? get companyLogoUrl => _companyLogoUrl;
+  List<LeakageAlertModel> get leakageAlerts => List.unmodifiable(_leakageAlerts);
+  List<LeakageAlertModel> get activeLeakageAlerts => _leakageAlerts.where((a) => !a.isDismissed).toList();
+  int get activeLeakageAlertsCount => activeLeakageAlerts.length;
   List<UserModel> get users => List.unmodifiable(_users);
   List<ClientModel> get clients => List.unmodifiable(_clients);
   List<PaymentModel> get payments => List.unmodifiable(_payments);
@@ -762,6 +769,10 @@ class AppProvider extends ChangeNotifier {
     for (final i in _managementInstructions) {
       _knownInstructionIds.add(i.id);
     }
+    _leakageAlerts = storageService.loadLeakageAlerts();
+    for (final a in _leakageAlerts) {
+      _knownLeakageAlertIds.add(a.id);
+    }
 
     // تنظيف أي إحداثيات موقع قديمة التُقطت بالخطأ من أجهزة الإدارة أثناء المعاينة والتجارب
     for (var i = 0; i < _caregivers.length; i++) {
@@ -835,6 +846,169 @@ class AppProvider extends ChangeNotifier {
     _companySubtitle = subtitle.trim().isEmpty ? 'تمريض منزلي ورعاية صحية متكاملة' : subtitle.trim();
     _companyLogoUrl = (logoUrl != null && logoUrl.trim().isNotEmpty) ? logoUrl.trim() : null;
     await storageService.saveCompanyInfo(_companyName, _companySubtitle, _companyLogoUrl);
+    notifyListeners();
+  }
+
+  // ==========================================
+  // رادار كشف اشتباه تسريب الحالات (Leakage Radar)
+  // ==========================================
+
+  /// رادار فحص اشتباه تسريب الحالات المنهية (Geofence Collision Radar)
+  Future<List<LeakageAlertModel>> runLeakageRadarScan() async {
+    final now = DateTime.now();
+    final terminatedClients = _clients.where((c) {
+      return c.status == 'stopped_by_accountant' ||
+          c.status == 'completed' ||
+          (c.endDate != null && c.endDate!.isBefore(now));
+    }).toList();
+
+    final List<LeakageAlertModel> newAlerts = [];
+
+    for (final client in terminatedClients) {
+      double? clientLat;
+      double? clientLon;
+
+      final clientShifts = _serviceDays.where((d) => d.clientId == client.id && d.checkInLatitude != null).toList();
+      if (clientShifts.isNotEmpty) {
+        clientLat = clientShifts.last.checkInLatitude;
+        clientLon = clientShifts.last.checkInLongitude;
+      }
+
+      if (clientLat == null || clientLon == null) {
+        continue;
+      }
+
+      for (final caregiver in _caregivers) {
+        if (caregiver.lastLatitude == null || caregiver.lastLongitude == null) continue;
+
+        final distance = LeakageAlertModel.calculateDistanceMeters(
+          clientLat,
+          clientLon,
+          caregiver.lastLatitude!,
+          caregiver.lastLongitude!,
+        );
+
+        if (distance <= 1000) {
+          final alertId = 'leak_${client.id}_${caregiver.id}_${now.day}_${now.month}';
+          final existing = _leakageAlerts.where((a) => a.id == alertId);
+          final suspicion = distance <= 300 ? 'critical' : (distance <= 600 ? 'high' : 'medium');
+
+          if (existing.isEmpty) {
+            final alert = LeakageAlertModel(
+              id: alertId,
+              clientId: client.id,
+              clientName: client.name,
+              clientAddress: client.address,
+              clientTerminatedAt: client.endDate ?? client.updatedAt,
+              nurseId: caregiver.id,
+              nurseName: caregiver.name,
+              nursePhone: caregiver.phone,
+              clientLatitude: clientLat,
+              clientLongitude: clientLon,
+              nurseLatitude: caregiver.lastLatitude!,
+              nurseLongitude: caregiver.lastLongitude!,
+              distanceMeters: distance,
+              detectedAt: now,
+              suspicionLevel: suspicion,
+            );
+            _leakageAlerts.insert(0, alert);
+            _knownLeakageAlertIds.add(alertId);
+            newAlerts.add(alert);
+          }
+        }
+      }
+    }
+
+    if (newAlerts.isNotEmpty) {
+      await storageService.saveLeakageAlerts(_leakageAlerts);
+      SoundService.playNotificationSound('admin_message');
+      notifyListeners();
+    }
+
+    return newAlerts;
+  }
+
+  /// أداة محاكاة واختبار الرادار (Simulation & Testing Tool)
+  Future<LeakageAlertModel> simulateLeakagePing({
+    required ClientModel client,
+    required CaregiverModel caregiver,
+    required double simulatedDistanceMeters,
+  }) async {
+    final now = DateTime.now();
+
+    double clientLat = 30.0500;
+    double clientLon = 31.3300;
+
+    final clientShifts = _serviceDays.where((d) => d.clientId == client.id && d.checkInLatitude != null).toList();
+    if (clientShifts.isNotEmpty) {
+      clientLat = clientShifts.last.checkInLatitude!;
+      clientLon = clientShifts.last.checkInLongitude!;
+    }
+
+    // 1 degree latitude ≈ 111,000 meters
+    final latOffset = (simulatedDistanceMeters / 111000.0);
+    final nurseLat = clientLat + latOffset;
+    final nurseLon = clientLon;
+
+    final suspicion = simulatedDistanceMeters <= 300 ? 'critical' : (simulatedDistanceMeters <= 600 ? 'high' : 'medium');
+    final alertId = 'sim_${DateTime.now().millisecondsSinceEpoch}';
+
+    final alert = LeakageAlertModel(
+      id: alertId,
+      clientId: client.id,
+      clientName: client.name,
+      clientAddress: client.address,
+      clientTerminatedAt: client.endDate ?? DateTime.now().subtract(const Duration(days: 3)),
+      nurseId: caregiver.id,
+      nurseName: caregiver.name,
+      nursePhone: caregiver.phone,
+      clientLatitude: clientLat,
+      clientLongitude: clientLon,
+      nurseLatitude: nurseLat,
+      nurseLongitude: nurseLon,
+      distanceMeters: simulatedDistanceMeters,
+      detectedAt: now,
+      suspicionLevel: suspicion,
+      notes: 'تم رصده عبر محاكاة اختبار الرادار التجريبي 🧪',
+    );
+
+    _leakageAlerts.insert(0, alert);
+    _knownLeakageAlertIds.add(alertId);
+    await storageService.saveLeakageAlerts(_leakageAlerts);
+
+    final cIdx = _caregivers.indexWhere((c) => c.id == caregiver.id);
+    if (cIdx != -1) {
+      _caregivers[cIdx] = _caregivers[cIdx].copyWith(
+        lastLatitude: nurseLat,
+        lastLongitude: nurseLon,
+        lastLocationAccuracy: 10.0,
+        lastLocationUpdate: now,
+        lastLocationSource: 'simulation_test',
+      );
+      await storageService.saveCaregivers(_caregivers);
+    }
+
+    SoundService.playNotificationSound('admin_message');
+    notifyListeners();
+    return alert;
+  }
+
+  Future<void> dismissLeakageAlert(String alertId, {String? notes}) async {
+    final idx = _leakageAlerts.indexWhere((a) => a.id == alertId);
+    if (idx != -1) {
+      _leakageAlerts[idx] = _leakageAlerts[idx].copyWith(
+        isDismissed: true,
+        notes: notes ?? 'تمت المراجعة والتحقق من الإدارة',
+      );
+      await storageService.saveLeakageAlerts(_leakageAlerts);
+      notifyListeners();
+    }
+  }
+
+  Future<void> clearAllLeakageAlerts() async {
+    _leakageAlerts.clear();
+    _knownLeakageAlertIds.clear();
+    await storageService.saveLeakageAlerts(_leakageAlerts);
     notifyListeners();
   }
 

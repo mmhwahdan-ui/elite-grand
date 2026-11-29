@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../services/whatsapp_service.dart';
 
 class StopServiceDialog extends StatefulWidget {
   final ClientModel client;
@@ -19,6 +20,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
   String _selectedReason = 'تعثر العميل في سداد المستحقات';
   late TextEditingController _customReasonController;
   bool _isDefaulting = true;
+  bool _sendLegalNotice = true;
 
   final List<String> _commonReasons = [
     'تعثر العميل في سداد المستحقات',
@@ -204,6 +206,30 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                     hintText: 'مثال: تم الاتصال بأهل المريض لإبلاغهم بوقف الخدمة لحين السداد',
                   ),
                 ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade50,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.amber.shade300),
+                  ),
+                  child: CheckboxListTile(
+                    value: _sendLegalNotice,
+                    onChanged: (val) => setState(() => _sendLegalNotice = val ?? false),
+                    title: const Text(
+                      'إرسال خطاب إخلاء المسؤولية والتحذير القانوني للعميل عبر واتساب 📄',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                    ),
+                    subtitle: const Text(
+                      'لحماية حقوق الشركة ومنع الممرض من الاتفاق المباشر مع الحالة من وراء الشركة',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFFB45309)),
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                ),
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -233,10 +259,19 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                           );
 
                           if (context.mounted) {
+                            if (_sendLegalNotice) {
+                              WhatsAppService.shareLegalTerminationNotice(
+                                context: context,
+                                phone: widget.client.phone,
+                                clientName: widget.client.name,
+                                companyName: provider.companyName,
+                              );
+                            }
+
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم إنهاء الخدمة وتجميد المستحقات', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم إنهاء الخدمة وتفعيل رقابة الرادار ضد التسريب 🛡️', style: TextStyle(fontFamily: 'Cairo')),
                                 backgroundColor: AppTheme.redDebt,
                               ),
                             );

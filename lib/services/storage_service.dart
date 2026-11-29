@@ -13,6 +13,7 @@ import '../models/caregiver_model.dart';
 import '../models/chat_message_model.dart';
 import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
+import '../models/leakage_alert_model.dart';
 
 class StorageService {
   static const String _keyUsers = 'eg_users_data';
@@ -39,6 +40,7 @@ class StorageService {
   static const String _keyCompanyName = 'eg_company_name';
   static const String _keyCompanySubtitle = 'eg_company_subtitle';
   static const String _keyCompanyLogoUrl = 'eg_company_logo_url';
+  static const String _keyLeakageAlerts = 'eg_leakage_alerts_data';
 
   final SharedPreferences prefs;
 
@@ -462,5 +464,24 @@ class StorageService {
 
   Future<void> savePendingOfflineSync(bool value) async {
     await prefs.setBool(_keyPendingOfflineSync, value);
+  }
+
+  // Leakage Radar Alerts (إنذارات رادار اشتباه تسريب الحالات)
+  List<LeakageAlertModel> loadLeakageAlerts() {
+    final jsonStr = prefs.getString(_keyLeakageAlerts);
+    if (jsonStr == null || jsonStr.isEmpty) {
+      return [];
+    }
+    try {
+      final List decoded = jsonDecode(jsonStr);
+      return decoded.map((item) => LeakageAlertModel.fromJson(Map<String, dynamic>.from(item))).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveLeakageAlerts(List<LeakageAlertModel> list) async {
+    final data = list.map((a) => a.toJson()).toList();
+    await prefs.setString(_keyLeakageAlerts, jsonEncode(data));
   }
 }

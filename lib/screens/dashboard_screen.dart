@@ -4,7 +4,6 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
 import '../models/client_model.dart';
 import '../models/service_day_model.dart';
-import '../theme/app_theme.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
@@ -14,6 +13,8 @@ import 'case_offers_screen.dart';
 import 'team_chat_screen.dart';
 import 'caregivers_screen.dart';
 import 'weekly_monthly_settlement_screen.dart';
+import '../widgets/leakage_radar_dialog.dart';
+import '../widgets/leakage_radar_test_dialog.dart';
 
 class DashboardScreen extends StatelessWidget {
   final void Function(int tabIndex)? onNavigateTab;
@@ -73,6 +74,12 @@ class DashboardScreen extends StatelessWidget {
               // 1. Executive Welcome & Branding Hero Card
               _buildBrandingHeroCard(context, provider, todayFormatted, isMobile),
               const SizedBox(height: 16),
+
+              // Radar Threat Banner if any active alerts detected
+              if (provider.activeLeakageAlerts.isNotEmpty) ...[
+                _buildLeakageRadarAlertBanner(context, provider, isMobile),
+                const SizedBox(height: 16),
+              ],
 
               // 2. Windows Grid (شبابيك موقف العمل كاملاً)
               _buildWindowsGrid(
@@ -538,6 +545,39 @@ class DashboardScreen extends StatelessWidget {
                 );
               },
             ),
+
+            // Window 7: رادار كشف تسريب الحالات 🛰️
+            _buildWindowCard(
+              title: 'رادار كشف تسريب الحالات 🛰️',
+              badge: provider.activeLeakageAlerts.isNotEmpty
+                  ? '${provider.activeLeakageAlerts.length} اشتباه نشط ⚠️'
+                  : 'الحماية فعالة ✓',
+              badgeColor: provider.activeLeakageAlerts.isNotEmpty
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF059669),
+              icon: Icons.radar_rounded,
+              iconColor: provider.activeLeakageAlerts.isNotEmpty
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF0D9488),
+              primaryStat: provider.activeLeakageAlerts.isNotEmpty
+                  ? '${provider.activeLeakageAlerts.length} إنذار'
+                  : '0 تسريب',
+              primaryLabel: 'مراقبة جغرافية للحالات المنهية',
+              subStats: [
+                'المراقب: ${provider.clients.where((c) => c.status == "stopped").length} حالة منهية',
+                'مختبر المحاكاة: جاهز 🧪',
+              ],
+              actionLabel: '🛰️ فحص الرادار ومختبر الاختبار',
+              actionColor: provider.activeLeakageAlerts.isNotEmpty
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF0D9488),
+              onAction: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const LeakageRadarDialog(),
+                );
+              },
+            ),
           ],
         );
       },
@@ -936,6 +976,18 @@ class DashboardScreen extends StatelessWidget {
                 color: const Color(0xFF9A7444),
                 onTap: () => showDialog(context: context, builder: (_) => const EditCompanyDialog()),
               ),
+              _buildLaunchpadPill(
+                icon: Icons.radar_rounded,
+                label: 'رادار كشف التسريب 🛰️',
+                color: const Color(0xFFDC2626),
+                onTap: () => showDialog(context: context, builder: (_) => const LeakageRadarDialog()),
+              ),
+              _buildLaunchpadPill(
+                icon: Icons.science_outlined,
+                label: 'مختبر اختبار الرادار 🧪',
+                color: const Color(0xFF7C3AED),
+                onTap: () => showDialog(context: context, builder: (_) => const LeakageRadarTestDialog()),
+              ),
             ],
           ),
         ],
@@ -967,6 +1019,110 @@ class DashboardScreen extends StatelessWidget {
             Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: color)),
           ],
         ),
+      ),
+    );
+  }
+
+  // Leakage Radar Alert Banner
+  Widget _buildLeakageRadarAlertBanner(BuildContext context, AppProvider provider, bool isMobile) {
+    final count = provider.activeLeakageAlerts.length;
+    final firstAlert = provider.activeLeakageAlerts.first;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF991B1B), Color(0xFFDC2626)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.red.withOpacity(0.3),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.radar_rounded, color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'رادار الأمان: اشتباه تسريب حالة ($count)',
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${firstAlert.distanceMeters.toStringAsFixed(0)} متر',
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.amberAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  'تم رصد تواجد الممرض (${firstAlert.nurseName}) بالقرب من العميل (${firstAlert.clientName}) المنتهي حسابه!',
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: Colors.white70,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => const LeakageRadarDialog(),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF991B1B),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text(
+              'فتح الرادار 🛰️',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
       ),
     );
   }
