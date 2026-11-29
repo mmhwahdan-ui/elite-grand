@@ -9,6 +9,7 @@ import '../widgets/nurse_account_dialog.dart';
 import '../widgets/management_instructions_dialog.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
+import '../services/sms_service.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'nurse_portal_screen.dart';
 
@@ -1631,6 +1632,18 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     context: context,
                     phone: caregiver.phone,
                     message: 'مرحباً زميلنا/تنا ${caregiver.name}، بخصوص جدول العمل بإيليت جراند:',
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.video_library_rounded, color: Color(0xFFD97706)),
+                title: const Text('إرسال فيديو شرح التطبيق عبر واتساب 🎥', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: const Text('شرح فيديو لطريقة الدخول، متابعة الحسابات، طلب الفرص، وتثبيت التطبيق', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  SmsService.sendTutorialViaWhatsApp(
+                    phone: caregiver.phone,
+                    nurseName: caregiver.name,
                   );
                 },
               ),

@@ -992,6 +992,42 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               },
             ),
 
+            // Video Tutorial Button for Nurses
+            InkWell(
+              onTap: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.amber, width: 1.3),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.play_circle_fill_rounded,
+                      size: 16,
+                      color: Colors.amber,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'فيديو الشرح 🎥',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Cairo',
+                        color: Colors.amber,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+
             // Install App Capsule Button for Nurses
             InkWell(
               onTap: () => PwaInstallService.handleInstallClick(context),
@@ -3013,6 +3049,22 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 backgroundColor: const Color(0xFF0D9488),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Video Tutorial Button in Blocking View
+            OutlinedButton.icon(
+              onPressed: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
+              icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: Colors.amber),
+              label: const Text(
+                'مشاهدة فيديو شرح البرنامج وتثبيته 🎥',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.amber),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.amber),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),

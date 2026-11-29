@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../services/sms_service.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 
 class NurseAccountDialog extends StatefulWidget {
@@ -200,6 +201,17 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
         ),
       );
     }
+  }
+
+  void _handleSendTutorialWhatsApp() {
+    SmsService.sendTutorialViaWhatsApp(
+      phone: widget.caregiver.phone,
+      nurseName: widget.caregiver.name,
+    );
+  }
+
+  void _handleOpenTutorial() {
+    LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html');
   }
 
   @override
@@ -473,6 +485,36 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Video Tutorial Actions Row
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: widget.caregiver.phone.trim().isNotEmpty ? _handleSendTutorialWhatsApp : null,
+                              icon: const Icon(Icons.video_library_rounded, size: 16, color: Color(0xFFD97706)),
+                              label: const Text('إرسال فيديو الشرح بالواتساب 🎥', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: Color(0xFFD97706)),
+                                padding: const EdgeInsets.symmetric(vertical: 9),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: _handleOpenTutorial,
+                            icon: const Icon(Icons.open_in_new_rounded, size: 15, color: Colors.indigo),
+                            label: const Text('معاينة الفيديو 👀', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.indigo)),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Colors.indigo),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                           ),
                         ],

@@ -143,6 +143,11 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
+              icon: const Icon(Icons.play_circle_fill_rounded, size: 15, color: Colors.amber),
+              label: const Text('فيديو الشرح 🎥', style: TextStyle(fontFamily: 'Cairo', color: Colors.amber, fontSize: 11, fontWeight: FontWeight.bold)),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(c),
               child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
@@ -326,6 +331,15 @@ class _LoginScreenState extends State<LoginScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
+                      icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.amber, size: 18),
+                      label: const Text(
+                        'فيديو شرح استخدام وتثبيت البرنامج لمقدمي الخدمة 🎥',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.amber, fontWeight: FontWeight.bold),
+                      ),
+                    ),
                     const SizedBox(height: 16),
 
                     // Cloud Sync indicator footer
