@@ -78,7 +78,13 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       _hasRecordedLoginPresence = true;
 
       final loc = await LocationService.getCurrentLocation();
-      if (loc != null && loc.isSuccess && loc.latitude != 0.0 && loc.longitude != 0.0 && mounted) {
+      final hasValidLoc = loc != null &&
+          loc.isSuccess &&
+          loc.latitude != 0.0 &&
+          loc.longitude != 0.0 &&
+          loc.latitude.abs() > 0.001;
+
+      if (hasValidLoc && mounted) {
         await provider.recordCaregiverOnlinePing(
           caregiverId: caregiver.id,
           latitude: loc.latitude,
@@ -87,11 +93,11 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           isLoginEvent: isFirstEntrance,
         );
       } else if (isFirstEntrance && mounted) {
-        // إذا لم يكن GPS مفعل، وثق الدخول بالوقت
+        // إذا لم يكن GPS مفعل أو لم يمنح الإذن في الهاتف، وثق الدخول بالوقت بدون إحداثيات وهمية (0,0)
         await provider.recordCaregiverOnlinePing(
           caregiverId: caregiver.id,
-          latitude: caregiver.lastLatitude ?? 0.0,
-          longitude: caregiver.lastLongitude ?? 0.0,
+          latitude: (caregiver.lastLatitude != null && caregiver.lastLatitude != 0.0) ? caregiver.lastLatitude : null,
+          longitude: (caregiver.lastLongitude != null && caregiver.lastLongitude != 0.0) ? caregiver.lastLongitude : null,
           accuracy: caregiver.lastLocationAccuracy,
           isLoginEvent: true,
         );
@@ -1085,6 +1091,33 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 ),
               ),
             ],
+
+            // GPS Guidance Banner for Nurse if GPS is not detected yet
+            if (!provider.isImpersonating && (caregiver != null && !caregiver.hasLocation))
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFFBEB),
+                  border: Border(bottom: BorderSide(color: Color(0xFFFDE68A), width: 1)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_off_rounded, color: Color(0xFFD97706), size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '💡 لم يتم تفعيل الـ GPS بعد. يُرجى السماح للمتصفح بالوصول لموقعك لتوثيق حضورك للإدارة بدقة.',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _pingNurseLocation(),
+                      icon: const Icon(Icons.my_location_rounded, size: 14, color: Color(0xFFD97706)),
+                      label: const Text('تفعيل وتحديث الموقع 📍', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                    ),
+                  ],
+                ),
+              ),
 
             // Pending Offline Sync Alert
             if (provider.hasPendingOfflineSync)

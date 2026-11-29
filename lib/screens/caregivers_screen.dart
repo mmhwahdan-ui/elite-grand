@@ -759,22 +759,22 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                       margin: const EdgeInsets.only(bottom: 10),
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF0FDF4),
+                                        color: caregiver.hasLoginLocation ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
                                         borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: const Color(0xFF86EFAC)),
+                                        border: Border.all(color: caregiver.hasLoginLocation ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A)),
                                       ),
                                       child: Row(
                                         children: [
-                                          const Icon(Icons.login_rounded, size: 16, color: Color(0xFF16A34A)),
+                                          Icon(Icons.login_rounded, size: 16, color: caregiver.hasLoginLocation ? const Color(0xFF16A34A) : const Color(0xFFD97706)),
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: Text(
-                                              'آخر دخول للنظام: ${caregiver.lastLoginAt != null ? DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(caregiver.lastLoginAt!) : "مسجل"} ${caregiver.hasLoginLocation ? "(بالموقع الجغرافي 📍)" : ""}',
-                                              style: const TextStyle(
+                                              'آخر دخول للنظام: ${caregiver.lastLoginAt != null ? DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(caregiver.lastLoginAt!) : "مسجل"} ${caregiver.hasLoginLocation ? "(بالموقع الجغرافي 📍)" : "(بدون إذن GPS ⚠️)"}',
+                                              style: TextStyle(
                                                 fontFamily: 'Cairo',
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.bold,
-                                                color: Color(0xFF15803D),
+                                                color: caregiver.hasLoginLocation ? const Color(0xFF15803D) : const Color(0xFF92400E),
                                               ),
                                               overflow: TextOverflow.ellipsis,
                                             ),

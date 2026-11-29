@@ -5075,8 +5075,8 @@ class AppProvider extends ChangeNotifier {
   /// تسجيل نبض التواجد الحي وتسجيل الدخول وموقع مقدم الخدمة
   Future<void> recordCaregiverOnlinePing({
     required String caregiverId,
-    required double latitude,
-    required double longitude,
+    double? latitude,
+    double? longitude,
     double? accuracy,
     bool isLoginEvent = false,
   }) async {
@@ -5085,33 +5085,48 @@ class AppProvider extends ChangeNotifier {
       final now = DateTime.now();
       final current = _caregivers[idx];
 
+      final bool hasValidGps = latitude != null &&
+          longitude != null &&
+          latitude != 0.0 &&
+          longitude != 0.0 &&
+          latitude.abs() > 0.001;
+
       _caregivers[idx] = current.copyWith(
         lastSeenOnline: now,
-        lastLatitude: latitude,
-        lastLongitude: longitude,
-        lastLocationAccuracy: accuracy,
-        lastLocationUpdate: now,
-        lastLocationSource: 'nurse_phone',
+        lastLatitude: hasValidGps ? latitude : (current.lastLatitude != 0.0 ? current.lastLatitude : null),
+        lastLongitude: hasValidGps ? longitude : (current.lastLongitude != 0.0 ? current.lastLongitude : null),
+        lastLocationAccuracy: hasValidGps ? accuracy : current.lastLocationAccuracy,
+        lastLocationUpdate: hasValidGps ? now : current.lastLocationUpdate,
+        lastLocationSource: hasValidGps ? 'nurse_phone' : current.lastLocationSource,
         lastLoginAt: isLoginEvent ? now : (current.lastLoginAt ?? now),
-        lastLoginLatitude: isLoginEvent ? latitude : (current.lastLoginLatitude ?? latitude),
-        lastLoginLongitude: isLoginEvent ? longitude : (current.lastLoginLongitude ?? longitude),
-        lastLoginAccuracy: isLoginEvent ? accuracy : (current.lastLoginAccuracy ?? accuracy),
+        lastLoginLatitude: (isLoginEvent && hasValidGps)
+            ? latitude
+            : (current.lastLoginLatitude != 0.0 ? current.lastLoginLatitude : null),
+        lastLoginLongitude: (isLoginEvent && hasValidGps)
+            ? longitude
+            : (current.lastLoginLongitude != 0.0 ? current.lastLoginLongitude : null),
+        lastLoginAccuracy: (isLoginEvent && hasValidGps)
+            ? accuracy
+            : current.lastLoginAccuracy,
       );
 
       await storageService.saveCaregivers(_caregivers);
 
       if (isLoginEvent) {
         await _logAction(
-          title: 'دخول مقدم خدمة للنظام 📲',
-          description: 'قام مقدم الخدمة (${current.name} - كود: ${current.code}) بالدخول على النظام وتوثيق موقعه الجغرافي 📍',
+          title: hasValidGps ? 'دخول مقدم خدمة للنظام 📲' : 'دخول مقدم خدمة (بدون إذن GPS) 📱',
+          description: hasValidGps
+              ? 'قام مقدم الخدمة (${current.name} - كود: ${current.code}) بالدخول على النظام وتوثيق موقعه الجغرافي 📍'
+              : 'قام مقدم الخدمة (${current.name} - كود: ${current.code}) بالدخول على النظام من هاتفه دون السماح بالتقاط إحداثيات GPS ⚠️',
           actionType: 'nurse_login',
           metadata: {
             'caregiverId': caregiverId,
             'caregiverName': current.name,
             'caregiverCode': current.code,
-            'latitude': latitude,
-            'longitude': longitude,
-            'accuracy': accuracy,
+            'hasGps': hasValidGps,
+            if (hasValidGps) 'latitude': latitude,
+            if (hasValidGps) 'longitude': longitude,
+            if (hasValidGps) 'accuracy': accuracy,
             'loginAt': now.toIso8601String(),
           },
         );

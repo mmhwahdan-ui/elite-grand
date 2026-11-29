@@ -80,7 +80,12 @@ class CaregiverModel {
   })  : createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
-  bool get hasLocation => lastLatitude != null && lastLongitude != null;
+  bool get hasLocation =>
+      lastLatitude != null &&
+      lastLongitude != null &&
+      lastLatitude != 0.0 &&
+      lastLongitude != 0.0 &&
+      lastLatitude!.abs() > 0.001;
   String? get locationMapsUrl => hasLocation ? 'https://www.google.com/maps?q=$lastLatitude,$lastLongitude' : null;
 
   /// هل مقدم الخدمة متواجد أونلاين على النظام حالياً (خلال آخر 15 دقيقة)
@@ -90,7 +95,12 @@ class CaregiverModel {
   }
 
   /// هل يتوفر موقع موثق لتسجيل الدخول
-  bool get hasLoginLocation => lastLoginLatitude != null && lastLoginLongitude != null;
+  bool get hasLoginLocation =>
+      lastLoginLatitude != null &&
+      lastLoginLongitude != null &&
+      lastLoginLatitude != 0.0 &&
+      lastLoginLongitude != 0.0 &&
+      lastLoginLatitude!.abs() > 0.001;
   String? get loginLocationMapsUrl => hasLoginLocation ? 'https://www.google.com/maps?q=$lastLoginLatitude,$lastLoginLongitude' : null;
 
   bool get hasVerifiedNurseLocation =>
