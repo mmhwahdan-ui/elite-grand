@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-11-29T09:03:39.012Z",
+  "lastUpdated": "2026-11-29T09:56:00.908Z",
   "deletedIds": [
     "client_101",
     "client_102",
@@ -662,6 +662,36 @@
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
       "updatedAt": "2026-11-28T11:19:41.322"
+    },
+    {
+      "activeWeekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "address": "7 شارع الراعي متفرع من العزيز بالله - الزيتون",
+      "createdAt": "2026-11-29T11:25:54.734",
+      "createdBy": "wahdan",
+      "dailyPrice": 500,
+      "daysPerWeek": 7,
+      "healthCondition": "مسن",
+      "id": "cli_5491b50c",
+      "isExistingClient": false,
+      "name": "مصطفى وهدان",
+      "notes": "",
+      "nurseAssigned": "شيماء حسن الحاكم",
+      "nurseDailyPrice": 300,
+      "openingBalance": 0,
+      "phone": "01271176662",
+      "serviceScheduleType": "all_week",
+      "serviceType": "hours24",
+      "settlementFrequency": "weekly",
+      "status": "ready_to_start",
+      "updatedAt": "2026-11-29T11:25:54.734"
     }
   ],
   "payments": [],
@@ -835,6 +865,26 @@
       "nursePrice": 700,
       "recordedBy": "wahdan",
       "shiftType": "hours24"
+    },
+    {
+      "checkInAccuracy": 15.093999862670898,
+      "checkInAt": "2026-11-29T11:37:28.684",
+      "checkInLatitude": 30.0999917,
+      "checkInLongitude": 31.3130969,
+      "clientId": "cli_5491b50c",
+      "clientName": "مصطفى وهدان",
+      "clientPrice": 500,
+      "createdAt": "2026-11-29T11:37:28.691",
+      "date": "2026-11-29T11:37:24.702",
+      "endTime": "08:00 م",
+      "hoursCount": 12,
+      "id": "day_a1f981f1",
+      "notes": "",
+      "nurseName": "شيماء حسن الحاكم",
+      "nursePrice": 300,
+      "recordedBy": "CG-001",
+      "shiftType": "hours24",
+      "startTime": "11:37 AM"
     }
   ],
   "nurseTransactions": [],
@@ -1295,7 +1345,12 @@
       "rating": 5,
       "residenceArea": "",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T09:48:36.872Z",
+      "lastLatitude": 30.0999917,
+      "lastLongitude": 31.3130969,
+      "lastLocationAccuracy": 15,
+      "lastLocationUpdate": "2026-11-29T11:37:28.684Z",
+      "lastLocationSource": "shift_checkin"
     },
     {
       "address": "عشما مركز الشهداء المنوفيه",

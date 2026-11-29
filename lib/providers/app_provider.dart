@@ -788,21 +788,7 @@ class AppProvider extends ChangeNotifier {
     }
 
     // مزامنة إحداثيات الـ GPS لمقدمي الخدمة من آخر وردية تم تسجيلها جغرافياً من هاتف الممرض
-    for (var i = 0; i < _caregivers.length; i++) {
-      if (_caregivers[i].lastLatitude == null) {
-        final withLoc = _serviceDays.where((d) => isNurseNameMatch(d.nurseName, _caregivers[i].name) && d.checkInLatitude != null).toList();
-        if (withLoc.isNotEmpty) {
-          final latest = withLoc.first;
-          _caregivers[i] = _caregivers[i].copyWith(
-            lastLatitude: latest.checkInLatitude,
-            lastLongitude: latest.checkInLongitude,
-            lastLocationAccuracy: latest.checkInAccuracy,
-            lastLocationUpdate: latest.checkInAt ?? latest.createdAt,
-            lastLocationSource: 'shift_checkin',
-          );
-        }
-      }
-    }
+    _syncCaregiverLocationsFromServiceDays();
     storageService.saveCaregivers(_caregivers);
 
     // Ensure administrative default users have 123 as password if not set
@@ -2680,6 +2666,7 @@ class AppProvider extends ChangeNotifier {
             cgMap[c.id] = c;
           }
           _caregivers = cgMap.values.toList();
+          _syncCaregiverLocationsFromServiceDays();
           await storageService.saveCaregivers(_caregivers);
         }
         if (result.caseOffers != null) {
@@ -5010,7 +4997,61 @@ class AppProvider extends ChangeNotifier {
         lastLocationSource: source,
       );
       await storageService.saveCaregivers(_caregivers);
+      await _persistAndSync();
       notifyListeners();
+    }
+  }
+
+  /// الحصول على بيانات مقدم الخدمة مدمجة مع آخر إحداثيات GPS مسجلة له من الورديات
+  CaregiverModel getEffectiveCaregiver(CaregiverModel caregiver) {
+    if (caregiver.hasLocation) return caregiver;
+    final withLoc = _serviceDays
+        .where((d) => isNurseNameMatch(d.nurseName, caregiver.name) && d.hasGpsCheckIn)
+        .toList()
+      ..sort((a, b) => (b.checkInAt ?? b.date).compareTo(a.checkInAt ?? a.date));
+
+    if (withLoc.isNotEmpty) {
+      final latest = withLoc.first;
+      return caregiver.copyWith(
+        lastLatitude: latest.checkInLatitude,
+        lastLongitude: latest.checkInLongitude,
+        lastLocationAccuracy: latest.checkInAccuracy,
+        lastLocationUpdate: latest.checkInAt ?? latest.createdAt,
+        lastLocationSource: 'shift_checkin',
+      );
+    }
+    return caregiver;
+  }
+
+  /// مزامنة إحداثيات الـ GPS لمقدمي الخدمة من آخر وردية تم تسجيلها جغرافياً من هاتف الممرض
+  void _syncCaregiverLocationsFromServiceDays() {
+    bool changed = false;
+    for (var i = 0; i < _caregivers.length; i++) {
+      final withLoc = _serviceDays
+          .where((d) => isNurseNameMatch(d.nurseName, _caregivers[i].name) && d.hasGpsCheckIn)
+          .toList()
+        ..sort((a, b) => (b.checkInAt ?? b.date).compareTo(a.checkInAt ?? a.date));
+
+      if (withLoc.isNotEmpty) {
+        final latest = withLoc.first;
+        final shouldUpdate = _caregivers[i].lastLatitude == null ||
+            _caregivers[i].lastLocationUpdate == null ||
+            (latest.checkInAt != null && latest.checkInAt!.isAfter(_caregivers[i].lastLocationUpdate!));
+
+        if (shouldUpdate) {
+          _caregivers[i] = _caregivers[i].copyWith(
+            lastLatitude: latest.checkInLatitude,
+            lastLongitude: latest.checkInLongitude,
+            lastLocationAccuracy: latest.checkInAccuracy,
+            lastLocationUpdate: latest.checkInAt ?? latest.createdAt,
+            lastLocationSource: 'shift_checkin',
+          );
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      storageService.saveCaregivers(_caregivers);
     }
   }
 
@@ -5340,6 +5381,21 @@ class AppProvider extends ChangeNotifier {
     // سعر العميل يحفظ داخلياً للشركة ولا يظهر للممرض نهائياً
     final double clientRate = client.dailyPrice;
 
+    // تحديث إحداثيات وموقع الممرض فورياً في السجل
+    if (checkInLatitude != null && checkInLongitude != null) {
+      final idx = _caregivers.indexWhere((c) => c.id == cg.id);
+      if (idx != -1) {
+        _caregivers[idx] = _caregivers[idx].copyWith(
+          lastLatitude: checkInLatitude,
+          lastLongitude: checkInLongitude,
+          lastLocationAccuracy: checkInAccuracy,
+          lastLocationUpdate: checkInAt ?? DateTime.now(),
+          lastLocationSource: 'shift_checkin',
+        );
+        await storageService.saveCaregivers(_caregivers);
+      }
+    }
+
     await recordServiceDay(
       clientId: clientId,
       date: date,
@@ -5356,15 +5412,5 @@ class AppProvider extends ChangeNotifier {
       checkInAccuracy: checkInAccuracy,
       checkInAt: checkInAt,
     );
-
-    if (checkInLatitude != null && checkInLongitude != null) {
-      await updateCaregiverLiveLocation(
-        caregiverId: cg.id,
-        latitude: checkInLatitude,
-        longitude: checkInLongitude,
-        accuracy: checkInAccuracy,
-        source: 'shift_checkin',
-      );
-    }
   }
 }

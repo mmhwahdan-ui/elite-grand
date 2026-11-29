@@ -362,7 +362,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       padding: const EdgeInsets.all(16),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
-                        final caregiver = filtered[index];
+                        final caregiver = provider.getEffectiveCaregiver(filtered[index]);
                         final currentCase = provider.getCaregiverCurrentCase(caregiver.name);
                         final isWorking = caregiver.isCurrentlyWorking || currentCase != null;
 
@@ -1146,9 +1146,10 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     );
   }
 
-  void _showCaregiverLocationDialog(BuildContext context, CaregiverModel caregiver) {
+  void _showCaregiverLocationDialog(BuildContext context, CaregiverModel rawCaregiver) {
     final dateFormat = DateFormat('yyyy/MM/dd - hh:mm a', 'ar');
     final provider = context.read<AppProvider>();
+    final caregiver = provider.getEffectiveCaregiver(rawCaregiver);
 
     showDialog(
       context: context,

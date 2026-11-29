@@ -1571,7 +1571,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                               if (provider.findCaregiverByName(nurse) != null)
                                                 Builder(
                                                   builder: (context) {
-                                                    final cgItem = provider.findCaregiverByName(nurse)!;
+                                                    final cgItem = provider.getEffectiveCaregiver(provider.findCaregiverByName(nurse)!);
                                                     return InkWell(
                                                       onTap: () {
                                                         if (cgItem.hasLocation) {

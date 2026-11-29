@@ -18,6 +18,7 @@ class CaregiverDetailDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
+    final caregiver = provider.getEffectiveCaregiver(this.caregiver);
     final canEdit = provider.canManageCaregivers;
     final isZezo = provider.currentUser?.username == 'zezo';
     final currentCase = provider.getCaregiverCurrentCase(caregiver.name);
