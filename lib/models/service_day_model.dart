@@ -53,11 +53,23 @@ class ServiceDayModel {
   double get companyDayProfit => clientPrice - nursePrice;
 
   // هل تم إثبات الحضور بالـ GPS
-  bool get hasGpsCheckIn => checkInLatitude != null && checkInLongitude != null;
+  bool get hasGpsCheckIn =>
+      checkInLatitude != null &&
+      checkInLongitude != null &&
+      checkInLatitude != 0.0 &&
+      checkInLongitude != 0.0 &&
+      checkInLatitude!.abs() > 0.001 &&
+      checkInLongitude!.abs() > 0.001;
   String? get checkInMapsUrl => hasGpsCheckIn ? 'https://www.google.com/maps?q=$checkInLatitude,$checkInLongitude' : null;
 
   // هل تم إثبات الانصراف بالـ GPS
-  bool get hasGpsCheckOut => checkOutLatitude != null && checkOutLongitude != null;
+  bool get hasGpsCheckOut =>
+      checkOutLatitude != null &&
+      checkOutLongitude != null &&
+      checkOutLatitude != 0.0 &&
+      checkOutLongitude != 0.0 &&
+      checkOutLatitude!.abs() > 0.001 &&
+      checkOutLongitude!.abs() > 0.001;
   String? get checkOutMapsUrl => hasGpsCheckOut ? 'https://www.google.com/maps?q=$checkOutLatitude,$checkOutLongitude' : null;
 
   String get shiftTypeArabic {
@@ -154,17 +166,33 @@ class ServiceDayModel {
       if (startTime != null) 'startTime': startTime,
       if (endTime != null) 'endTime': endTime,
       if (hoursCount != null) 'hoursCount': hoursCount,
-      if (checkInLatitude != null) 'checkInLatitude': checkInLatitude,
-      if (checkInLongitude != null) 'checkInLongitude': checkInLongitude,
-      if (checkInAccuracy != null) 'checkInAccuracy': checkInAccuracy,
-      if (checkInAt != null) 'checkInAt': checkInAt!.toIso8601String(),
-      if (checkOutLatitude != null) 'checkOutLatitude': checkOutLatitude,
-      if (checkOutLongitude != null) 'checkOutLongitude': checkOutLongitude,
-      if (checkOutAt != null) 'checkOutAt': checkOutAt!.toIso8601String(),
+      if (hasGpsCheckIn) ...{
+        'checkInLatitude': checkInLatitude,
+        'checkInLongitude': checkInLongitude,
+        if (checkInAccuracy != null) 'checkInAccuracy': checkInAccuracy,
+        if (checkInAt != null) 'checkInAt': checkInAt!.toIso8601String(),
+      },
+      if (hasGpsCheckOut) ...{
+        'checkOutLatitude': checkOutLatitude,
+        'checkOutLongitude': checkOutLongitude,
+        if (checkOutAt != null) 'checkOutAt': checkOutAt!.toIso8601String(),
+      },
     };
   }
 
   factory ServiceDayModel.fromMap(Map<String, dynamic> map) {
+    final rawInLat = (map['checkInLatitude'] as num?)?.toDouble();
+    final rawInLng = (map['checkInLongitude'] as num?)?.toDouble();
+    final safeInLat = (rawInLat != null && rawInLat != 0.0 && rawInLat.abs() > 0.001) ? rawInLat : null;
+    final safeInLng = (rawInLng != null && rawInLng != 0.0 && rawInLng.abs() > 0.001) ? rawInLng : null;
+    final hasIn = safeInLat != null && safeInLng != null;
+
+    final rawOutLat = (map['checkOutLatitude'] as num?)?.toDouble();
+    final rawOutLng = (map['checkOutLongitude'] as num?)?.toDouble();
+    final safeOutLat = (rawOutLat != null && rawOutLat != 0.0 && rawOutLat.abs() > 0.001) ? rawOutLat : null;
+    final safeOutLng = (rawOutLng != null && rawOutLng != 0.0 && rawOutLng.abs() > 0.001) ? rawOutLng : null;
+    final hasOut = safeOutLat != null && safeOutLng != null;
+
     return ServiceDayModel(
       id: map['id'] ?? '',
       clientId: map['clientId'] ?? '',
@@ -184,13 +212,13 @@ class ServiceDayModel {
       startTime: map['startTime'],
       endTime: map['endTime'],
       hoursCount: (map['hoursCount'] as num?)?.toDouble(),
-      checkInLatitude: (map['checkInLatitude'] as num?)?.toDouble(),
-      checkInLongitude: (map['checkInLongitude'] as num?)?.toDouble(),
-      checkInAccuracy: (map['checkInAccuracy'] as num?)?.toDouble(),
-      checkInAt: map['checkInAt'] != null ? DateTime.tryParse(map['checkInAt']) : null,
-      checkOutLatitude: (map['checkOutLatitude'] as num?)?.toDouble(),
-      checkOutLongitude: (map['checkOutLongitude'] as num?)?.toDouble(),
-      checkOutAt: map['checkOutAt'] != null ? DateTime.tryParse(map['checkOutAt']) : null,
+      checkInLatitude: hasIn ? safeInLat : null,
+      checkInLongitude: hasIn ? safeInLng : null,
+      checkInAccuracy: hasIn ? (map['checkInAccuracy'] as num?)?.toDouble() : null,
+      checkInAt: hasIn && map['checkInAt'] != null ? DateTime.tryParse(map['checkInAt']) : null,
+      checkOutLatitude: hasOut ? safeOutLat : null,
+      checkOutLongitude: hasOut ? safeOutLng : null,
+      checkOutAt: hasOut && map['checkOutAt'] != null ? DateTime.tryParse(map['checkOutAt']) : null,
     );
   }
 }

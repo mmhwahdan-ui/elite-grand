@@ -775,15 +775,21 @@ class AppProvider extends ChangeNotifier {
       _knownLeakageAlertIds.add(a.id);
     }
 
-    // تنظيف أي إحداثيات موقع قديمة التُقطت بالخطأ من أجهزة الإدارة أثناء المعاينة والتجارب
+    // تنظيف أي إحداثيات موقع غير صالحة أو صفرية قديمة لجميع الكوادر التمريضية
     for (var i = 0; i < _caregivers.length; i++) {
-      if (_caregivers[i].lastLatitude != null && _caregivers[i].lastLocationSource == null) {
+      final c = _caregivers[i];
+      final bool hasInvalidLat = c.lastLatitude != null && (c.lastLatitude == 0.0 || c.lastLatitude!.abs() < 0.001);
+      final bool hasInvalidLoginLat = c.lastLoginLatitude != null && (c.lastLoginLatitude == 0.0 || c.lastLoginLatitude!.abs() < 0.001);
+      if (hasInvalidLat || hasInvalidLoginLat) {
+        _caregivers[i] = c.clearLocation();
+      } else if (c.lastLatitude != null && c.lastLocationSource == null) {
         final hasRealShiftGps = _serviceDays.any((d) =>
-            isNurseNameMatch(d.nurseName, _caregivers[i].name) &&
+            isNurseNameMatch(d.nurseName, c.name) &&
             d.checkInLatitude != null &&
-            d.checkInLatitude == _caregivers[i].lastLatitude);
+            d.checkInLatitude != 0.0 &&
+            d.checkInLatitude == c.lastLatitude);
         if (!hasRealShiftGps) {
-          _caregivers[i] = _caregivers[i].clearLocation();
+          _caregivers[i] = c.clearLocation();
         }
       }
     }
@@ -5089,25 +5095,25 @@ class AppProvider extends ChangeNotifier {
           longitude != null &&
           latitude != 0.0 &&
           longitude != 0.0 &&
-          latitude.abs() > 0.001;
+          latitude.abs() > 0.001 &&
+          longitude.abs() > 0.001;
+
+      final prevLat = (current.lastLatitude != null && current.lastLatitude != 0.0 && current.lastLatitude!.abs() > 0.001) ? current.lastLatitude : null;
+      final prevLng = (current.lastLongitude != null && current.lastLongitude != 0.0 && current.lastLongitude!.abs() > 0.001) ? current.lastLongitude : null;
+      final prevLoginLat = (current.lastLoginLatitude != null && current.lastLoginLatitude != 0.0 && current.lastLoginLatitude!.abs() > 0.001) ? current.lastLoginLatitude : null;
+      final prevLoginLng = (current.lastLoginLongitude != null && current.lastLoginLongitude != 0.0 && current.lastLoginLongitude!.abs() > 0.001) ? current.lastLoginLongitude : null;
 
       _caregivers[idx] = current.copyWith(
         lastSeenOnline: now,
-        lastLatitude: hasValidGps ? latitude : (current.lastLatitude != 0.0 ? current.lastLatitude : null),
-        lastLongitude: hasValidGps ? longitude : (current.lastLongitude != 0.0 ? current.lastLongitude : null),
-        lastLocationAccuracy: hasValidGps ? accuracy : current.lastLocationAccuracy,
-        lastLocationUpdate: hasValidGps ? now : current.lastLocationUpdate,
-        lastLocationSource: hasValidGps ? 'nurse_phone' : current.lastLocationSource,
+        lastLatitude: hasValidGps ? latitude : prevLat,
+        lastLongitude: hasValidGps ? longitude : prevLng,
+        lastLocationAccuracy: hasValidGps ? accuracy : (prevLat != null ? current.lastLocationAccuracy : null),
+        lastLocationUpdate: hasValidGps ? now : (prevLat != null ? current.lastLocationUpdate : null),
+        lastLocationSource: hasValidGps ? 'nurse_phone' : (prevLat != null ? current.lastLocationSource : null),
         lastLoginAt: isLoginEvent ? now : (current.lastLoginAt ?? now),
-        lastLoginLatitude: (isLoginEvent && hasValidGps)
-            ? latitude
-            : (current.lastLoginLatitude != 0.0 ? current.lastLoginLatitude : null),
-        lastLoginLongitude: (isLoginEvent && hasValidGps)
-            ? longitude
-            : (current.lastLoginLongitude != 0.0 ? current.lastLoginLongitude : null),
-        lastLoginAccuracy: (isLoginEvent && hasValidGps)
-            ? accuracy
-            : current.lastLoginAccuracy,
+        lastLoginLatitude: (isLoginEvent && hasValidGps) ? latitude : prevLoginLat,
+        lastLoginLongitude: (isLoginEvent && hasValidGps) ? longitude : prevLoginLng,
+        lastLoginAccuracy: (isLoginEvent && hasValidGps) ? accuracy : (prevLoginLat != null ? current.lastLoginAccuracy : null),
       );
 
       await storageService.saveCaregivers(_caregivers);
@@ -5169,6 +5175,13 @@ class AppProvider extends ChangeNotifier {
   void _syncCaregiverLocationsFromServiceDays() {
     bool changed = false;
     for (var i = 0; i < _caregivers.length; i++) {
+      // إزالة أي إحداثيات صفرية غير صالحة
+      if ((_caregivers[i].lastLatitude != null && (_caregivers[i].lastLatitude == 0.0 || _caregivers[i].lastLatitude!.abs() < 0.001)) ||
+          (_caregivers[i].lastLoginLatitude != null && (_caregivers[i].lastLoginLatitude == 0.0 || _caregivers[i].lastLoginLatitude!.abs() < 0.001))) {
+        _caregivers[i] = _caregivers[i].clearLocation();
+        changed = true;
+      }
+
       final withLoc = _serviceDays
           .where((d) => isNurseNameMatch(d.nurseName, _caregivers[i].name) && d.hasGpsCheckIn)
           .toList()
@@ -5180,7 +5193,7 @@ class AppProvider extends ChangeNotifier {
             _caregivers[i].lastLocationUpdate == null ||
             (latest.checkInAt != null && latest.checkInAt!.isAfter(_caregivers[i].lastLocationUpdate!));
 
-        if (shouldUpdate) {
+        if (shouldUpdate && latest.checkInLatitude != null && latest.checkInLatitude != 0.0 && latest.checkInLatitude!.abs() > 0.001) {
           _caregivers[i] = _caregivers[i].copyWith(
             lastLatitude: latest.checkInLatitude,
             lastLongitude: latest.checkInLongitude,
@@ -5524,7 +5537,14 @@ class AppProvider extends ChangeNotifier {
     final double clientRate = client.dailyPrice;
 
     // تحديث إحداثيات وموقع الممرض فورياً في السجل
-    if (checkInLatitude != null && checkInLongitude != null) {
+    final bool hasValidCheckIn = checkInLatitude != null &&
+        checkInLongitude != null &&
+        checkInLatitude != 0.0 &&
+        checkInLongitude != 0.0 &&
+        checkInLatitude.abs() > 0.001 &&
+        checkInLongitude.abs() > 0.001;
+
+    if (hasValidCheckIn) {
       final idx = _caregivers.indexWhere((c) => c.id == cg.id);
       if (idx != -1) {
         _caregivers[idx] = _caregivers[idx].copyWith(
@@ -5549,10 +5569,10 @@ class AppProvider extends ChangeNotifier {
       startTime: startTime,
       endTime: endTime,
       hoursCount: hoursCount,
-      checkInLatitude: checkInLatitude,
-      checkInLongitude: checkInLongitude,
-      checkInAccuracy: checkInAccuracy,
-      checkInAt: checkInAt,
+      checkInLatitude: hasValidCheckIn ? checkInLatitude : null,
+      checkInLongitude: hasValidCheckIn ? checkInLongitude : null,
+      checkInAccuracy: hasValidCheckIn ? checkInAccuracy : null,
+      checkInAt: hasValidCheckIn ? checkInAt : null,
     );
   }
 }

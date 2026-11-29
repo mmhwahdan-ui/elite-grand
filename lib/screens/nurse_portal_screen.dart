@@ -73,11 +73,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     }
 
     final loc = await LocationService.getCurrentLocation();
-    final hasValidGps = loc != null &&
-        loc.isSuccess &&
-        loc.latitude != 0.0 &&
-        loc.longitude != 0.0 &&
-        loc.latitude.abs() > 0.001;
+    final hasValidGps = loc != null && loc.hasValidCoordinates;
 
     if (mounted) {
       if (hasValidGps) {
@@ -136,11 +132,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       _hasRecordedLoginPresence = true;
 
       final loc = await LocationService.getCurrentLocation();
-      final hasValidLoc = loc != null &&
-          loc.isSuccess &&
-          loc.latitude != 0.0 &&
-          loc.longitude != 0.0 &&
-          loc.latitude.abs() > 0.001;
+      final hasValidLoc = loc != null && loc.hasValidCoordinates;
 
       if (hasValidLoc && mounted) {
         await provider.recordCaregiverOnlinePing(
@@ -150,14 +142,13 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           accuracy: loc.accuracy,
           isLoginEvent: isFirstEntrance,
         );
-      } else if (isFirstEntrance && mounted) {
-        // إذا لم يكن GPS مفعل أو لم يمنح الإذن في الهاتف، وثق الدخول بالوقت بدون إحداثيات وهمية (0,0)
+      } else if (mounted) {
+        // عند فقدان إشارة الـ GPS مؤقتاً أثناء التواجد، نسجل نبض التواجد بالوقت مع الحفاظ على الموقع الصحيح السابق
         await provider.recordCaregiverOnlinePing(
           caregiverId: caregiver.id,
-          latitude: (caregiver.lastLatitude != null && caregiver.lastLatitude != 0.0) ? caregiver.lastLatitude : null,
-          longitude: (caregiver.lastLongitude != null && caregiver.lastLongitude != 0.0) ? caregiver.lastLongitude : null,
-          accuracy: caregiver.lastLocationAccuracy,
-          isLoginEvent: true,
+          latitude: null,
+          longitude: null,
+          isLoginEvent: isFirstEntrance,
         );
       }
     } catch (_) {
@@ -277,16 +268,18 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           if (isFetchingLocation && currentLocation == null && locationStatusText.startsWith('جاري')) {
             LocationService.getCurrentLocation().then((loc) {
               setDlgState(() {
-                currentLocation = loc;
                 isFetchingLocation = false;
-                if (loc != null && loc.isSuccess && loc.latitude != 0.0) {
+                if (loc != null && loc.hasValidCoordinates) {
+                  currentLocation = loc;
                   locationStatusText = loc.accuracyDescriptionArabic;
                 } else {
-                  locationStatusText = 'لم نتمكن من التقاط إشارة GPS دقيقة (تأكد من تفعيل خدمة الموقع الدقيق بالهاتف)';
+                  currentLocation = null;
+                  locationStatusText = loc?.errorMessage ?? 'لم نتمكن من التقاط إشارة GPS دقيقة (تأكد من تفعيل خدمة الموقع بالهاتف)';
                 }
               });
             }).catchError((_) {
               setDlgState(() {
+                currentLocation = null;
                 isFetchingLocation = false;
                 locationStatusText = 'تعذر الوصول للموقع الجغرافي (تأكد من تفعيل إذن الموقع)';
               });
@@ -395,12 +388,13 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                 });
                                 LocationService.getCurrentLocation().then((loc) {
                                   setDlgState(() {
-                                    currentLocation = loc;
                                     isFetchingLocation = false;
-                                    if (loc != null) {
-                                      locationStatusText = 'تم تحديد الموقع بنجاح: دقة (${loc.accuracy?.toStringAsFixed(0) ?? "10"}م)';
+                                    if (loc != null && loc.hasValidCoordinates) {
+                                      currentLocation = loc;
+                                      locationStatusText = loc.accuracyDescriptionArabic;
                                     } else {
-                                      locationStatusText = 'تعذر التحديد التلقائي';
+                                      currentLocation = null;
+                                      locationStatusText = loc?.errorMessage ?? 'تعذر التحديد التلقائي، تأكد من تفعيل GPS';
                                     }
                                   });
                                 });
@@ -763,12 +757,13 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                 });
                                 LocationService.getCurrentLocation().then((loc) {
                                   setDlgState(() {
-                                    currentLocation = loc;
                                     isFetchingLocation = false;
-                                    if (loc != null) {
-                                      locationStatusText = 'تم تحديد الموقع بنجاح: دقة (${loc.accuracy?.toStringAsFixed(0) ?? "10"}م)';
+                                    if (loc != null && loc.hasValidCoordinates) {
+                                      currentLocation = loc;
+                                      locationStatusText = loc.accuracyDescriptionArabic;
                                     } else {
-                                      locationStatusText = 'تعذر التحديد التلقائي';
+                                      currentLocation = null;
+                                      locationStatusText = loc?.errorMessage ?? 'تعذر التحديد التلقائي، تأكد من تفعيل GPS';
                                     }
                                   });
                                 });

@@ -294,12 +294,13 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
         final cg = caregivers[index];
         final currentCase = provider.getCaregiverCurrentCase(cg.name);
         final isOnline = cg.isOnline;
-        final hasLoginLoc = cg.hasLoginLocation || cg.hasLocation;
-        final mapsUrl = cg.loginLocationMapsUrl ?? cg.locationMapsUrl;
-        final effectiveLat = cg.lastLoginLatitude ?? cg.lastLatitude;
-        final effectiveLng = cg.lastLoginLongitude ?? cg.lastLongitude;
-        final effectiveAcc = cg.lastLoginAccuracy ?? cg.lastLocationAccuracy;
-        final effectiveLoginTime = cg.lastLoginAt ?? cg.lastLocationUpdate;
+        final hasLoginLoc = (cg.hasLoginLocation && cg.lastLoginLatitude != null && cg.lastLoginLatitude != 0.0) ||
+            (cg.hasLocation && cg.lastLatitude != null && cg.lastLatitude != 0.0);
+        final mapsUrl = cg.hasLoginLocation ? cg.loginLocationMapsUrl : cg.locationMapsUrl;
+        final effectiveLat = cg.hasLoginLocation ? cg.lastLoginLatitude : cg.lastLatitude;
+        final effectiveLng = cg.hasLoginLocation ? cg.lastLoginLongitude : cg.lastLongitude;
+        final effectiveAcc = cg.hasLoginLocation ? cg.lastLoginAccuracy : cg.lastLocationAccuracy;
+        final effectiveLoginTime = cg.hasLoginLocation ? (cg.lastLoginAt ?? cg.lastLocationUpdate) : (cg.lastLocationUpdate ?? cg.lastLoginAt);
 
         String presenceDurationText = 'غير متصل';
         if (cg.lastSeenOnline != null) {

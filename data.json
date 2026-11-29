@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-11-29T12:26:36.266Z",
+  "lastUpdated": "2026-11-29T12:59:42.418Z",
   "deletedIds": [
     "client_101",
     "client_102",
@@ -1432,7 +1432,9 @@
       "rating": 5,
       "residenceArea": "المنوفيه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T13:44:09.983"
+      "updatedAt": "2026-11-29T14:29:28.076",
+      "lastLoginAt": "2026-11-29T14:29:28.076",
+      "lastSeenOnline": "2026-11-29T14:29:28.076"
     },
     {
       "address": "قريه الحراجيه مركز قوص",
@@ -1665,15 +1667,11 @@
       "rating": 5,
       "residenceArea": "اسيوط - اسيوط الجديده",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T13:59:29.673",
-      "lastLocationUpdate": "2026-11-29T13:59:29.672",
-      "lastLoginAt": "2026-11-29T13:59:29.672",
-      "lastSeenOnline": "2026-11-29T13:59:29.672",
-      "lastLatitude": 0,
-      "lastLocationSource": "nurse_phone",
-      "lastLoginLatitude": 0,
-      "lastLoginLongitude": 0,
-      "lastLongitude": 0
+      "updatedAt": "2026-11-29T14:29:59.247",
+      "lastLocationUpdate": "2026-11-29T14:29:59.247",
+      "lastLoginAt": "2026-11-29T14:29:59.247",
+      "lastSeenOnline": "2026-11-29T14:29:59.247",
+      "lastLocationSource": "nurse_phone"
     },
     {
       "address": "برمشا مركز العدوه",

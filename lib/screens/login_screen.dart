@@ -44,11 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (provider.isNurse) {
           // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة
           final loc = await LocationService.getCurrentLocation();
-          final hasValidGps = loc != null &&
-              loc.isSuccess &&
-              loc.latitude != 0.0 &&
-              loc.longitude != 0.0 &&
-              loc.latitude.abs() > 0.001;
+          final hasValidGps = loc != null && loc.hasValidCoordinates;
 
           if (hasValidGps) {
             final cg = provider.currentNurseCaregiver;

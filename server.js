@@ -23,17 +23,36 @@ const MIME_TYPES = {
   '.otf': 'font/otf',
 };
 
+// Clean any invalid 0.0 or near-zero coordinates (e.g. from GPS errors or Null Island)
+function sanitizeCoordinates(item) {
+  if (!item || typeof item !== 'object') return item;
+  const zeroProps = [
+    'lastLatitude', 'lastLongitude', 'lastLocationAccuracy', 'lastLocationUpdate', 'lastLocationSource',
+    'lastLoginLatitude', 'lastLoginLongitude', 'lastLoginAccuracy',
+    'checkInLatitude', 'checkInLongitude', 'checkInAccuracy', 'checkInAt',
+    'checkOutLatitude', 'checkOutLongitude', 'checkOutAccuracy', 'checkOutAt'
+  ];
+  for (const p of zeroProps) {
+    if (item[p] === 0 || item[p] === 0.0 || (typeof item[p] === 'number' && Math.abs(item[p]) < 0.001)) {
+      delete item[p];
+    }
+  }
+  return item;
+}
+
 // Smart Merge helper function: merges incoming list with server list by unique ID, skipping deleted items
 function smartMerge(serverList, incomingList, deletedSet, dateField = 'updatedAt') {
   const map = new Map();
 
-  for (const item of (serverList || [])) {
+  for (const rawItem of (serverList || [])) {
+    const item = sanitizeCoordinates(rawItem);
     if (item && item.id && (!deletedSet || !deletedSet.has(item.id))) {
       map.set(item.id, item);
     }
   }
 
-  for (const item of (incomingList || [])) {
+  for (const rawItem of (incomingList || [])) {
+    const item = sanitizeCoordinates(rawItem);
     if (!item || !item.id || (deletedSet && deletedSet.has(item.id))) continue;
 
     if (!map.has(item.id)) {
@@ -44,7 +63,7 @@ function smartMerge(serverList, incomingList, deletedSet, dateField = 'updatedAt
       const existingTime = new Date(existing[dateField] || existing.createdAt || existing.timestamp || 0).getTime();
 
       if (incomingTime >= existingTime) {
-        map.set(item.id, { ...existing, ...item });
+        map.set(item.id, sanitizeCoordinates({ ...existing, ...item }));
       }
     }
   }

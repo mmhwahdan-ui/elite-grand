@@ -85,7 +85,8 @@ class CaregiverModel {
       lastLongitude != null &&
       lastLatitude != 0.0 &&
       lastLongitude != 0.0 &&
-      lastLatitude!.abs() > 0.001;
+      lastLatitude!.abs() > 0.001 &&
+      lastLongitude!.abs() > 0.001;
   String? get locationMapsUrl => hasLocation ? 'https://www.google.com/maps?q=$lastLatitude,$lastLongitude' : null;
 
   /// هل مقدم الخدمة متواجد أونلاين على النظام حالياً (خلال آخر 15 دقيقة)
@@ -100,7 +101,8 @@ class CaregiverModel {
       lastLoginLongitude != null &&
       lastLoginLatitude != 0.0 &&
       lastLoginLongitude != 0.0 &&
-      lastLoginLatitude!.abs() > 0.001;
+      lastLoginLatitude!.abs() > 0.001 &&
+      lastLoginLongitude!.abs() > 0.001;
   String? get loginLocationMapsUrl => hasLoginLocation ? 'https://www.google.com/maps?q=$lastLoginLatitude,$lastLoginLongitude' : null;
 
   bool get hasVerifiedNurseLocation =>
@@ -162,6 +164,8 @@ class CaregiverModel {
     bool? isCurrentlyWorking,
     String? currentClientName,
     bool clearCurrentClient = false,
+    bool clearLocation = false,
+    bool clearLoginLocation = false,
     double? openingBalance,
     String? notes,
     DateTime? createdAt,
@@ -182,6 +186,19 @@ class CaregiverModel {
     double? lastLoginLongitude,
     double? lastLoginAccuracy,
   }) {
+    // Sanitize any coordinates (never allow 0.0 or near-zero)
+    final candidateLat = clearLocation ? null : (lastLatitude ?? this.lastLatitude);
+    final candidateLng = clearLocation ? null : (lastLongitude ?? this.lastLongitude);
+    final validLat = (candidateLat != null && candidateLat != 0.0 && candidateLat.abs() > 0.001) ? candidateLat : null;
+    final validLng = (candidateLng != null && candidateLng != 0.0 && candidateLng.abs() > 0.001) ? candidateLng : null;
+    final hasFullLocation = validLat != null && validLng != null;
+
+    final candidateLoginLat = clearLoginLocation ? null : (lastLoginLatitude ?? this.lastLoginLatitude);
+    final candidateLoginLng = clearLoginLocation ? null : (lastLoginLongitude ?? this.lastLoginLongitude);
+    final validLoginLat = (candidateLoginLat != null && candidateLoginLat != 0.0 && candidateLoginLat.abs() > 0.001) ? candidateLoginLat : null;
+    final validLoginLng = (candidateLoginLng != null && candidateLoginLng != 0.0 && candidateLoginLng.abs() > 0.001) ? candidateLoginLng : null;
+    final hasFullLoginLocation = validLoginLat != null && validLoginLng != null;
+
     return CaregiverModel(
       id: id ?? this.id,
       code: code ?? this.code,
@@ -211,59 +228,23 @@ class CaregiverModel {
       loginUsername: loginUsername ?? this.loginUsername,
       loginPassword: loginPassword ?? this.loginPassword,
       lastSmsSentAt: lastSmsSentAt ?? this.lastSmsSentAt,
-      lastLatitude: lastLatitude ?? this.lastLatitude,
-      lastLongitude: lastLongitude ?? this.lastLongitude,
-      lastLocationAccuracy: lastLocationAccuracy ?? this.lastLocationAccuracy,
-      lastLocationUpdate: lastLocationUpdate ?? this.lastLocationUpdate,
-      lastLocationSource: lastLocationSource ?? this.lastLocationSource,
+      lastLatitude: hasFullLocation ? validLat : null,
+      lastLongitude: hasFullLocation ? validLng : null,
+      lastLocationAccuracy: hasFullLocation ? (lastLocationAccuracy ?? this.lastLocationAccuracy) : null,
+      lastLocationUpdate: hasFullLocation ? (lastLocationUpdate ?? this.lastLocationUpdate) : null,
+      lastLocationSource: hasFullLocation ? (lastLocationSource ?? this.lastLocationSource) : null,
       lastSeenOnline: lastSeenOnline ?? this.lastSeenOnline,
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
-      lastLoginLatitude: lastLoginLatitude ?? this.lastLoginLatitude,
-      lastLoginLongitude: lastLoginLongitude ?? this.lastLoginLongitude,
-      lastLoginAccuracy: lastLoginAccuracy ?? this.lastLoginAccuracy,
+      lastLoginLatitude: hasFullLoginLocation ? validLoginLat : null,
+      lastLoginLongitude: hasFullLoginLocation ? validLoginLng : null,
+      lastLoginAccuracy: hasFullLoginLocation ? (lastLoginAccuracy ?? this.lastLoginAccuracy) : null,
     );
   }
 
   CaregiverModel clearLocation() {
-    return CaregiverModel(
-      id: id,
-      code: code,
-      name: name,
-      nationalId: nationalId,
-      phone: phone,
-      qualification: qualification,
-      address: address,
-      residenceArea: residenceArea,
-      weight: weight,
-      height: height,
-      shiftPreference: shiftPreference,
-      dailyPrice: dailyPrice,
-      rating: rating,
-      isBlocked: isBlocked,
-      blockReason: blockReason,
-      hasWorkedWithUs: hasWorkedWithUs,
-      pastClients: pastClients,
-      isCurrentlyWorking: isCurrentlyWorking,
-      currentClientName: currentClientName,
-      openingBalance: openingBalance,
-      notes: notes,
-      createdAt: createdAt,
-      updatedAt: DateTime.now(),
-      createdBy: createdBy,
-      hasLoginAccount: hasLoginAccount,
-      loginUsername: loginUsername,
-      loginPassword: loginPassword,
-      lastSmsSentAt: lastSmsSentAt,
-      lastLatitude: null,
-      lastLongitude: null,
-      lastLocationAccuracy: null,
-      lastLocationUpdate: null,
-      lastLocationSource: null,
-      lastSeenOnline: lastSeenOnline,
-      lastLoginAt: lastLoginAt,
-      lastLoginLatitude: lastLoginLatitude,
-      lastLoginLongitude: lastLoginLongitude,
-      lastLoginAccuracy: lastLoginAccuracy,
+    return copyWith(
+      clearLocation: true,
+      clearLoginLocation: true,
     );
   }
 
@@ -297,26 +278,43 @@ class CaregiverModel {
       'loginUsername': loginUsername,
       'loginPassword': loginPassword,
       'lastSmsSentAt': lastSmsSentAt?.toIso8601String(),
-      if (lastLatitude != null) 'lastLatitude': lastLatitude,
-      if (lastLongitude != null) 'lastLongitude': lastLongitude,
-      if (lastLocationAccuracy != null) 'lastLocationAccuracy': lastLocationAccuracy,
-      if (lastLocationUpdate != null) 'lastLocationUpdate': lastLocationUpdate!.toIso8601String(),
-      if (lastLocationSource != null) 'lastLocationSource': lastLocationSource,
+      if (hasLocation) ...{
+        'lastLatitude': lastLatitude,
+        'lastLongitude': lastLongitude,
+        if (lastLocationAccuracy != null) 'lastLocationAccuracy': lastLocationAccuracy,
+        if (lastLocationUpdate != null) 'lastLocationUpdate': lastLocationUpdate!.toIso8601String(),
+        if (lastLocationSource != null) 'lastLocationSource': lastLocationSource,
+      },
       if (lastSeenOnline != null) 'lastSeenOnline': lastSeenOnline!.toIso8601String(),
       if (lastLoginAt != null) 'lastLoginAt': lastLoginAt!.toIso8601String(),
-      if (lastLoginLatitude != null) 'lastLoginLatitude': lastLoginLatitude,
-      if (lastLoginLongitude != null) 'lastLoginLongitude': lastLoginLongitude,
-      if (lastLoginAccuracy != null) 'lastLoginAccuracy': lastLoginAccuracy,
+      if (hasLoginLocation) ...{
+        'lastLoginLatitude': lastLoginLatitude,
+        'lastLoginLongitude': lastLoginLongitude,
+        if (lastLoginAccuracy != null) 'lastLoginAccuracy': lastLoginAccuracy,
+      },
     };
   }
 
   factory CaregiverModel.fromMap(Map<String, dynamic> map) {
+    final rawLat = (map['lastLatitude'] as num?)?.toDouble();
+    final rawLng = (map['lastLongitude'] as num?)?.toDouble();
+    final rawLoginLat = (map['lastLoginLatitude'] as num?)?.toDouble();
+    final rawLoginLng = (map['lastLoginLongitude'] as num?)?.toDouble();
+
+    final safeLat = (rawLat != null && rawLat != 0.0 && rawLat.abs() > 0.001) ? rawLat : null;
+    final safeLng = (rawLng != null && rawLng != 0.0 && rawLng.abs() > 0.001) ? rawLng : null;
+    final hasLoc = safeLat != null && safeLng != null;
+
+    final safeLoginLat = (rawLoginLat != null && rawLoginLat != 0.0 && rawLoginLat.abs() > 0.001) ? rawLoginLat : null;
+    final safeLoginLng = (rawLoginLng != null && rawLoginLng != 0.0 && rawLoginLng.abs() > 0.001) ? rawLoginLng : null;
+    final hasLoginLoc = safeLoginLat != null && safeLoginLng != null;
+
     return CaregiverModel(
       id: map['id'] ?? '',
       code: map['code'] ?? '',
       name: map['name'] ?? '',
       nationalId: map['nationalId'] ?? '',
-      phone: map['phone'] ?? '',
+      phone: phoneClean(map['phone']),
       qualification: map['qualification'] ?? '',
       address: map['address'] ?? '',
       residenceArea: map['residenceArea'] ?? '',
@@ -340,16 +338,21 @@ class CaregiverModel {
       loginUsername: map['loginUsername'],
       loginPassword: map['loginPassword'],
       lastSmsSentAt: map['lastSmsSentAt'] != null ? DateTime.tryParse(map['lastSmsSentAt']) : null,
-      lastLatitude: (map['lastLatitude'] as num?)?.toDouble(),
-      lastLongitude: (map['lastLongitude'] as num?)?.toDouble(),
-      lastLocationAccuracy: (map['lastLocationAccuracy'] as num?)?.toDouble(),
-      lastLocationUpdate: map['lastLocationUpdate'] != null ? DateTime.tryParse(map['lastLocationUpdate']) : null,
-      lastLocationSource: map['lastLocationSource'],
+      lastLatitude: hasLoc ? safeLat : null,
+      lastLongitude: hasLoc ? safeLng : null,
+      lastLocationAccuracy: hasLoc ? (map['lastLocationAccuracy'] as num?)?.toDouble() : null,
+      lastLocationUpdate: hasLoc && map['lastLocationUpdate'] != null ? DateTime.tryParse(map['lastLocationUpdate']) : null,
+      lastLocationSource: hasLoc ? map['lastLocationSource'] : null,
       lastSeenOnline: map['lastSeenOnline'] != null ? DateTime.tryParse(map['lastSeenOnline']) : null,
       lastLoginAt: map['lastLoginAt'] != null ? DateTime.tryParse(map['lastLoginAt']) : null,
-      lastLoginLatitude: (map['lastLoginLatitude'] as num?)?.toDouble(),
-      lastLoginLongitude: (map['lastLoginLongitude'] as num?)?.toDouble(),
-      lastLoginAccuracy: (map['lastLoginAccuracy'] as num?)?.toDouble(),
+      lastLoginLatitude: hasLoginLoc ? safeLoginLat : null,
+      lastLoginLongitude: hasLoginLoc ? safeLoginLng : null,
+      lastLoginAccuracy: hasLoginLoc ? (map['lastLoginAccuracy'] as num?)?.toDouble() : null,
     );
+  }
+
+  static String phoneClean(dynamic val) {
+    if (val == null) return '';
+    return val.toString();
   }
 }

@@ -28,18 +28,26 @@ class GeoLocationResult {
     );
   }
 
+  /// هل الإحداثيات حقيقية وصالحة (ليست صفرية ولا في المحيط)
+  bool get hasValidCoordinates =>
+      isSuccess &&
+      latitude != 0.0 &&
+      longitude != 0.0 &&
+      latitude.abs() > 0.001 &&
+      longitude.abs() > 0.001;
+
   /// هل دقة التحديد ممتازة (GPS أقمار صناعية <= 35 متر)
-  bool get isHighPrecision => isSuccess && (accuracy != null && accuracy! <= 35.0);
+  bool get isHighPrecision => hasValidCoordinates && (accuracy != null && accuracy! <= 35.0);
 
   /// هل دقة التحديد مقبولة (واي فاي / A-GPS)
-  bool get isModeratePrecision => isSuccess && (accuracy != null && accuracy! > 35.0 && accuracy! <= 100.0);
+  bool get isModeratePrecision => hasValidCoordinates && (accuracy != null && accuracy! > 35.0 && accuracy! <= 100.0);
 
   /// هل دقة التحديد تقريبية / ضعيفة (برج اتصال أو شبكة هاتف)
-  bool get isCoarsePrecision => isSuccess && (accuracy == null || accuracy! > 100.0);
+  bool get isCoarsePrecision => hasValidCoordinates && (accuracy == null || accuracy! > 100.0);
 
   /// وصف الدقة بالعربية
   String get accuracyDescriptionArabic {
-    if (!isSuccess) return errorMessage ?? 'فشل تحديد الموقع';
+    if (!hasValidCoordinates) return errorMessage ?? 'فشل تحديد الموقع أو إحداثيات غير صالحة';
     if (accuracy == null) return 'تم تحديد الموقع (دقة غير محددة)';
     final acc = accuracy!.toStringAsFixed(0);
     if (accuracy! <= 30) return '🎯 دقة ممتازة (GPS أقمار صناعية: ±$acc متر)';
@@ -47,7 +55,7 @@ class GeoLocationResult {
     return '⚠️ دقة تقريبية (±$acc متر - شبكة محمول/داخل مبنى)';
   }
 
-  String get googleMapsUrl => 'https://www.google.com/maps?q=$latitude,$longitude';
+  String? get googleMapsUrl => hasValidCoordinates ? 'https://www.google.com/maps?q=$latitude,$longitude' : null;
 
   Map<String, dynamic> toMap() {
     return {
