@@ -142,7 +142,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                     return DropdownMenuItem(
                       value: c,
                       child: Text(
-                        '${c.name} - ${c.address} ${isStopped ? "(منهية/ملغاة)" : "(نشطة)"}',
+                        '${c.name} - ${c.address} ${isStopped ? (c.isLeakageMonitoringDisabled ? "(منهية - موقوف الرادار 🛑)" : "(منهية/ملغاة)") : "(نشطة)"}',
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 12,

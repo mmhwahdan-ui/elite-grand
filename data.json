@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-11-29T10:56:37.197Z",
+  "lastUpdated": "2026-11-29T11:55:06.135Z",
   "deletedIds": [
     "client_101",
     "client_102",
@@ -1420,7 +1420,7 @@
       "rating": 5,
       "residenceArea": "المنوفيه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:44:09.983"
     },
     {
       "address": "قريه الحراجيه مركز قوص",
@@ -1444,7 +1444,7 @@
       "rating": 5,
       "residenceArea": "قنا",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:44:42.342"
     },
     {
       "address": "ميت غزل مركز السنطه",
@@ -1519,7 +1519,7 @@
       "rating": 5,
       "residenceArea": "عزبه النخل القاهره",
       "shiftPreference": "hours12",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:45:36.309"
     },
     {
       "address": "المنيل",
@@ -1543,7 +1543,8 @@
       "rating": 5,
       "residenceArea": "القاهرة",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:46:05.693",
+      "lastSmsSentAt": "2026-11-29T13:46:05.693"
     },
     {
       "address": "مركز اشمون - المنوفيه",
@@ -1573,7 +1574,7 @@
       "rating": 5,
       "residenceArea": "المنوفيه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:47:23.105"
     },
     {
       "address": "6 اكتوبر ثاني",
@@ -1598,7 +1599,7 @@
       "rating": 5,
       "residenceArea": "الجيزه",
       "shiftPreference": "hours12",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:47:50.180"
     },
     {
       "address": "البصراط مركز المنزله",
@@ -1652,7 +1653,7 @@
       "rating": 5,
       "residenceArea": "اسيوط - اسيوط الجديده",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:48:19.361"
     },
     {
       "address": "برمشا مركز العدوه",
@@ -1677,7 +1678,7 @@
       "rating": 5,
       "residenceArea": "المنيا",
       "shiftPreference": "hours24",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:48:49.209"
     },
     {
       "address": "12 شارع المخازن - السبتيه - القاهره",
@@ -1702,7 +1703,7 @@
       "rating": 5,
       "residenceArea": "القاهره",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:49:12.466"
     },
     {
       "address": "شارع احمد حلمي - الحلافي اول الفيوم",
@@ -1727,7 +1728,7 @@
       "rating": 5,
       "residenceArea": "الفيوم",
       "shiftPreference": "hours12",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T13:49:34.037"
     },
     {
       "address": "العياط",

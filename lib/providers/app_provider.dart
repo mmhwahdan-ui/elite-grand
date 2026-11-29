@@ -843,30 +843,35 @@ class AppProvider extends ChangeNotifier {
   /// رادار فحص اشتباه تسريب الحالات المنهية (Geofence Collision Radar)
   Future<List<LeakageAlertModel>> runLeakageRadarScan() async {
     final now = DateTime.now();
+    // يستثني الحالات التي تم إيقاف المراقبة عنها يدوياً بواسطة الإدارة
     final terminatedClients = _clients.where((c) {
-      return c.status == 'stopped_by_accountant' ||
-          c.status == 'completed' ||
-          (c.endDate != null && c.endDate!.isBefore(now));
+      return (c.status == 'stopped_by_accountant' ||
+              c.status == 'completed' ||
+              (c.endDate != null && c.endDate!.isBefore(now))) &&
+          !c.isLeakageMonitoringDisabled;
     }).toList();
 
     final List<LeakageAlertModel> newAlerts = [];
 
-    for (final client in terminatedClients) {
-      double? clientLat;
-      double? clientLon;
+    for (final caregiver in _caregivers) {
+      if (caregiver.lastLatitude == null || caregiver.lastLongitude == null) continue;
 
-      final clientShifts = _serviceDays.where((d) => d.clientId == client.id && d.checkInLatitude != null).toList();
-      if (clientShifts.isNotEmpty) {
-        clientLat = clientShifts.last.checkInLatitude;
-        clientLon = clientShifts.last.checkInLongitude;
-      }
+      ClientModel? closestClient;
+      double? minDistance;
+      double? closestClientLat;
+      double? closestClientLon;
 
-      if (clientLat == null || clientLon == null) {
-        continue;
-      }
+      for (final client in terminatedClients) {
+        double? clientLat;
+        double? clientLon;
 
-      for (final caregiver in _caregivers) {
-        if (caregiver.lastLatitude == null || caregiver.lastLongitude == null) continue;
+        final clientShifts = _serviceDays.where((d) => d.clientId == client.id && d.checkInLatitude != null).toList();
+        if (clientShifts.isNotEmpty) {
+          clientLat = clientShifts.last.checkInLatitude;
+          clientLon = clientShifts.last.checkInLongitude;
+        }
+
+        if (clientLat == null || clientLon == null) continue;
 
         final distance = LeakageAlertModel.calculateDistanceMeters(
           clientLat,
@@ -876,32 +881,54 @@ class AppProvider extends ChangeNotifier {
         );
 
         if (distance <= 1000) {
-          final alertId = 'leak_${client.id}_${caregiver.id}_${now.day}_${now.month}';
-          final existing = _leakageAlerts.where((a) => a.id == alertId);
-          final suspicion = distance <= 300 ? 'critical' : (distance <= 600 ? 'high' : 'medium');
-
-          if (existing.isEmpty) {
-            final alert = LeakageAlertModel(
-              id: alertId,
-              clientId: client.id,
-              clientName: client.name,
-              clientAddress: client.address,
-              clientTerminatedAt: client.endDate ?? client.updatedAt,
-              nurseId: caregiver.id,
-              nurseName: caregiver.name,
-              nursePhone: caregiver.phone,
-              clientLatitude: clientLat,
-              clientLongitude: clientLon,
-              nurseLatitude: caregiver.lastLatitude!,
-              nurseLongitude: caregiver.lastLongitude!,
-              distanceMeters: distance,
-              detectedAt: now,
-              suspicionLevel: suspicion,
-            );
-            _leakageAlerts.insert(0, alert);
-            _knownLeakageAlertIds.add(alertId);
-            newAlerts.add(alert);
+          if (minDistance == null || distance < minDistance) {
+            minDistance = distance;
+            closestClient = client;
+            closestClientLat = clientLat;
+            closestClientLon = clientLon;
           }
+        }
+      }
+
+      // إذا وُجدت حالة قريبة: يتم ربط الممرض بالحالة الأقرب جغرافياً فقط ومنع التعارض
+      if (closestClient != null && minDistance != null) {
+        // أرشفة وإغلاق أي إنذار نشط سابق لنفس الممرض عند حالات أخرى لمنع وجوده في مكانين معاً
+        for (int i = 0; i < _leakageAlerts.length; i++) {
+          if (_leakageAlerts[i].nurseId == caregiver.id &&
+              _leakageAlerts[i].clientId != closestClient.id &&
+              !_leakageAlerts[i].isDismissed) {
+            _leakageAlerts[i] = _leakageAlerts[i].copyWith(
+              isDismissed: true,
+              notes: 'تحديث تلقائي: تحرك الممرض ورُصد في موقع أقرب لحالة ${closestClient.name}',
+            );
+          }
+        }
+
+        final alertId = 'leak_${closestClient.id}_${caregiver.id}_${now.day}_${now.month}';
+        final existing = _leakageAlerts.where((a) => a.id == alertId);
+        final suspicion = minDistance <= 300 ? 'critical' : (minDistance <= 600 ? 'high' : 'medium');
+
+        if (existing.isEmpty) {
+          final alert = LeakageAlertModel(
+            id: alertId,
+            clientId: closestClient.id,
+            clientName: closestClient.name,
+            clientAddress: closestClient.address,
+            clientTerminatedAt: closestClient.endDate ?? closestClient.updatedAt,
+            nurseId: caregiver.id,
+            nurseName: caregiver.name,
+            nursePhone: caregiver.phone,
+            clientLatitude: closestClientLat!,
+            clientLongitude: closestClientLon!,
+            nurseLatitude: caregiver.lastLatitude!,
+            nurseLongitude: caregiver.lastLongitude!,
+            distanceMeters: minDistance,
+            detectedAt: now,
+            suspicionLevel: suspicion,
+          );
+          _leakageAlerts.insert(0, alert);
+          _knownLeakageAlertIds.add(alertId);
+          newAlerts.add(alert);
         }
       }
     }
@@ -922,6 +949,18 @@ class AppProvider extends ChangeNotifier {
     required double simulatedDistanceMeters,
   }) async {
     final now = DateTime.now();
+
+    // أرشفة أي إنذار نشط سابق لنفس الممرض عند حالات أخرى منعاً لوجوده في مكانين أثناء الاختبار
+    for (int i = 0; i < _leakageAlerts.length; i++) {
+      if (_leakageAlerts[i].nurseId == caregiver.id &&
+          _leakageAlerts[i].clientId != client.id &&
+          !_leakageAlerts[i].isDismissed) {
+        _leakageAlerts[i] = _leakageAlerts[i].copyWith(
+          isDismissed: true,
+          notes: 'محاكاة جديدة: تم تحديث موقع الممرض إلى حالة ${client.name}',
+        );
+      }
+    }
 
     double clientLat = 30.0500;
     double clientLon = 31.3300;
@@ -990,6 +1029,34 @@ class AppProvider extends ChangeNotifier {
       await storageService.saveLeakageAlerts(_leakageAlerts);
       notifyListeners();
     }
+  }
+
+  /// إيقاف أو تفعيل مراقبة وإنذار الرادار لحالة معينة
+  Future<void> toggleClientLeakageMonitoring(String clientId, bool disabled) async {
+    final idx = _clients.indexWhere((c) => c.id == clientId);
+    if (idx != -1) {
+      _clients[idx] = _clients[idx].copyWith(isLeakageMonitoringDisabled: disabled);
+      // إذا تم إيقاف المراقبة، نقوم بإغلاق وحل أي إنذار نشط حالياً لهذه الحالة
+      if (disabled) {
+        for (int i = 0; i < _leakageAlerts.length; i++) {
+          if (_leakageAlerts[i].clientId == clientId && !_leakageAlerts[i].isDismissed) {
+            _leakageAlerts[i] = _leakageAlerts[i].copyWith(
+              isDismissed: true,
+              notes: 'تم إيقاف المراقبة عن الحالة يدوياً بواسطة الإدارة',
+            );
+          }
+        }
+        await storageService.saveLeakageAlerts(_leakageAlerts);
+      }
+      await _persistAndSync();
+      notifyListeners();
+    }
+  }
+
+  /// إيقاف إنذار الحالة نهائياً بضغطة زر واحدة من كارت الإنذار
+  Future<void> dismissLeakageAlertAndDisableMonitoring(String alertId, String clientId) async {
+    await dismissLeakageAlert(alertId, notes: 'تم إيقاف إنذار هذه الحالة نهائياً بواسطة الإدارة');
+    await toggleClientLeakageMonitoring(clientId, true);
   }
 
   Future<void> clearAllLeakageAlerts() async {
@@ -1459,6 +1526,7 @@ class AppProvider extends ChangeNotifier {
     int daysPerWeek = 7,
     List<int> activeWeekdays = const [1, 2, 3, 4, 5, 6, 7],
     String settlementFrequency = 'weekly',
+    bool isLeakageMonitoringDisabled = false,
   }) async {
     final hasPricing = dailyPrice > 0;
     final newClient = ClientModel(
@@ -1478,6 +1546,7 @@ class AppProvider extends ChangeNotifier {
       daysPerWeek: daysPerWeek,
       activeWeekdays: activeWeekdays,
       settlementFrequency: settlementFrequency,
+      isLeakageMonitoringDisabled: isLeakageMonitoringDisabled,
       status: hasPricing ? 'ready_to_start' : 'pending_pricing',
       createdBy: _currentUser?.username ?? 'shimaa',
       createdAt: DateTime.now(),

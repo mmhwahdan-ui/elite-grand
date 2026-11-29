@@ -24,6 +24,7 @@ class ClientModel {
   final int daysPerWeek; // 4, 5, 6, 7
   final List<int> activeWeekdays; // أرقام أيام الأسبوع (6=السبت, 7=الأحد, 1=الإثنين, 2=الثلاثاء, 3=الأربعاء, 4=الخميس, 5=الجمعة)
   final String settlementFrequency; // 'weekly' (تقفيل أسبوعي كل خميس), 'monthly' (تقفيل شهري)
+  final bool isLeakageMonitoringDisabled; // تعطيل إنذار ومراقبة تسريب الحالة عبر الرادار (false = مراقب, true = موقوف عنه الإنذار)
 
   ClientModel({
     required this.id,
@@ -49,6 +50,7 @@ class ClientModel {
     this.daysPerWeek = 7,
     this.activeWeekdays = const [1, 2, 3, 4, 5, 6, 7],
     this.settlementFrequency = 'weekly',
+    this.isLeakageMonitoringDisabled = false,
   });
 
   // Calculate served days (based on determined duration or elapsed days if open-ended, respecting 4 or 5 days/week schedules)
@@ -280,6 +282,7 @@ class ClientModel {
     int? daysPerWeek,
     List<int>? activeWeekdays,
     String? settlementFrequency,
+    bool? isLeakageMonitoringDisabled,
   }) {
     return ClientModel(
       id: id ?? this.id,
@@ -305,6 +308,7 @@ class ClientModel {
       daysPerWeek: daysPerWeek ?? this.daysPerWeek,
       activeWeekdays: activeWeekdays ?? this.activeWeekdays,
       settlementFrequency: settlementFrequency ?? this.settlementFrequency,
+      isLeakageMonitoringDisabled: isLeakageMonitoringDisabled ?? this.isLeakageMonitoringDisabled,
     );
   }
 
@@ -333,6 +337,7 @@ class ClientModel {
       'daysPerWeek': daysPerWeek,
       'activeWeekdays': activeWeekdays,
       'settlementFrequency': settlementFrequency,
+      'isLeakageMonitoringDisabled': isLeakageMonitoringDisabled,
     };
   }
 
@@ -375,6 +380,7 @@ class ClientModel {
       daysPerWeek: (map['daysPerWeek'] as num?)?.toInt() ?? 7,
       activeWeekdays: parsedWeekdays,
       settlementFrequency: map['settlementFrequency'] ?? 'weekly',
+      isLeakageMonitoringDisabled: map['isLeakageMonitoringDisabled'] ?? false,
     );
   }
 }

@@ -45,11 +45,13 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
   late int _daysPerWeek; // 4, 5, 6, 7
   late List<int> _activeWeekdays;
   late String _settlementFrequency; // 'weekly', 'monthly'
+  late bool _isLeakageMonitoringDisabled;
 
   @override
   void initState() {
     super.initState();
     final c = widget.client;
+    _isLeakageMonitoringDisabled = c?.isLeakageMonitoringDisabled ?? false;
     _nameController = TextEditingController(text: c?.name ?? '');
     _phoneController = TextEditingController(text: c?.phone ?? '');
     _addressController = TextEditingController(text: c?.address ?? '');
@@ -1073,6 +1075,47 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                       prefixIcon: Icon(Icons.note_alt_outlined),
                     ),
                   ),
+
+                  // Leakage Radar Monitoring Switch
+                  if (widget.client != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _isLeakageMonitoringDisabled ? Colors.grey.shade50 : const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _isLeakageMonitoringDisabled ? Colors.grey.shade300 : const Color(0xFF86EFAC)),
+                      ),
+                      child: SwitchListTile(
+                        value: !_isLeakageMonitoringDisabled,
+                        onChanged: (val) {
+                          setState(() {
+                            _isLeakageMonitoringDisabled = !val;
+                          });
+                        },
+                        title: Text(
+                          !_isLeakageMonitoringDisabled ? 'مراقبة الرادار الجغرافي مفعلة 🛡️' : 'إنذار الرادار موقوف عن هذه الحالة 🛑',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: !_isLeakageMonitoringDisabled ? const Color(0xFF166534) : Colors.grey.shade700,
+                          ),
+                        ),
+                        subtitle: Text(
+                          !_isLeakageMonitoringDisabled
+                              ? 'يقوم الرادار بتنبيهك تلقائياً إذا تواجد أي ممرض قرب منزل هذه الحالة'
+                              : 'تم إيقاف المراقبة: لن يُصدر الرادار أي إنذار لهذه الحالة',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade600),
+                        ),
+                        secondary: Icon(
+                          !_isLeakageMonitoringDisabled ? Icons.shield_rounded : Icons.block_rounded,
+                          color: !_isLeakageMonitoringDisabled ? const Color(0xFF16A34A) : Colors.red,
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 22),
 
                   // Action Buttons
@@ -1115,6 +1158,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   daysPerWeek: _daysPerWeek,
                                   activeWeekdays: _activeWeekdays,
                                   settlementFrequency: _settlementFrequency,
+                                  isLeakageMonitoringDisabled: _isLeakageMonitoringDisabled,
                                 );
                                 await provider.editClient(updated);
                               } else {
@@ -1134,6 +1178,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   daysPerWeek: _daysPerWeek,
                                   activeWeekdays: _activeWeekdays,
                                   settlementFrequency: _settlementFrequency,
+                                  isLeakageMonitoringDisabled: _isLeakageMonitoringDisabled,
                                 );
                               }
 

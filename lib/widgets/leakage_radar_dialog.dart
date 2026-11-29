@@ -43,6 +43,8 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
           c.status == 'completed' ||
           (c.endDate != null && c.endDate!.isBefore(now));
     }).toList();
+    final activeMonitoredClients = terminatedClients.where((c) => !c.isLeakageMonitoringDisabled).toList();
+    final disabledMonitoredClients = terminatedClients.where((c) => c.isLeakageMonitoringDisabled).toList();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -155,12 +157,33 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                               const Icon(Icons.shield_outlined, size: 15, color: Color(0xFF38BDF8)),
                               const SizedBox(width: 6),
                               Text(
-                                'حالات تحت الرقابة: ${terminatedClients.length}',
+                                'نشط بالرادار: ${activeMonitoredClients.length}',
                                 style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white70),
                               ),
                             ],
                           ),
                         ),
+                        if (disabledMonitoredClients.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.block_rounded, size: 13, color: Colors.orangeAccent),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'موقوف: ${disabledMonitoredClients.length}',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.orangeAccent),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const Spacer(),
 
                         // Test Simulator Button
@@ -502,6 +525,57 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                     icon: const Icon(Icons.check_circle_outline, size: 14, color: Colors.grey),
                     label: const Text('تم التحقق ✓', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey)),
                   ),
+
+                  // 5. Stop Leakage Alert for this Client
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          title: const Row(
+                            children: [
+                              Icon(Icons.block_rounded, color: Colors.red),
+                              SizedBox(width: 8),
+                              Text('إيقاف إنذار الرادار عن الحالة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15)),
+                            ],
+                          ),
+                          content: Text(
+                            'هل تريد إيقاف مراقبة وإنذار الرادار عن حالة "${alert.clientName}" نهائياً؟\n\nلن يظهر أي إنذار تسريب لهذه الحالة مستقبلاً، وسيتم إغلاق هذا الإنذار فوراً.',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(c, true),
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                              child: const Text('إيقاف الإنذار 🛑', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      if (confirm == true) {
+                        await provider.dismissLeakageAlertAndDisableMonitoring(alert.id, alert.clientId);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('تم إيقاف إنذار الرادار عن حالة "${alert.clientName}" بنجاح 🛑', style: const TextStyle(fontFamily: 'Cairo')),
+                              backgroundColor: Colors.blueGrey,
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.block_rounded, size: 13),
+                    label: const Text('إيقاف إنذار الحالة نهائياً 🛑', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -531,23 +605,28 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (ctx, idx) {
         final client = clients[idx];
+        final isMonitoringDisabled = client.isLeakageMonitoringDisabled;
 
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isMonitoringDisabled ? const Color(0xFFF1F5F9) : Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: isMonitoringDisabled ? const Color(0xFFCBD5E1) : const Color(0xFFE2E8F0)),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
+                  color: isMonitoringDisabled ? Colors.grey.shade200 : Colors.amber.shade50,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.shield_outlined, color: Colors.amber, size: 18),
+                child: Icon(
+                  isMonitoringDisabled ? Icons.block_rounded : Icons.shield_outlined,
+                  color: isMonitoringDisabled ? Colors.grey : Colors.amber,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -558,18 +637,30 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                       children: [
                         Text(
                           client.name,
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: isMonitoringDisabled ? const Color(0xFF64748B) : const Color(0xFF0F172A),
+                            decoration: isMonitoringDisabled ? TextDecoration.lineThrough : null,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: Colors.red.shade50,
+                            color: isMonitoringDisabled ? Colors.grey.shade100 : Colors.red.shade50,
                             borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: isMonitoringDisabled ? Colors.grey.shade300 : Colors.red.shade200),
                           ),
-                          child: const Text(
-                            'تحت الرقابة 🛡️',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 9, fontWeight: FontWeight.bold, color: Colors.red),
+                          child: Text(
+                            isMonitoringDisabled ? 'موقوف الإنذار عنها 🛑' : 'تحت الرقابة 🛡️',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: isMonitoringDisabled ? Colors.grey.shade700 : Colors.red,
+                            ),
                           ),
                         ),
                       ],
@@ -586,6 +677,49 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
+
+              // Toggle Monitoring Button
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await provider.toggleClientLeakageMonitoring(client.id, !isMonitoringDisabled);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          !isMonitoringDisabled
+                              ? 'تم إيقاف إنذار الرادار عن حالة "${client.name}" 🛑'
+                              : 'تم تفعيل رقابة الرادار لحالة "${client.name}" بنجاح 🛡️',
+                          style: const TextStyle(fontFamily: 'Cairo'),
+                        ),
+                        backgroundColor: !isMonitoringDisabled ? Colors.blueGrey : const Color(0xFF0F766E),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+                icon: Icon(
+                  isMonitoringDisabled ? Icons.shield_rounded : Icons.block_rounded,
+                  size: 13,
+                  color: isMonitoringDisabled ? const Color(0xFF0D9488) : Colors.red.shade700,
+                ),
+                label: Text(
+                  isMonitoringDisabled ? 'تفعيل الرادار 🛡️' : 'إيقاف الإنذار 🛑',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: isMonitoringDisabled ? const Color(0xFF0D9488) : Colors.red.shade700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: isMonitoringDisabled ? const Color(0xFF0D9488) : Colors.red.shade300),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+              const SizedBox(width: 6),
+
               ElevatedButton.icon(
                 onPressed: () {
                   WhatsAppService.shareLegalTerminationNotice(
