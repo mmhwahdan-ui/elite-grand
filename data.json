@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-11-29T09:56:00.908Z",
+  "lastUpdated": "2026-11-29T10:56:37.197Z",
   "deletedIds": [
     "client_101",
     "client_102",
@@ -876,7 +876,7 @@
       "clientPrice": 500,
       "createdAt": "2026-11-29T11:37:28.691",
       "date": "2026-11-29T11:37:24.702",
-      "endTime": "08:00 م",
+      "endTime": "12:03 PM",
       "hoursCount": 12,
       "id": "day_a1f981f1",
       "notes": "",
@@ -884,7 +884,30 @@
       "nursePrice": 300,
       "recordedBy": "CG-001",
       "shiftType": "hours24",
-      "startTime": "11:37 AM"
+      "startTime": "11:37 AM",
+      "checkOutAt": "2026-11-29T12:03:46.076",
+      "checkOutLatitude": 30.0998087,
+      "checkOutLongitude": 31.3130604
+    },
+    {
+      "checkInAccuracy": 15.491000175476074,
+      "checkInAt": "2026-11-29T12:38:54.906",
+      "checkInLatitude": 30.016022,
+      "checkInLongitude": 31.2264574,
+      "clientId": "cli_ed651c21",
+      "clientName": "عبد الباقي",
+      "clientPrice": 500,
+      "createdAt": "2026-11-29T12:38:54.910",
+      "date": "2026-11-29T12:38:30.713",
+      "endTime": "08:00 م",
+      "hoursCount": 24,
+      "id": "day_cf3f4810",
+      "notes": "",
+      "nurseName": "فاطمه الزهراء علي علي علي محمد",
+      "nursePrice": 400,
+      "recordedBy": "CG-008",
+      "shiftType": "hours24",
+      "startTime": "12:38 PM"
     }
   ],
   "nurseTransactions": [],
@@ -1320,6 +1343,28 @@
       "roleTitle": "طاقم تمريض / مقدم خدمة",
       "roleType": "nurse",
       "username": "CG-013"
+    },
+    {
+      "caregiverId": "cg_1795949198950",
+      "displayName": "شيماء عبد العزيز علي عبد العزيز",
+      "id": "usr_cg_cg_1795949198950",
+      "password": "123456",
+      "permissions": {
+        "canAddClient": false,
+        "canEditAnyData": false,
+        "canEditClient": false,
+        "canEndService": false,
+        "canManagePermissions": false,
+        "canRecordExpense": false,
+        "canRecordPayment": false,
+        "canSetPrice": false,
+        "canStartService": false,
+        "canViewFinancialReports": false
+      },
+      "phone": "01031758789",
+      "roleTitle": "طاقم تمريض / مقدم خدمة",
+      "roleType": "nurse",
+      "username": "CG-016"
     }
   ],
   "caregivers": [
@@ -1345,12 +1390,12 @@
       "rating": 5,
       "residenceArea": "",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T09:48:36.872Z",
-      "lastLatitude": 30.0999917,
-      "lastLongitude": 31.3130969,
-      "lastLocationAccuracy": 15,
-      "lastLocationUpdate": "2026-11-29T11:37:28.684Z",
-      "lastLocationSource": "shift_checkin"
+      "updatedAt": "2026-11-29T12:29:40.268",
+      "lastLatitude": 30.0998087,
+      "lastLongitude": 31.3130604,
+      "lastLocationAccuracy": 18.5049991607666,
+      "lastLocationUpdate": "2026-11-29T12:03:46.076",
+      "lastLocationSource": "shift_checkout"
     },
     {
       "address": "عشما مركز الشهداء المنوفيه",
@@ -1577,7 +1622,12 @@
       "rating": 5,
       "residenceArea": "الدقهليه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-11-29T12:46:16.793",
+      "lastLatitude": 30.0159659,
+      "lastLocationAccuracy": 24.448999404907227,
+      "lastLocationSource": "nurse_phone",
+      "lastLocationUpdate": "2026-11-29T12:46:16.793",
+      "lastLongitude": 31.2263586
     },
     {
       "address": "عماره 6 الثمن عماير",
@@ -1678,6 +1728,29 @@
       "residenceArea": "الفيوم",
       "shiftPreference": "hours12",
       "updatedAt": "2026-11-28T11:19:41.322"
+    },
+    {
+      "address": "العياط",
+      "code": "CG-016",
+      "createdAt": "2026-11-29T12:46:38.950",
+      "createdBy": "wahdan",
+      "dailyPrice": 400,
+      "hasLoginAccount": true,
+      "hasWorkedWithUs": false,
+      "id": "cg_1795949198950",
+      "isBlocked": false,
+      "isCurrentlyWorking": false,
+      "loginPassword": "123456",
+      "loginUsername": "CG-016",
+      "name": "شيماء عبد العزيز علي عبد العزيز",
+      "nationalId": "30003252105941",
+      "openingBalance": 0,
+      "phone": "01031758789",
+      "qualification": "بكالوريوس تمريض",
+      "rating": 5,
+      "residenceArea": "الجيزه",
+      "shiftPreference": "both",
+      "updatedAt": "2026-11-29T12:47:24.765"
     }
   ],
   "notifications": [

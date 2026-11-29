@@ -27,6 +27,7 @@ import '../widgets/daily_reconciliation_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/leakage_radar_dialog.dart';
 import '../widgets/leakage_radar_test_dialog.dart';
+import '../widgets/live_presence_dialog.dart';
 import '../services/pwa_install_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -291,6 +292,111 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             ],
+
+            // Live Presence Indicator in AppBar
+            InkWell(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const LivePresenceDialog(),
+                );
+              },
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: provider.onlineCaregiversCount > 0
+                      ? const Color(0xFF059669).withOpacity(0.25)
+                      : Colors.white.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: provider.onlineCaregiversCount > 0
+                        ? const Color(0xFF10B981)
+                        : Colors.white24,
+                    width: 1.3,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: provider.onlineCaregiversCount > 0
+                            ? const Color(0xFF10B981)
+                            : Colors.grey,
+                        shape: BoxShape.circle,
+                        boxShadow: provider.onlineCaregiversCount > 0
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFF10B981).withOpacity(0.8),
+                                  blurRadius: 6,
+                                  spreadRadius: 2,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      provider.onlineCaregiversCount > 0
+                          ? '${provider.onlineCaregiversCount} أونلاين 🟢'
+                          : (isMobile ? 'أونلاين' : 'لا يوجد أونلاين'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Cairo',
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+
+            // Notifications Bell Button
+            IconButton(
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_rounded, color: Colors.white, size: 22),
+                  if (provider.unreadNotificationsCount > 0)
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.redAccent,
+                          shape: BoxShape.circle,
+                        ),
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        child: Text(
+                          '${provider.unreadNotificationsCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'Cairo',
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              tooltip: 'الإشعارات وتنبيهات الدخول',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const NotificationsDialog(),
+                );
+              },
+            ),
+            const SizedBox(width: 6),
 
             // User Profile / Settings Menu
             PopupMenuButton<String>(
@@ -698,6 +804,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 badgeText: provider.unreadChatCount > 0 ? '${provider.unreadChatCount}' : null,
                 badgeColor: Colors.redAccent,
                 isDrawer: isDrawer,
+              ),
+              _buildActionTile(
+                icon: Icons.sensors_rounded,
+                title: 'المتواجدون على النظام 🟢',
+                color: const Color(0xFF10B981),
+                badgeText: provider.onlineCaregiversCount > 0 ? '${provider.onlineCaregiversCount} متواجد' : '0',
+                badgeColor: provider.onlineCaregiversCount > 0 ? const Color(0xFF059669) : const Color(0xFF64748B),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const LivePresenceDialog());
+                },
               ),
               _buildActionTile(
                 icon: Icons.assignment_outlined,

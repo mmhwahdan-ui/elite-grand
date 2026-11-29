@@ -447,6 +447,33 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                     ),
                                                   ),
                                                 ),
+                                                if (caregiver.isOnline) ...[
+                                                  const SizedBox(width: 6),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFF059669).withOpacity(0.12),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFF10B981), width: 1.2),
+                                                    ),
+                                                    child: const Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.circle, color: Color(0xFF10B981), size: 7),
+                                                        SizedBox(width: 4),
+                                                        Text(
+                                                          'متواجد الآن 🟢',
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.bold,
+                                                            fontFamily: 'Cairo',
+                                                            color: Color(0xFF059669),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
                                                 const SizedBox(width: 6),
                                                 // Rating stars
                                                 Row(
@@ -725,6 +752,51 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                        ],
                                      ),
                                    ),
+
+                                  // Last Login & Login GPS Banner
+                                  if (caregiver.hasLoginLocation || caregiver.lastLoginAt != null)
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 10),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0FDF4),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: const Color(0xFF86EFAC)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.login_rounded, size: 16, color: Color(0xFF16A34A)),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'آخر دخول للنظام: ${caregiver.lastLoginAt != null ? DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(caregiver.lastLoginAt!) : "مسجل"} ${caregiver.hasLoginLocation ? "(بالموقع الجغرافي 📍)" : ""}',
+                                              style: const TextStyle(
+                                                fontFamily: 'Cairo',
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF15803D),
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (caregiver.hasLoginLocation)
+                                            ElevatedButton.icon(
+                                              onPressed: () => LocationService.openMapUrl(caregiver.loginLocationMapsUrl!),
+                                              icon: const Icon(Icons.map_outlined, size: 12),
+                                              label: const Text('موقع الدخول 🗺️', style: TextStyle(fontFamily: 'Cairo', fontSize: 9, fontWeight: FontWeight.bold)),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: const Color(0xFF16A34A),
+                                                foregroundColor: Colors.white,
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                minimumSize: Size.zero,
+                                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+
                                   // Specs & Attributes Row
                                   Wrap(
                                     spacing: 8,
@@ -1372,6 +1444,76 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+              if (caregiver.hasLoginLocation || caregiver.lastLoginAt != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF86EFAC)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.login_rounded, color: Color(0xFF16A34A), size: 18),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'موقع وتوقيت تسجيل الدخول للنظام 📍',
+                            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF15803D)),
+                          ),
+                          const Spacer(),
+                          if (caregiver.isOnline)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF16A34A),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text('متواجد الآن 🟢', style: TextStyle(fontFamily: 'Cairo', fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (caregiver.lastLoginAt != null)
+                        Text(
+                          'توقيت الدخول: ${dateFormat.format(caregiver.lastLoginAt!)}',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                      if (caregiver.hasLoginLocation) ...[
+                        Text(
+                          'إحداثيات الدخول: ${caregiver.lastLoginLatitude!.toStringAsFixed(6)}, ${caregiver.lastLoginLongitude!.toStringAsFixed(6)}',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                        ),
+                        if (caregiver.lastLoginAccuracy != null)
+                          Text(
+                            'دقة الرصد: ±${caregiver.lastLoginAccuracy!.toStringAsFixed(0)} متر',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade700),
+                          ),
+                        const SizedBox(height: 8),
+                        ElevatedButton.icon(
+                          onPressed: () => LocationService.openMapUrl(caregiver.loginLocationMapsUrl!),
+                          icon: const Icon(Icons.map_outlined, size: 16),
+                          label: const Text('فتح موقع الدخول على خريطة Google 🗺️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                          '⚠️ تم الدخول بدون إتاحة إذن تحديد الموقع GPS من الهاتف.',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.orange),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

@@ -28,6 +28,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   final TextEditingController _chatTextCtrl = TextEditingController();
   final ScrollController _chatScrollCtrl = ScrollController();
   Timer? _locationTimer;
+  bool _hasRecordedLoginPresence = false;
 
   @override
   void initState() {
@@ -73,13 +74,26 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
 
       final caregiver = provider.currentNurseCaregiver;
       if (caregiver == null) return;
+      final isFirstEntrance = !_hasRecordedLoginPresence;
+      _hasRecordedLoginPresence = true;
+
       final loc = await LocationService.getCurrentLocation();
       if (loc != null && loc.isSuccess && loc.latitude != 0.0 && loc.longitude != 0.0 && mounted) {
-        await provider.updateCaregiverLiveLocation(
+        await provider.recordCaregiverOnlinePing(
           caregiverId: caregiver.id,
           latitude: loc.latitude,
           longitude: loc.longitude,
           accuracy: loc.accuracy,
+          isLoginEvent: isFirstEntrance,
+        );
+      } else if (isFirstEntrance && mounted) {
+        // إذا لم يكن GPS مفعل، وثق الدخول بالوقت
+        await provider.recordCaregiverOnlinePing(
+          caregiverId: caregiver.id,
+          latitude: caregiver.lastLatitude ?? 0.0,
+          longitude: caregiver.lastLongitude ?? 0.0,
+          accuracy: caregiver.lastLocationAccuracy,
+          isLoginEvent: true,
         );
       }
     } catch (_) {

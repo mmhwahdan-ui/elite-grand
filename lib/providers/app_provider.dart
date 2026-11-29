@@ -109,6 +109,7 @@ class AppProvider extends ChangeNotifier {
 
   List<AppNotificationModel> get notifications => List.unmodifiable(_notifications);
   int get unreadNotificationCount => _unreadNotificationCount;
+  int get unreadNotificationsCount => _unreadNotificationCount;
   bool get soundAlertsEnabled => _soundAlertsEnabled;
 
   void toggleSoundAlerts(bool val) {
@@ -5002,9 +5003,66 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
+  /// تسجيل نبض التواجد الحي وتسجيل الدخول وموقع مقدم الخدمة
+  Future<void> recordCaregiverOnlinePing({
+    required String caregiverId,
+    required double latitude,
+    required double longitude,
+    double? accuracy,
+    bool isLoginEvent = false,
+  }) async {
+    final idx = _caregivers.indexWhere((c) => c.id == caregiverId);
+    if (idx != -1) {
+      final now = DateTime.now();
+      final current = _caregivers[idx];
+
+      _caregivers[idx] = current.copyWith(
+        lastSeenOnline: now,
+        lastLatitude: latitude,
+        lastLongitude: longitude,
+        lastLocationAccuracy: accuracy,
+        lastLocationUpdate: now,
+        lastLocationSource: 'nurse_phone',
+        lastLoginAt: isLoginEvent ? now : (current.lastLoginAt ?? now),
+        lastLoginLatitude: isLoginEvent ? latitude : (current.lastLoginLatitude ?? latitude),
+        lastLoginLongitude: isLoginEvent ? longitude : (current.lastLoginLongitude ?? longitude),
+        lastLoginAccuracy: isLoginEvent ? accuracy : (current.lastLoginAccuracy ?? accuracy),
+      );
+
+      await storageService.saveCaregivers(_caregivers);
+
+      if (isLoginEvent) {
+        await _logAction(
+          title: 'دخول مقدم خدمة للنظام 📲',
+          description: 'قام مقدم الخدمة (${current.name} - كود: ${current.code}) بالدخول على النظام وتوثيق موقعه الجغرافي 📍',
+          actionType: 'nurse_login',
+          metadata: {
+            'caregiverId': caregiverId,
+            'caregiverName': current.name,
+            'caregiverCode': current.code,
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy': accuracy,
+            'loginAt': now.toIso8601String(),
+          },
+        );
+      }
+
+      await _persistAndSync();
+      notifyListeners();
+    }
+  }
+
+  /// قائمة مقدمي الخدمة المتواجدين على النظام الآن (خلال آخر 15 دقيقة)
+  List<CaregiverModel> get onlineCaregivers =>
+      _caregivers.where((c) => c.isOnline).toList();
+
+  /// عدد مقدمي الخدمة المتواجدين الآن
+  int get onlineCaregiversCount => onlineCaregivers.length;
+
   /// الحصول على بيانات مقدم الخدمة مدمجة مع آخر إحداثيات GPS مسجلة له من الورديات
   CaregiverModel getEffectiveCaregiver(CaregiverModel caregiver) {
-    if (caregiver.hasLocation) return caregiver;
+    if (caregiver.hasLocation && caregiver.lastLocationSource != null) return caregiver;
     final withLoc = _serviceDays
         .where((d) => isNurseNameMatch(d.nurseName, caregiver.name) && d.hasGpsCheckIn)
         .toList()
@@ -5013,11 +5071,11 @@ class AppProvider extends ChangeNotifier {
     if (withLoc.isNotEmpty) {
       final latest = withLoc.first;
       return caregiver.copyWith(
-        lastLatitude: latest.checkInLatitude,
-        lastLongitude: latest.checkInLongitude,
-        lastLocationAccuracy: latest.checkInAccuracy,
-        lastLocationUpdate: latest.checkInAt ?? latest.createdAt,
-        lastLocationSource: 'shift_checkin',
+        lastLatitude: caregiver.lastLatitude ?? latest.checkInLatitude,
+        lastLongitude: caregiver.lastLongitude ?? latest.checkInLongitude,
+        lastLocationAccuracy: caregiver.lastLocationAccuracy ?? latest.checkInAccuracy,
+        lastLocationUpdate: caregiver.lastLocationUpdate ?? (latest.checkInAt ?? latest.createdAt),
+        lastLocationSource: caregiver.lastLocationSource ?? 'shift_checkin',
       );
     }
     return caregiver;

@@ -32,6 +32,11 @@ class CaregiverModel {
   final double? lastLocationAccuracy; // دقة تحديد الموقع بالأمتار
   final DateTime? lastLocationUpdate; // وقت آخر تحديث للموقع
   final String? lastLocationSource; // مصدر رصد الموقع (nurse_phone | shift_checkin | shift_checkout | admin_manual)
+  final DateTime? lastSeenOnline; // آخر توقيت تواجد ونشاط على النظام
+  final DateTime? lastLoginAt; // توقيت آخر تسجيل دخول للنظام
+  final double? lastLoginLatitude; // خط عرض موقع تسجيل الدخول
+  final double? lastLoginLongitude; // خط طول موقع تسجيل الدخول
+  final double? lastLoginAccuracy; // دقة موقع تسجيل الدخول بالأمتار
 
   CaregiverModel({
     required this.id,
@@ -67,11 +72,26 @@ class CaregiverModel {
     this.lastLocationAccuracy,
     this.lastLocationUpdate,
     this.lastLocationSource,
+    this.lastSeenOnline,
+    this.lastLoginAt,
+    this.lastLoginLatitude,
+    this.lastLoginLongitude,
+    this.lastLoginAccuracy,
   })  : createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
   bool get hasLocation => lastLatitude != null && lastLongitude != null;
   String? get locationMapsUrl => hasLocation ? 'https://www.google.com/maps?q=$lastLatitude,$lastLongitude' : null;
+
+  /// هل مقدم الخدمة متواجد أونلاين على النظام حالياً (خلال آخر 15 دقيقة)
+  bool get isOnline {
+    if (lastSeenOnline == null) return false;
+    return DateTime.now().difference(lastSeenOnline!).inMinutes < 15;
+  }
+
+  /// هل يتوفر موقع موثق لتسجيل الدخول
+  bool get hasLoginLocation => lastLoginLatitude != null && lastLoginLongitude != null;
+  String? get loginLocationMapsUrl => hasLoginLocation ? 'https://www.google.com/maps?q=$lastLoginLatitude,$lastLoginLongitude' : null;
 
   bool get hasVerifiedNurseLocation =>
       hasLocation && (lastLocationSource == 'nurse_phone' || lastLocationSource == 'shift_checkin' || lastLocationSource == 'shift_checkout');
@@ -146,6 +166,11 @@ class CaregiverModel {
     double? lastLocationAccuracy,
     DateTime? lastLocationUpdate,
     String? lastLocationSource,
+    DateTime? lastSeenOnline,
+    DateTime? lastLoginAt,
+    double? lastLoginLatitude,
+    double? lastLoginLongitude,
+    double? lastLoginAccuracy,
   }) {
     return CaregiverModel(
       id: id ?? this.id,
@@ -181,6 +206,11 @@ class CaregiverModel {
       lastLocationAccuracy: lastLocationAccuracy ?? this.lastLocationAccuracy,
       lastLocationUpdate: lastLocationUpdate ?? this.lastLocationUpdate,
       lastLocationSource: lastLocationSource ?? this.lastLocationSource,
+      lastSeenOnline: lastSeenOnline ?? this.lastSeenOnline,
+      lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+      lastLoginLatitude: lastLoginLatitude ?? this.lastLoginLatitude,
+      lastLoginLongitude: lastLoginLongitude ?? this.lastLoginLongitude,
+      lastLoginAccuracy: lastLoginAccuracy ?? this.lastLoginAccuracy,
     );
   }
 
@@ -219,6 +249,11 @@ class CaregiverModel {
       lastLocationAccuracy: null,
       lastLocationUpdate: null,
       lastLocationSource: null,
+      lastSeenOnline: lastSeenOnline,
+      lastLoginAt: lastLoginAt,
+      lastLoginLatitude: lastLoginLatitude,
+      lastLoginLongitude: lastLoginLongitude,
+      lastLoginAccuracy: lastLoginAccuracy,
     );
   }
 
@@ -257,6 +292,11 @@ class CaregiverModel {
       if (lastLocationAccuracy != null) 'lastLocationAccuracy': lastLocationAccuracy,
       if (lastLocationUpdate != null) 'lastLocationUpdate': lastLocationUpdate!.toIso8601String(),
       if (lastLocationSource != null) 'lastLocationSource': lastLocationSource,
+      if (lastSeenOnline != null) 'lastSeenOnline': lastSeenOnline!.toIso8601String(),
+      if (lastLoginAt != null) 'lastLoginAt': lastLoginAt!.toIso8601String(),
+      if (lastLoginLatitude != null) 'lastLoginLatitude': lastLoginLatitude,
+      if (lastLoginLongitude != null) 'lastLoginLongitude': lastLoginLongitude,
+      if (lastLoginAccuracy != null) 'lastLoginAccuracy': lastLoginAccuracy,
     };
   }
 
@@ -295,6 +335,11 @@ class CaregiverModel {
       lastLocationAccuracy: (map['lastLocationAccuracy'] as num?)?.toDouble(),
       lastLocationUpdate: map['lastLocationUpdate'] != null ? DateTime.tryParse(map['lastLocationUpdate']) : null,
       lastLocationSource: map['lastLocationSource'],
+      lastSeenOnline: map['lastSeenOnline'] != null ? DateTime.tryParse(map['lastSeenOnline']) : null,
+      lastLoginAt: map['lastLoginAt'] != null ? DateTime.tryParse(map['lastLoginAt']) : null,
+      lastLoginLatitude: (map['lastLoginLatitude'] as num?)?.toDouble(),
+      lastLoginLongitude: (map['lastLoginLongitude'] as num?)?.toDouble(),
+      lastLoginAccuracy: (map['lastLoginAccuracy'] as num?)?.toDouble(),
     );
   }
 }

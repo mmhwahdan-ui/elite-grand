@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../models/app_notification_model.dart';
 import '../providers/app_provider.dart';
 import '../services/sound_service.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 
 class NotificationsDialog extends StatelessWidget {
@@ -332,6 +333,41 @@ class NotificationsDialog extends StatelessWidget {
                     ),
                   ],
                 ),
+
+                // Live Location Map link if login notification
+                if (notif.actionType == 'nurse_login' &&
+                    notif.metadata != null &&
+                    notif.metadata!['latitude'] != null &&
+                    (notif.metadata!['latitude'] as num) != 0.0) ...[
+                  const SizedBox(height: 6),
+                  InkWell(
+                    onTap: () {
+                      final lat = notif.metadata!['latitude'];
+                      final lng = notif.metadata!['longitude'];
+                      LocationService.openMapUrl('https://www.google.com/maps?q=$lat,$lng');
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.green.shade300),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.map, size: 13, color: Colors.green),
+                          SizedBox(width: 4),
+                          Text(
+                            'فتح موقع تسجيل الدخول على الخريطة 🗺️',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -342,6 +378,8 @@ class NotificationsDialog extends StatelessWidget {
 
   (IconData, Color, Color) _getActionVisuals(String actionType) {
     switch (actionType) {
+      case 'nurse_login':
+        return (Icons.login_rounded, const Color(0xFF0D9488), const Color(0xFFCCFBF1));
       case 'add_client':
         return (Icons.person_add_rounded, const Color(0xFF00D09C), const Color(0xFFE6FBF5));
       case 'edit_client':

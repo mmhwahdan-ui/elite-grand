@@ -15,6 +15,7 @@ import 'caregivers_screen.dart';
 import 'weekly_monthly_settlement_screen.dart';
 import '../widgets/leakage_radar_dialog.dart';
 import '../widgets/leakage_radar_test_dialog.dart';
+import '../widgets/live_presence_dialog.dart';
 
 class DashboardScreen extends StatelessWidget {
   final void Function(int tabIndex)? onNavigateTab;
@@ -578,6 +579,33 @@ class DashboardScreen extends StatelessWidget {
                 );
               },
             ),
+
+            // Window 8: المتواجدون على النظام الآن واللوكيشن 🟢
+            _buildWindowCard(
+              title: 'شباك المتواجدين على النظام الآن 🟢',
+              badge: provider.onlineCaregiversCount > 0
+                  ? '${provider.onlineCaregiversCount} كادر أونلاين الآن'
+                  : 'لا يوجد دخول نشط حالياً',
+              badgeColor: provider.onlineCaregiversCount > 0
+                  ? const Color(0xFF059669)
+                  : const Color(0xFF64748B),
+              icon: Icons.sensors_rounded,
+              iconColor: const Color(0xFF059669),
+              primaryStat: '${provider.onlineCaregiversCount}',
+              primaryLabel: 'كادر متواجد على النظام حالياً',
+              subStats: [
+                'تسجيل فوري للموقع عند تسجيل الدخول 📍',
+                'تحديث حي وتنبيهات صوتية للدخول 🔔',
+              ],
+              actionLabel: '🟢 فحص المتواجدين ومواقع الدخول',
+              actionColor: const Color(0xFF059669),
+              onAction: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const LivePresenceDialog(),
+                );
+              },
+            ),
           ],
         );
       },
@@ -987,6 +1015,12 @@ class DashboardScreen extends StatelessWidget {
                 label: 'مختبر اختبار الرادار 🧪',
                 color: const Color(0xFF7C3AED),
                 onTap: () => showDialog(context: context, builder: (_) => const LeakageRadarTestDialog()),
+              ),
+              _buildLaunchpadPill(
+                icon: Icons.sensors_rounded,
+                label: 'المتواجدون الآن (${provider.onlineCaregiversCount}) 🟢',
+                color: const Color(0xFF059669),
+                onTap: () => showDialog(context: context, builder: (_) => const LivePresenceDialog()),
               ),
             ],
           ),
