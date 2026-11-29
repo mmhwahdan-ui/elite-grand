@@ -17,7 +17,8 @@ import 'home_screen.dart';
 import '../services/pwa_install_service.dart';
 
 class NursePortalScreen extends StatefulWidget {
-  const NursePortalScreen({super.key});
+  final bool hasInitialGps;
+  const NursePortalScreen({super.key, this.hasInitialGps = false});
 
   @override
   State<NursePortalScreen> createState() => _NursePortalScreenState();
@@ -29,19 +30,76 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   final ScrollController _chatScrollCtrl = ScrollController();
   Timer? _locationTimer;
   bool _hasRecordedLoginPresence = false;
+  late bool _hasGpsAccess;
+  bool _isCheckingGps = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    final provider = context.read<AppProvider>();
+    _hasGpsAccess = widget.hasInitialGps || provider.isImpersonating;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pingNurseLocation();
+      if (!_hasGpsAccess) {
+        _verifyAndPingGps();
+      } else {
+        _pingNurseLocation();
+      }
       _checkAndShowManagementInstructions();
     });
     // Periodic light ping every 10 minutes to maintain location without battery drain
     _locationTimer = Timer.periodic(const Duration(minutes: 10), (_) {
-      _pingNurseLocation();
+      if (_hasGpsAccess) {
+        _pingNurseLocation();
+      }
     });
+  }
+
+  Future<void> _verifyAndPingGps() async {
+    if (!mounted) return;
+    final provider = context.read<AppProvider>();
+    if (provider.isImpersonating) {
+      if (mounted) setState(() { _isCheckingGps = false; _hasGpsAccess = true; });
+      return;
+    }
+
+    setState(() => _isCheckingGps = true);
+
+    final caregiver = provider.currentNurseCaregiver;
+    if (caregiver == null) {
+      if (mounted) setState(() { _isCheckingGps = false; _hasGpsAccess = false; });
+      return;
+    }
+
+    final loc = await LocationService.getCurrentLocation();
+    final hasValidGps = loc != null &&
+        loc.isSuccess &&
+        loc.latitude != 0.0 &&
+        loc.longitude != 0.0 &&
+        loc.latitude.abs() > 0.001;
+
+    if (mounted) {
+      if (hasValidGps) {
+        setState(() {
+          _isCheckingGps = false;
+          _hasGpsAccess = true;
+        });
+        await provider.recordCaregiverOnlinePing(
+          caregiverId: caregiver.id,
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          accuracy: loc.accuracy,
+          isLoginEvent: !_hasRecordedLoginPresence,
+        );
+        _hasRecordedLoginPresence = true;
+      } else {
+        setState(() {
+          _isCheckingGps = false;
+          _hasGpsAccess = false;
+        });
+      }
+    }
   }
 
   void _checkAndShowManagementInstructions() {
@@ -807,6 +865,27 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     final double totalPayouts = provider.currentNurseTotalPayouts;
     final double totalReceived = totalAdvances + totalPayouts;
     final double remainingBalance = provider.currentNurseRemainingBalance;
+
+    // حجب الوصول بالكامل إذا كان المستخدم ممرضاً ولم يتم تفعيل الـ GPS
+    if (!provider.isImpersonating && !_hasGpsAccess) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0F172A),
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: _buildGpsRequiredBlockingView(context, provider, caregiver),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -2825,6 +2904,145 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// شاشة الحجب الإلزامية حتى يتم تفعيل الـ GPS
+  Widget _buildGpsRequiredBlockingView(BuildContext context, AppProvider provider, CaregiverModel? caregiver) {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.redAccent.withValues(alpha: 0.15),
+            blurRadius: 24,
+            spreadRadius: 4,
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Icon
+          Center(
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.redAccent, width: 2),
+              ),
+              child: _isCheckingGps
+                  ? const Center(child: CircularProgressIndicator(color: Colors.redAccent, strokeWidth: 3))
+                  : const Icon(Icons.location_off_rounded, color: Colors.redAccent, size: 42),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Title
+          Text(
+            _isCheckingGps
+                ? 'جاري التقاط إشارة الـ GPS... 🛰️'
+                : 'يلزم تفعيل الموقع الجغرافي (GPS) 🛑',
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+
+          // Explanation
+          Text(
+            _isCheckingGps
+                ? 'يرجى الانتظار ثوانٍ معدودة للاتصال بالأقمار الصناعية وتوثيق حضورك للإدارة.'
+                : 'تنبيه إداري إلزامي: تنفيذاً لتعليمات إدارة إيليت جراند، لا يُسمح بالاطلاع على فرص الحالات أو فتح الحسابات والبيانات إلا بعد تفعيل خدمة الـ GPS والسماح للمتصفح بالوصول لموقعك الحقيقي.',
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12,
+              color: Color(0xFFCBD5E1),
+              height: 1.6,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+
+          // Steps Container
+          if (!_isCheckingGps) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF334155)),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 16, color: Color(0xFF38BDF8)),
+                      SizedBox(width: 6),
+                      Text('خطوات تفعيل الموقع في هاتفك:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+                    ],
+                  ),
+                  SizedBox(height: 8),
+                  Text('1️⃣ اسحب شاشة هاتفك من الأعلى وتأكد من تشغيل أيقونة "الموقع / Location / GPS".', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF94A3B8))),
+                  SizedBox(height: 4),
+                  Text('2️⃣ اضغط على زر "تفعيل الـ GPS والسماح بالوصول للموقع" بالأسفل.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF94A3B8))),
+                  SizedBox(height: 4),
+                  Text('3️⃣ عندما يسألك المتصفح: "هل تسمح بالوصول لموقعك؟" اختر (سماح / Allow).', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF94A3B8))),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Retry / Grant Button
+            ElevatedButton.icon(
+              onPressed: () => _verifyAndPingGps(),
+              icon: const Icon(Icons.my_location_rounded, size: 18),
+              label: const Text(
+                'تفعيل الـ GPS والسماح بالوصول للموقع 📍',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D9488),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Logout Button
+            OutlinedButton.icon(
+              onPressed: () async {
+                await provider.logout();
+                if (context.mounted) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  );
+                }
+              },
+              icon: const Icon(Icons.logout, size: 16, color: Colors.grey),
+              label: const Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey)),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFF475569)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
         ],
       ),
     );
