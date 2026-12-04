@@ -259,7 +259,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                             ),
                             const Text(
                               'إدخال بيانات المريض، نوع العميل، وتفاصيل الخدمة والحسابات',
-                              style: TextStyle(fontSize: 11.5, color: Colors.grey, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ],
                         ),
@@ -648,7 +648,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   ),
                                   Text(
                                     '(${clientPrice.toStringAsFixed(0)} - ${nursePrice.toStringAsFixed(0)})',
-                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                                    style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                                   ),
                                 ],
                               ),
@@ -927,7 +927,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                 if (nursePrice > 0)
                                   Text(
                                     'مستحق التمريض: ${(_daysPerWeek * nursePrice).toStringAsFixed(0)} ج.م',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                                   ),
                               ],
                             ),
@@ -1139,7 +1139,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                               const SizedBox(height: 3),
                               Text(
                                 'إجمالي ما استحقه: ${nurseEarned.toStringAsFixed(0)} ج.م | إجمالي السلف والخصومات: ${nurseAdvances.toStringAsFixed(0)} ج.م',
-                                style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Colors.grey.shade700),
+                                style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF1E293B)),
                               ),
                               const Divider(height: 12),
                               const Text(
@@ -1258,7 +1258,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                           !_isLeakageMonitoringDisabled
                               ? 'يقوم الرادار بتنبيهك تلقائياً إذا تواجد أي ممرض قرب منزل هذه الحالة'
                               : 'تم إيقاف المراقبة: لن يُصدر الرادار أي إنذار لهذه الحالة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade600),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                         ),
                         secondary: Icon(
                           !_isLeakageMonitoringDisabled ? Icons.shield_rounded : Icons.block_rounded,

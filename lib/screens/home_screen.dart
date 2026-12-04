@@ -491,7 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         currentUser?.roleTitle ?? '',
-                        style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                       ),
                     ],
                   ),
@@ -973,7 +973,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 6),
                           Text(
                             _getSyncTitle(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white70),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white),
                           ),
                         ],
                       ),
@@ -1020,7 +1020,7 @@ class _HomeScreenState extends State<HomeScreen> {
           fontFamily: 'Cairo',
           fontSize: 10,
           fontWeight: FontWeight.bold,
-          color: Color(0xFF64748B),
+          color: Color(0xFF334155),
           letterSpacing: 0.5,
         ),
       ),
@@ -1056,7 +1056,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(
                 icon,
                 size: 17,
-                color: isSelected ? Colors.white : const Color(0xFF94A3B8),
+                color: isSelected ? Colors.white : const Color(0xFFE2E8F0),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1236,7 +1236,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text(
               'عفواً، لا تملك الصلاحية الكافية للوصول إلى هذا القسم.\nيرجى مراجعة إدارة النظام لتعديل صلاحياتك.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
             ),
           ],
         ),
@@ -1401,7 +1401,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         user.displayName,
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
                       ),
                     ],
                   ),
@@ -1486,7 +1486,7 @@ class _HomeScreenState extends State<HomeScreen> {
             actions: [
               TextButton(
                 onPressed: isSaving ? null : () => Navigator.pop(ctx),
-                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
               ),
               ElevatedButton.icon(
                 onPressed: isSaving

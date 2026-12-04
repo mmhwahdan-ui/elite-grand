@@ -161,7 +161,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
             ),
             ElevatedButton.icon(
               onPressed: () {
@@ -216,7 +216,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('ليس الآن', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+              child: const Text('ليس الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
             ),
             ElevatedButton.icon(
               onPressed: () async {
@@ -375,7 +375,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'مقدمو الخدمة المتكودون مسبقاً لا يمكنهم إعادة التسجيل.',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade600),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 16),
 
@@ -695,7 +695,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
             Text(
               'مرحباً بك د/ ${res.caregiver?.name ?? ''} في عائلة إيليت جراند.\nتم حفظ ملفك وتفعيل حسابك فوراً، وهذه بيانات دخولك الرسمية:',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.grey.shade700, height: 1.5),
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF1E293B), height: 1.5),
             ),
             const SizedBox(height: 18),
 
@@ -710,7 +710,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                 children: [
                   const Text(
                     'كود مقدم الخدمة (اسم المستخدم)',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF94A3B8)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFFE2E8F0)),
                   ),
                   const SizedBox(height: 4),
                   SelectableText(
@@ -729,7 +729,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                     children: [
                       const Text(
                         'كلمة المرور: ',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white70),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white),
                       ),
                       SelectableText(
                         res.password ?? '',

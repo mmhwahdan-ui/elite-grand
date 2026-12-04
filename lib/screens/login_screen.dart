@@ -189,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
             ),
             ElevatedButton.icon(
               onPressed: () {
@@ -255,7 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Color(0xFF94A3B8),
+                        color: Color(0xFFE2E8F0),
                         fontFamily: 'Cairo',
                       ),
                     ),
@@ -286,7 +286,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'أدخل اسم المستخدم وكلمة المرور المسندة إليك:',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.grey.shade600,
+                                  color: Color(0xFF334155),
                                   fontFamily: 'Cairo',
                                 ),
                               ),
@@ -424,7 +424,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? 'متصل بالسحابة 24/7 (يدعم العمل بدون إنترنت)'
                                     : 'الوضع المحلي (البيانات محفوظة على جهازك)',
                             style: const TextStyle(
-                              color: Color(0xFF94A3B8),
+                              color: Color(0xFFE2E8F0),
                               fontSize: 11,
                               fontFamily: 'Cairo',
                             ),

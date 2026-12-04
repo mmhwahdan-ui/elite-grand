@@ -131,7 +131,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
               Expanded(
                 child: filteredUsers.isEmpty
                     ? const Center(
-                        child: Text('لا يوجد مستخدمين مطابقين للبحث', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                        child: Text('لا يوجد مستخدمين مطابقين للبحث', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
                       )
                     : ListView.separated(
                         itemCount: filteredUsers.length,
@@ -198,7 +198,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                                       ),
                                       Text(
                                         user.roleTitle,
-                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade600),
+                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                                       ),
                                     ],
                                   ),
@@ -282,7 +282,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                     Expanded(
                       child: Text(
                         'ملاحظة أمان: هذا الكشف مخصص للمدير العام فقط لتزويد الموظفين ببيانات الدخول عند نسيانها.',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                       ),
                     ),
                   ],

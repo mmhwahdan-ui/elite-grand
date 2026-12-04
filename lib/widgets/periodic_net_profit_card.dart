@@ -80,7 +80,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                       'صافي ربح اليوم، الأسبوع، والشهري وفق دورة نهاية الشهر (يوم 23)',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey,
+                        color: Color(0xFF334155),
                         fontFamily: 'Cairo',
                       ),
                     ),
@@ -279,7 +279,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                         else
                           Text(
                             _monthlyCycleOffset < 0 ? 'دورة منتهية سابقة' : 'دورة قادمة',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                           ),
                       ],
                     ),
@@ -472,7 +472,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                     fontFamily: 'Cairo',
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                    color: Color(0xFF334155),
                   ),
                 ),
               ],
@@ -488,7 +488,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 10,
-                    color: Colors.black54,
+                    color: Color(0xFF1E293B),
                   ),
                 ),
                 Text(
@@ -701,7 +701,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                   const SizedBox(width: 4),
                   Text(
                     'الحالات المخدومة: ${summary.activeClientsCount} حالة',
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                   ),
                 ],
               ),
@@ -711,7 +711,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                   const SizedBox(width: 4),
                   Text(
                     'إجمالي الورديات / الأيام: ${summary.shiftsCount} وردية',
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                   ),
                 ],
               ),
@@ -738,7 +738,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
             style: const TextStyle(
               fontFamily: 'Cairo',
               fontSize: 10,
-              color: Colors.black54,
+              color: Color(0xFF1E293B),
               fontWeight: FontWeight.w600,
             ),
           ),

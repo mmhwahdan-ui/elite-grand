@@ -242,7 +242,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                             ),
                             Text(
                               '${widget.client.serviceTypeArabic} | ${widget.client.scheduleDescriptionArabic} | سعر اليوم: ${widget.client.dailyPrice.toStringAsFixed(0)} ج.م | يومية التمريض: ${widget.client.nurseDailyPrice.toStringAsFixed(0)} ج.م',
-                              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                             ),
                           ],
                         ),
@@ -496,7 +496,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                               const SizedBox(height: 3),
                               Text(
                                 'إجمالي ما استحقه: ${nurseEarned.toStringAsFixed(0)} ج.م | إجمالي السلف والخصومات: ${nurseAdvances.toStringAsFixed(0)} ج.م',
-                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Colors.grey.shade700),
+                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B)),
                               ),
                             ],
                           ),
@@ -885,7 +885,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                             children: [
                               Text(
                                 'مستحق التمريض: ${totalNurseCost.toStringAsFixed(0)} ج.م',
-                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Colors.grey.shade700),
+                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B)),
                               ),
                               Text(
                                 'مكسب الشركة المتوقع: ${totalProfit.toStringAsFixed(0)} ج.م',

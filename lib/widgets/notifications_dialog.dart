@@ -71,7 +71,7 @@ class NotificationsDialog extends StatelessWidget {
                           Text(
                             'تنبيه صوتي لحظي عند قيام أي حساب بإدخال أو تعديل بيانات',
                             style: TextStyle(
-                              color: Color(0xFF94A3B8),
+                              color: Color(0xFFE2E8F0),
                               fontSize: 11,
                               fontFamily: 'Cairo',
                             ),
@@ -155,7 +155,7 @@ class NotificationsDialog extends StatelessWidget {
                               'لا توجد تعديلات أو إشعارات مسجلة حتى الآن',
                               style: TextStyle(
                                 fontFamily: 'Cairo',
-                                color: Colors.grey.shade600,
+                                color: Color(0xFF334155),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -165,7 +165,7 @@ class NotificationsDialog extends StatelessWidget {
                               'أي تعديل أو إدخال يقوم به أي مستخدم سيظهر هنا فوراً مع صوت تنبيه',
                               style: TextStyle(
                                 fontFamily: 'Cairo',
-                                color: Colors.grey.shade500,
+                                color: Color(0xFF334155),
                                 fontSize: 11,
                               ),
                             ),
@@ -194,7 +194,7 @@ class NotificationsDialog extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: Color(0xFF334155),
                       ),
                     ),
                     TextButton(
@@ -300,7 +300,7 @@ class NotificationsDialog extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 10,
-                      color: Colors.grey.shade600,
+                      color: Color(0xFF334155),
                     ),
                   ),
                 ],
@@ -328,7 +328,7 @@ class NotificationsDialog extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 10,
-                        color: Colors.grey.shade500,
+                        color: Color(0xFF334155),
                       ),
                     ),
                   ],

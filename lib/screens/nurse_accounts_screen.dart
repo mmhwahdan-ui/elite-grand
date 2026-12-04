@@ -151,7 +151,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     'يقوم النظام بحذف قيود المصروفات المترتبة على سلف ودفعات هذا الممرض، فتعود المبالغ المنصرفة تلقائياً إلى رصيد الخزينة/البنك كسيولة متاحة.',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                                   ),
                                 ],
                               ),
@@ -197,7 +197,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     'تبقى المصروفات مقيدة في الخزينة والبنك لأنها صُرفت بالفعل في الواقع ولا يمكن استردادها، ويتم فقط تصفير وإلغاء حساب الممرض وسجلاته من كشف التمريض.',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                                   ),
                                 ],
                               ),
@@ -217,7 +217,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                           'تصفير الرصيد الافتتاحي لمقدم الخدمة (${caregiver.openingBalance.toStringAsFixed(0)} ج.م)',
                           style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                         ),
-                        subtitle: const Text('إلغاء أي مستحقات سابقة أو مديونيات افتتاحية مرحلة عليه', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.grey)),
+                        subtitle: const Text('إلغاء أي مستحقات سابقة أو مديونيات افتتاحية مرحلة عليه', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155))),
                         value: resetOpeningBalance,
                         activeColor: Colors.red,
                         onChanged: (v) => setDialogState(() => resetOpeningBalance = v ?? false),
@@ -231,7 +231,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         'فك ارتباط مقدم الخدمة بالحالات المعين بها حالياً',
                         style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       ),
-                      subtitle: const Text('إلغاء إسناد الممرض من بطاقات العملاء ليتسنى إسناد ممرض بديل', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.grey)),
+                      subtitle: const Text('إلغاء إسناد الممرض من بطاقات العملاء ليتسنى إسناد ممرض بديل', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155))),
                       value: unassignFromClients,
                       activeColor: Colors.red,
                       onChanged: (v) => setDialogState(() => unassignFromClients = v ?? false),
@@ -431,7 +431,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('عام / غير مرتبط بعميل محدد', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                        child: Text('عام / غير مرتبط بعميل محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
                       ),
                       ...provider.clients.map((cl) {
                         return DropdownMenuItem<String?>(
@@ -657,7 +657,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   caregiver != null && caregiver.phone.isNotEmpty
                                       ? 'تليفون: ${caregiver.phone}${caregiver.currentClientName != null ? " • الحالة المكلف بها: " + caregiver.currentClientName! : ""}'
                                       : 'كشف حساب تفصيلي - ورديات وسلف ومستحقات',
-                                  style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                                 ),
                                 if (caregiver != null && caregiver.hasLocation) ...[
                                   const SizedBox(height: 4),
@@ -813,7 +813,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   if (caregiver.currentClientName != null && caregiver.currentClientName!.isNotEmpty)
                                     Text(
                                       'عن الخدمة المنفذة للحالة: ${caregiver.currentClientName!}',
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                                     ),
                                 ],
                               ),
@@ -1069,7 +1069,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                 children: [
                                   // Tab 1: Shifts
                                   shifts.isEmpty
-                                      ? const Center(child: Text('لا توجد ورديات مسجلة لهذا الممرض', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo')))
+                                      ? const Center(child: Text('لا توجد ورديات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo')))
                                       : ListView.builder(
                                           itemCount: shifts.length,
                                           itemBuilder: (ctx, idx) {
@@ -1186,7 +1186,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
 
                                   // Tab 2: Transactions (Advances & Payouts)
                                   transactions.isEmpty
-                                      ? const Center(child: Text('لا توجد سلف أو مدفوعات مسجلة لهذا الممرض', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo')))
+                                      ? const Center(child: Text('لا توجد سلف أو مدفوعات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo')))
                                       : ListView.builder(
                                           itemCount: transactions.length,
                                           itemBuilder: (ctx, idx) {
@@ -1299,7 +1299,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(height: 4),
-            Text(title, style: TextStyle(fontSize: 10, color: Colors.grey.shade700, fontFamily: 'Cairo'), textAlign: TextAlign.center),
+            Text(title, style: TextStyle(fontSize: 10, color: Color(0xFF1E293B), fontFamily: 'Cairo'), textAlign: TextAlign.center),
             const SizedBox(height: 2),
             Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo'), textAlign: TextAlign.center),
           ],
@@ -1485,9 +1485,9 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         children: [
                           Icon(Icons.person_off_outlined, size: 60, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
-                          const Text('لا يوجد ممرضين مسجلين مطابقين للبحث', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo', fontSize: 14)),
+                          const Text('لا يوجد ممرضين مسجلين مطابقين للبحث', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14)),
                           const SizedBox(height: 8),
-                          const Text('يتم إدراج الممرضين تلقائياً بمجرد تسجيل ورديات عمل لهم أو تسجيل سلف', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('يتم إدراج الممرضين تلقائياً بمجرد تسجيل ورديات عمل لهم أو تسجيل سلف', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 12)),
                         ],
                       ),
                     )
@@ -1652,7 +1652,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      const Text('باقي المستحق له', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
+                                      const Text('باقي المستحق له', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
                                       Text(
                                         '${remaining.toStringAsFixed(0)} ج.م',
                                         style: TextStyle(

@@ -183,7 +183,7 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                           ),
                           const Text(
                             'تظهر الحالة فوراً لجميع مقدمي الخدمة المسجلين مع سعر التمريض فقط',
-                            style: TextStyle(color: Colors.white70, fontSize: 11, fontFamily: 'Cairo'),
+                            style: TextStyle(color: Colors.white, fontSize: 11, fontFamily: 'Cairo'),
                           ),
                         ],
                       ),

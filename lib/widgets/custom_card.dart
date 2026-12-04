@@ -57,7 +57,7 @@ class StatCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Colors.grey.shade700,
+                      color: Color(0xFF1E293B),
                       fontFamily: 'Cairo',
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -81,7 +81,7 @@ class StatCard extends StatelessWidget {
                 subtitle!,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.grey.shade600,
+                  color: Color(0xFF334155),
                   fontFamily: 'Cairo',
                 ),
               ),

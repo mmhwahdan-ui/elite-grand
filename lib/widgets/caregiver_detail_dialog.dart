@@ -109,7 +109,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         caregiver.qualification.isNotEmpty ? caregiver.qualification : 'مقدم خدمة ورعاية صحية',
-                        style: TextStyle(fontSize: 13, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 13, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                       ),
                     ],
                   ),
@@ -519,7 +519,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                           ] else ...[
                             const Text(
                               'لم يتم تسجيل عملاء سابقين له حتى الآن',
-                              style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ],
                         ],
@@ -603,7 +603,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   'تاريخ آخر إرسال SMS: ${DateFormat('yyyy/MM/dd - hh:mm a').format(caregiver.lastSmsSentAt!)}',
-                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade600),
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                                 ),
                               ),
                           ],
@@ -639,11 +639,11 @@ class CaregiverDetailDialog extends StatelessWidget {
                       children: [
                         Text(
                           'تاريخ التسجيل: ${dateFormat.format(caregiver.createdAt)}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                         ),
                         Text(
                           'بواسطة: ${caregiver.createdBy}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                         ),
                       ],
                     ),
@@ -772,7 +772,7 @@ class CaregiverDetailDialog extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo')),
+                Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
                 Text(
                   value,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),

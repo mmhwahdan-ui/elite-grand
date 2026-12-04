@@ -88,7 +88,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                           ),
                           Text(
                             'بقرار مدير الحسابات (زيزو) أو المدير العام',
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                           ),
                         ],
                       ),
@@ -130,7 +130,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                       else
                         const Text(
                           'الحساب خالص تماماً',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontFamily: 'Cairo'),
+                          style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF334155), fontFamily: 'Cairo'),
                         ),
                     ],
                   ),

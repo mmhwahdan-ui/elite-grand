@@ -62,7 +62,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           children: [
                             Text(
                               'إجمالي مصروفات الشركة',
-                              style: TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'Cairo'),
+                              style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo'),
                             ),
                             Text(
                               'مدخلات مدير الحسابات (زيزو)',
@@ -113,7 +113,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'لا توجد مصروفات مسجلة في هذا البند',
-                            style: TextStyle(color: Colors.grey, fontFamily: 'Cairo'),
+                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo'),
                           ),
                         ],
                       ),
@@ -263,13 +263,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     const SizedBox(height: 4),
                     Text(
                       expense.notes,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                      style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                     ),
                   ],
                   const SizedBox(height: 4),
                   Text(
                     'التاريخ: ${dateFormat.format(expense.expenseDate)} | سُجل بواسطة: ${expense.recordedBy}',
-                    style: const TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo'),
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
                   ),
                 ],
               ),

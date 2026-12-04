@@ -120,7 +120,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('جروب الحالات والفرص الجديدة 📢', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold)),
-                  Text('عرض الحالات ومتابعة تقديم التمريض وإتمام زيزو', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF94A3B8))),
+                  Text('عرض الحالات ومتابعة تقديم التمريض وإتمام زيزو', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0))),
                 ],
               ),
             ],
@@ -217,7 +217,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                         children: [
                           Icon(Icons.campaign_outlined, size: 64, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
-                          const Text('لا توجد حالات مسجلة حالياً تطابق البحث', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Colors.grey)),
+                          const Text('لا توجد حالات مسجلة حالياً تطابق البحث', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Color(0xFF334155))),
                           const SizedBox(height: 12),
                           if (isShimaa || isManager)
                             ElevatedButton.icon(
@@ -261,7 +261,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(value, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade700), maxLines: 1),
+                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B)), maxLines: 1),
               ],
             ),
           ),
@@ -526,7 +526,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
               children: [
                 Text(
                   'نشرت بواسطة: ${offer.postedByUserName} • ${DateFormat('yyyy/MM/dd').format(offer.createdAt)}',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade500),
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                 ),
                 const Spacer(),
 

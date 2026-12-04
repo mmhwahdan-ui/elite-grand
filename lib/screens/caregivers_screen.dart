@@ -108,7 +108,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     if (!isMobile)
                       const Text(
                         'ملفات الكوادر التمريضية، الشفتات، الحالات القائمة والتقييمات',
-                        style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 10, color: Color(0xFFE2E8F0), fontFamily: 'Cairo'),
                       ),
                   ],
                 ),
@@ -536,7 +536,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                               caregiver.qualification.isNotEmpty
                                                   ? caregiver.qualification
                                                   : 'طاقم تمريض ورعاية صحية',
-                                              style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                                              style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                                             ),
                                           ],
                                         ),
@@ -1003,7 +1003,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                             SizedBox(width: 4),
                                             Text(
                                               'لم يتم إنشاء حساب دخول بعد',
-                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                                             ),
                                           ],
                                         ),
@@ -1347,7 +1347,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   ),
                   Text(
                     'كود: ${caregiver.code} • تليفون: ${caregiver.phone}',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade600),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                   ),
                 ],
               ),
@@ -1411,7 +1411,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       if (caregiver.lastLocationUpdate != null)
                         Text(
                           'آخر توقيت تحديث: ${dateFormat.format(caregiver.lastLocationUpdate!)}',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                         ),
                     ],
                   ),
@@ -1592,7 +1592,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                         if (caregiver.lastLoginAccuracy != null)
                           Text(
                             'دقة الرصد: ±${caregiver.lastLoginAccuracy!.toStringAsFixed(0)} متر',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade700),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B)),
                           ),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
@@ -1696,7 +1696,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('مراسلة مقدم الخدمة: ${caregiver.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold)),
-                        Text('كود: ${caregiver.code} • ${caregiver.phone}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey.shade600)),
+                        Text('كود: ${caregiver.code} • ${caregiver.phone}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
                       ],
                     ),
                   ),

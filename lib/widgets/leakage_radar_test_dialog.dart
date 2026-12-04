@@ -91,7 +91,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                   ),
                   Text(
                     'محاكاة رصد ممرض في النطاق الجغرافي لحالة ملغاة واختبار الإنذار',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                   ),
                 ],
               ),
@@ -119,7 +119,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                       Expanded(
                         child: Text(
                           'تتيح لك هذه الأداة محاكاة إشارة GPS لممرض والتحقق من كيفية التقاط الرادار للتسريب وإطلاق الإنذار وإرسال رسائل التحذير فوراً.',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white70),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white),
                         ),
                       ),
                     ],
@@ -223,7 +223,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                                     ),
                                     Text(
                                       preset['desc'] as String,
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade600),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                                     ),
                                   ],
                                 ),
@@ -247,7 +247,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
           ),
           ElevatedButton.icon(
             onPressed: (_selectedClient == null || _selectedCaregiver == null || _isTesting)

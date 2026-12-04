@@ -262,7 +262,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         ),
                         Text(
                           'الممرض: ${widget.caregiver.name} (كود: ${widget.caregiver.code})',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
                         ),
                       ],
                     ),
@@ -328,7 +328,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                                   if (lastSms != null)
                                     Text(
                                       'آخر رسالة تم إرسالها: ${DateFormat('yyyy/MM/dd - hh:mm a').format(lastSms)}',
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade600),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                                     ),
                                 ],
                               ),
@@ -405,7 +405,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         ),
                         subtitle: const Text(
                           'يقوم النظام بتجهيز الرسالة وإرسالها للهاتف مع رابط الدخول وبيانات الحساب',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                       ),
@@ -531,7 +531,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                 children: [
                   TextButton(
                     onPressed: _isLoading ? null : () => Navigator.pop(context),
-                    child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                    child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
                   ),
                   Row(
                     children: [

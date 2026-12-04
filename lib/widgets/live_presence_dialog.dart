@@ -120,7 +120,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                           const SizedBox(height: 2),
                           const Text(
                             'متابعة فورية للممرضين المتواجدين بالبرنامج مع توثيق موقع الدخول بالأقمار الصناعية (GPS)',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white70),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white),
                           ),
                         ],
                       ),
@@ -277,7 +277,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                 Text(
                   emptySubMessage,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF94A3B8)),
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                 ),
               ],
             ],
@@ -476,7 +476,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                         if (effectiveLoginTime != null)
                           Text(
                             'توقيت الدخول: ${dateFormat.format(effectiveLoginTime)} الساعة ${timeFormat.format(effectiveLoginTime)}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                           ),
                       ],
                     ),

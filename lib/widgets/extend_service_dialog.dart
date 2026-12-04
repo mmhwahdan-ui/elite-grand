@@ -97,7 +97,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                           ),
                           Text(
                             'بناءً على طلب العميل لمَد فترة الرعاية',
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                           ),
                         ],
                       ),
@@ -126,7 +126,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                         children: [
                           Text(
                             'تاريخ البدء: ${widget.client.startDate != null ? dateFormat.format(widget.client.startDate!) : '-'}',
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                           ),
                           const Spacer(),
                           Text(
@@ -140,7 +140,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                       const SizedBox(height: 4),
                       Text(
                         'الأيام المنقضية حتى الآن: $servedSoFar يوم',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                       ),
                     ],
                   ),

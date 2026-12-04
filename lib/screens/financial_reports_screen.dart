@@ -36,7 +36,7 @@ class FinancialReportsScreen extends StatelessWidget {
               children: [
                 const Text(
                   'أدخل الرصيد الافتتاحي (أول المدة) لكل حساب ليتم بناء الأرصدة الفعلية عليه تلقائياً مع كل تحصيل أو صرف:',
-                  style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -141,7 +141,7 @@ class FinancialReportsScreen extends StatelessWidget {
                       ),
                       Text(
                         'متابعة حية لأرصدة البنك والمحفظة، فروق أسعار التمريض، وصافي الأرباح',
-                        style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                       ),
                     ],
                   ),
@@ -767,7 +767,7 @@ class FinancialReportsScreen extends StatelessWidget {
                                       if (clientNames.isNotEmpty)
                                         Text(
                                           'الحالات: $clientNames',
-                                          style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                                          style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                                         ),
                                     ],
                                   ),
@@ -822,7 +822,7 @@ class FinancialReportsScreen extends StatelessWidget {
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Center(
-                            child: Text('لا توجد مصروفات مسجلة حتى الآن', style: TextStyle(color: Colors.grey, fontFamily: 'Cairo')),
+                            child: Text('لا توجد مصروفات مسجلة حتى الآن', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo')),
                           ),
                         )
                       else
@@ -888,9 +888,9 @@ class FinancialReportsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-          Text(subtitle, style: TextStyle(color: Colors.grey.shade400, fontSize: 9, fontFamily: 'Cairo')),
+          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 9, fontFamily: 'Cairo')),
           const Divider(height: 12, color: Colors.white12),
-          Text('أول المدة: ${opening.toStringAsFixed(0)} ج.م', style: const TextStyle(color: Colors.white70, fontSize: 9, fontFamily: 'Cairo')),
+          Text('أول المدة: ${opening.toStringAsFixed(0)} ج.م', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo')),
           Text('وارد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo')),
           Text('منصرف: -${outFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.redAccent, fontSize: 9, fontFamily: 'Cairo')),
           const SizedBox(height: 4),

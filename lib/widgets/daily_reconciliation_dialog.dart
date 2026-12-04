@@ -136,7 +136,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('مقبوضات اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B))),
+                            const Text('مقبوضات اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155))),
                             Text('+${todayPayments.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
                           ],
                         ),
@@ -145,7 +145,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('مصروفات وسلف اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B))),
+                            const Text('مصروفات وسلف اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155))),
                             Text('-${(todayExpenses + todayNurseAdvances).toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
                           ],
                         ),
@@ -154,7 +154,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('صافي حركة اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B))),
+                            const Text('صافي حركة اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155))),
                             Text('${(todayPayments - todayExpenses - todayNurseAdvances).toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
                           ],
                         ),
@@ -366,7 +366,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                Text('السيستم: ${expected.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B))),
+                Text('السيستم: ${expected.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155))),
               ],
             ),
           ),

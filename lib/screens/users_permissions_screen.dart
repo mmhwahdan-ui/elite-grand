@@ -41,7 +41,7 @@ class UsersPermissionsScreen extends StatelessWidget {
                         ),
                         Text(
                           'تخصيص وتوزيع الصلاحيات واستعراض كلمات المرور لجميع الحسابات',
-                          style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                         ),
                       ],
                     ),
@@ -120,7 +120,7 @@ class UsersPermissionsScreen extends StatelessWidget {
             children: [
               Text(
                 user.roleTitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
               ),
               const SizedBox(height: 6),
               // Password Display Badge for Wahdan / Manager
@@ -302,7 +302,7 @@ class UsersPermissionsScreen extends StatelessWidget {
         ),
         subtitle: Text(
           subtitle,
-          style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
         ),
         value: value,
         activeColor: AppTheme.accent,

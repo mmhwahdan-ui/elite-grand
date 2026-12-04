@@ -144,7 +144,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             style: TextStyle(
                               fontSize: 12,
                               fontFamily: 'Cairo',
-                              color: Colors.grey.shade600,
+                              color: Color(0xFF334155),
                             ),
                           ),
                         ],
@@ -231,7 +231,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                               const SizedBox(width: 4),
                               Text(
                                 'تبديل سريع للممرض:',
-                                style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                                style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                               ),
                             ],
                           ),
@@ -386,7 +386,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                           onPressed: () {},
                                           child: Text(
                                             'لا، استخدام سعر مخصص (${_nursePriceController.text} ج)',
-                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                                           ),
                                         ),
                                       ],
@@ -487,7 +487,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                               children: [
                                                 Icon(Icons.login, size: 14, color: Colors.teal),
                                                 SizedBox(width: 4),
-                                                Text('وقت الاستلام (حضور)', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
+                                                Text('وقت الاستلام (حضور)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
                                               ],
                                             ),
                                             const SizedBox(height: 3),
@@ -534,7 +534,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                               children: [
                                                 Icon(Icons.logout, size: 14, color: Colors.deepOrange),
                                                 SizedBox(width: 4),
-                                                Text('وقت الإنهاء (تسليم)', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
+                                                Text('وقت الإنهاء (تسليم)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
                                               ],
                                             ),
                                             const SizedBox(height: 3),

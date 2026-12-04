@@ -185,7 +185,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('عام / غير محدد', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                        child: Text('عام / غير محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
                       ),
                       ...provider.clients.map((cl) {
                         return DropdownMenuItem<String?>(
@@ -701,7 +701,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: color)),
-                Text(subtitle, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700)),
+                Text(subtitle, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B))),
               ],
             ),
           ),
@@ -720,7 +720,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: Center(
-        child: Text(msg, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey)),
+        child: Text(msg, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
       ),
     );
   }
@@ -767,7 +767,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                       if (cg.clientNames.isNotEmpty)
                         Text(
                           'الحالات المنفذة: ${cg.clientNames.join("، ")}',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                         ),
                     ],
                   ),
@@ -892,7 +892,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                       ),
                       Text(
                         'الممرض المسند: ${c.nurseAssigned ?? "غير محدد"} • التليفون: ${c.phone}',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
                       ),
                     ],
                   ),
@@ -974,7 +974,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Colors.grey.shade600), textAlign: TextAlign.center, maxLines: 1),
+            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF334155)), textAlign: TextAlign.center, maxLines: 1),
             const SizedBox(height: 2),
             Text(
               value,

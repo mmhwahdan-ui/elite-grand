@@ -109,7 +109,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                         ),
                         Text(
                           todayFormatted,
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF64748B)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155)),
                         ),
                       ],
                     ),
@@ -233,7 +233,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                           const SizedBox(width: 6),
                           Text(
                             '• التمريض: ${(c.nurseAssigned?.isNotEmpty == true) ? c.nurseAssigned : "غير محدد"}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155)),
                           ),
                           const Spacer(),
                           Text(
@@ -248,7 +248,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           '... وعدد ${pendingClients.length - 4} حالات أخرى',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                         ),
                       ),
                     const SizedBox(height: 10),
@@ -390,7 +390,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
               const SizedBox(height: 10),
               const Text(
                 'سيتم احتساب الإيراد ومستحق التمريض وتحديث الحسابات فوراً.',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF64748B)),
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
               ),
             ],
           ),

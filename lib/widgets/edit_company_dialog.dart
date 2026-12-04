@@ -61,7 +61,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                   ),
                   Text(
                     'تغيير اللوجو والاسم الظاهر في النظام والتقارير',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                   ),
                 ],
               ),
@@ -221,7 +221,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
           ),
           ElevatedButton.icon(
             onPressed: () async {

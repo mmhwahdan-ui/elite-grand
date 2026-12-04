@@ -271,7 +271,7 @@ class DashboardScreen extends StatelessWidget {
                               const SizedBox(width: 4),
                               Text(
                                 todayFormatted,
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white70),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white),
                               ),
                             ],
                           ),
@@ -690,14 +690,14 @@ class DashboardScreen extends StatelessWidget {
           ),
           Text(
             primaryLabel,
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.w600),
           ),
           const Spacer(),
 
           // Sub stats
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: subStats.map((s) => Text(s, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF94A3B8)))).toList(),
+            children: subStats.map((s) => Text(s, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)))).toList(),
           ),
           const SizedBox(height: 8),
 
@@ -778,7 +778,7 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     Text(
                       'تأكيد ورديات اليوم وتواصل واتساب مباشر ومتابعة المديونيات',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF64748B)),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                     ),
                   ],
                 ),
@@ -791,7 +791,7 @@ class DashboardScreen extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.all(24),
               child: Center(
-                child: Text('لا توجد حالات جارية حالياً', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                child: Text('لا توجد حالات جارية حالياً', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
               ),
             )
           else
@@ -850,7 +850,7 @@ class DashboardScreen extends StatelessWidget {
                           ),
                           Text(
                             'الممرض: ${(client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned! : "لم يحدد"} • ${client.dailyPrice.toStringAsFixed(0)} ج/يوم',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                           ),
                         ],
                       ),
@@ -1129,7 +1129,7 @@ class DashboardScreen extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 11,
-                    color: Colors.white70,
+                    color: Colors.white,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1179,7 +1179,7 @@ class DashboardScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
             ),
             ElevatedButton(
               onPressed: () async {

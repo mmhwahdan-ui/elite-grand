@@ -404,7 +404,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                           isEdit
                               ? 'تعديل السجل الكامل للكوادر التمريضية والطبية'
                               : 'تسجيل بيانات التمريض والمواصفات ونظام العمل والأسعار',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                         ),
                       ],
                     ),
@@ -731,7 +731,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                       ),
                                       Text(
                                         'تظهر شارة خضراء واسم الحالة بجوار اسمه في كل القوائم',
-                                        style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                                       ),
                                     ],
                                   ),
@@ -756,7 +756,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                               if (activeClientList.isNotEmpty) ...[
                                 const Text(
                                   'اختر الحالة النشطة التي يعمل بها حالياً:',
-                                  style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Colors.grey),
+                                  style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF334155)),
                                 ),
                                 const SizedBox(height: 6),
                                 Wrap(
@@ -916,7 +916,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                       ),
                                       Text(
                                         'يمنع إسناده للحالات ويعطي تحذيراً فورياً عند اختياره',
-                                        style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                                       ),
                                     ],
                                   ),
@@ -935,7 +935,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                               // Fast common problem chips
                               const Text(
                                 'أسباب شائعة للمشكلة:',
-                                style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Colors.grey),
+                                style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 6),
                               Wrap(
@@ -1014,7 +1014,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                       ),
                                       Text(
                                         'يسمح له بالدخول لمتابعة حالته فقط وحساباته دون رؤية أسعار وتعاملات العميل',
-                                        style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                                       ),
                                     ],
                                   ),
@@ -1115,7 +1115,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+                    child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(

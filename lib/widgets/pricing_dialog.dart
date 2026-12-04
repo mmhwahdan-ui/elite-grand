@@ -85,7 +85,7 @@ class _PricingDialogState extends State<PricingDialog> {
                             ),
                             Text(
                               'حساب فرق السعر ومكسب الشركة من الحالة',
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ],
                         ),
@@ -188,7 +188,7 @@ class _PricingDialogState extends State<PricingDialog> {
                                 Icon(Icons.wb_sunny_outlined, color: _selectedServiceType == 'hours12' ? AppTheme.primary : Colors.grey),
                                 const SizedBox(height: 4),
                                 const Text('وردية 12 ساعة', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13)),
-                                const Text('صباحي أو مسائي', style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo')),
+                                const Text('صباحي أو مسائي', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
                               ],
                             ),
                           ),
@@ -214,7 +214,7 @@ class _PricingDialogState extends State<PricingDialog> {
                                 Icon(Icons.nightlight_outlined, color: _selectedServiceType == 'hours24' ? AppTheme.accent : Colors.grey),
                                 const SizedBox(height: 4),
                                 const Text('إقامة 24 ساعة', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13)),
-                                const Text('ممرض مقيم على مدار اليوم', style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo')),
+                                const Text('ممرض مقيم على مدار اليوم', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
                               ],
                             ),
                           ),
@@ -305,7 +305,7 @@ class _PricingDialogState extends State<PricingDialog> {
                         const SizedBox(height: 4),
 Text(
                           'الحسبة اليومية: ($clientPrice ج.م سعر العميل) - ($nursePrice ج.م يومية الممرض) = $dailyProfit ج.م صافي ربح الشركة يومياً.',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                         ),
                         if (widget.client.daysPerWeek < 7) ...[
                           const SizedBox(height: 4),

@@ -155,7 +155,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                           ),
                           Text(
                             'للحالة: ${o.title} (${o.code})',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontFamily: 'Cairo'),
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'Cairo'),
                           ),
                         ],
                       ),

@@ -635,7 +635,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                               ),
                               Text(
                                 'مكتسب: ${nurseEarned.toStringAsFixed(0)} | سلف: ${nurseAdvances.toStringAsFixed(0)}',
-                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.grey.shade700),
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF1E293B)),
                               ),
                             ],
                           ),

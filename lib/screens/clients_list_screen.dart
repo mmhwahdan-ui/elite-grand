@@ -116,7 +116,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'لا توجد حالات مسجلة حالياً',
-                            style: TextStyle(fontSize: 16, color: Colors.grey, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 16, color: Color(0xFF334155), fontFamily: 'Cairo'),
                           ),
                         ],
                       ),
@@ -222,7 +222,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                             const SizedBox(width: 4),
                             Text(
                               client.phone,
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                             ),
                             if (client.phone.isNotEmpty) ...[
                               const SizedBox(width: 8),
@@ -653,7 +653,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('مراسلة العميل: ${client.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold)),
-                        Text(client.phone, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey.shade600)),
+                        Text(client.phone, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
                       ],
                     ),
                   ),

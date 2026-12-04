@@ -43,7 +43,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
               children: [
                 const Text(
                   'أدخل الرصيد الافتتاحي (أول المدة) لكل حساب ليتم بناء الأرصدة الفعلية عليه تلقائياً مع كل تحصيل أو صرف:',
-                  style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -157,7 +157,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                           ),
                           Text(
                             'متابعة رصيد أول المدة والمحفظة والبنك والخزينة ومتحصلات العملاء',
-                            style: TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                           ),
                         ],
                       ),
@@ -340,7 +340,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'لا توجد إيرادات مسجلة مطابقة للبحث',
-                            style: TextStyle(color: Colors.grey, fontFamily: 'Cairo', fontSize: 14),
+                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14),
                           ),
                         ],
                       ),
@@ -418,9 +418,9 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-          Text(subtitle, style: TextStyle(color: Colors.grey.shade400, fontSize: 8, fontFamily: 'Cairo'), overflow: TextOverflow.ellipsis),
+          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 8, fontFamily: 'Cairo'), overflow: TextOverflow.ellipsis),
           const Divider(height: 8, color: Colors.white12),
-          Text('أول المدة: ${opening.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white70, fontSize: 9, fontFamily: 'Cairo')),
+          Text('أول المدة: ${opening.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo')),
           Text('إيراد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo')),
           Text('صرف: -${outFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.redAccent, fontSize: 9, fontFamily: 'Cairo')),
           const SizedBox(height: 4),
@@ -515,12 +515,12 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                       const SizedBox(width: 6),
                       Text(
                         'التاريخ: ${dateFormat.format(payment.paymentDate)}',
-                        style: const TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo'),
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         '| المستلم: ${payment.receivedBy}',
-                        style: const TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo'),
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
                       ),
                     ],
                   ),
@@ -528,7 +528,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'ملاحظات: ${payment.notes}',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                      style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                     ),
                   ],
                 ],

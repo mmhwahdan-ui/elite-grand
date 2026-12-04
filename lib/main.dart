@@ -45,6 +45,16 @@ class EliteGrandApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+            boldText: true,
+            highContrast: true,
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: Consumer<AppProvider>(
         builder: (context, provider, _) {
           if (provider.currentUser == null) {

@@ -86,7 +86,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                             ),
                             Text(
                               'تحديد بند الصرف وقناة الدفع (محفظة / بنك / كاش)',
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ],
                         ),

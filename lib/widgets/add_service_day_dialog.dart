@@ -427,7 +427,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            const Text('تاريخ البداية', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                            const Text('تاريخ البداية', style: TextStyle(fontSize: 11, color: Color(0xFF334155))),
                                             Text(
                                               dateFormat.format(_batchStartDate),
                                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -465,7 +465,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                           padding: const EdgeInsets.symmetric(horizontal: 8),
                                           child: Column(
                                             children: [
-                                              const Text('عدد الأيام', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                              const Text('عدد الأيام', style: TextStyle(fontSize: 10, color: Color(0xFF334155))),
                                               Text(
                                                 '$_batchDaysCount أيام',
                                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.primaryColor),
@@ -568,7 +568,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                             const SizedBox(width: 4),
                             Text(
                               'اختيار سريع من الكوادر والتمريض:',
-                              style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ],
                         ),
@@ -725,7 +725,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                         },
                                         child: Text(
                                           'لا، الإبقاء على سعر مخصص (${_currentNursePrice.toStringAsFixed(0)} ج)',
-                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                                         ),
                                       ),
                                     ],
@@ -825,7 +825,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                             children: [
                                               Icon(Icons.login, size: 14, color: Colors.teal),
                                               SizedBox(width: 4),
-                                              Text('وقت الاستلام', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
+                                              Text('وقت الاستلام', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
                                             ],
                                           ),
                                           const SizedBox(height: 3),
@@ -871,7 +871,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                             children: [
                                               Icon(Icons.logout, size: 14, color: Colors.deepOrange),
                                               SizedBox(width: 4),
-                                              Text('وقت الإنهاء', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
+                                              Text('وقت الإنهاء', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
                                             ],
                                           ),
                                           const SizedBox(height: 3),

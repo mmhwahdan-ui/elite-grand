@@ -243,7 +243,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                 children: [
                   const Text(
                     'سيتم تنفيذ تصفية أرباح هذه الدورة واستقطاع أقساط السلف المستحقة وصرف الصافي لكل شريك من الخزينة:',
-                    style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                    style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                   ),
                   const SizedBox(height: 16),
 
@@ -268,7 +268,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             alignment: Alignment.centerRight,
                             child: Text(
                               '• أمانات مستحقات التمريض: ${(calc['nurseAdvanceEscrow'] as num? ?? 0).toStringAsFixed(0)} ج.م | مكاسب خدمات مؤجلة: ${(calc['companyAdvanceMargin'] as num? ?? 0).toStringAsFixed(0)} ج.م',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade700),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B)),
                             ),
                           ),
                         ),
@@ -475,7 +475,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             ),
                             Text(
                               'الفترة المحاسبية: من ${dateFormat.format(calc['startDate'] as DateTime)} إلى ${dateFormat.format(calc['endDate'] as DateTime)}',
-                              style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ],
                         ),
@@ -522,7 +522,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('صافي أرباح الخدمات المنفذة فعلياً (أساس الاستحقاق):', style: TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'Cairo')),
+                        const Text('صافي أرباح الخدمات المنفذة فعلياً (أساس الاستحقاق):', style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo')),
                         Row(
                           children: [
                             Text(
@@ -554,7 +554,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                         style: const TextStyle(color: Colors.white, fontFamily: 'Cairo'),
                         decoration: InputDecoration(
                           labelText: 'تحديد صافي أرباح مخصص لهذه التصفية',
-                          labelStyle: const TextStyle(color: Colors.white70, fontFamily: 'Cairo', fontSize: 12),
+                          labelStyle: const TextStyle(color: Colors.white, fontFamily: 'Cairo', fontSize: 12),
                           suffixText: 'ج.م',
                           suffixStyle: const TextStyle(color: Colors.white),
                           filled: true,
@@ -676,7 +676,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                           Expanded(
                             child: Text(
                               'توزيع الأرباح معتمد حصرياً على الخدمات والورديات المنفذة فعلياً (${((calc['grossProfit'] ?? 0.0) as num).toStringAsFixed(0)} ج.م إيراد خدمات - ${((calc['totalExpenses'] ?? 0.0) as num).toStringAsFixed(0)} ج.م مصاريف) • مديونيات العملاء القائمة (${((calc['totalClientDebts'] ?? 0.0) as num).toStringAsFixed(0)} ج.م) بند تحصيل منفصل لا يعطل التوزيع.',
-                              style: const TextStyle(fontSize: 10, color: Colors.white70, fontFamily: 'Cairo'),
+                              style: const TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo'),
                             ),
                           ),
                         ],
@@ -810,7 +810,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                         child: Center(
                           child: Text(
                             'لا توجد سلف مسجلة للشركاء حالياً',
-                            style: TextStyle(color: Colors.grey, fontFamily: 'Cairo', fontSize: 13),
+                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 13),
                           ),
                         ),
                       )
@@ -860,7 +860,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text('إجمالي السلفة: ${loan.totalAmount.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo')),
+                                    Text('إجمالي السلفة: ${loan.totalAmount.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
                                     Text(
                                       'المتبقي: ${loan.remainingAmount.toStringAsFixed(0)} ج.م',
                                       style: TextStyle(
@@ -967,7 +967,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14, fontFamily: 'Cairo')),
-                      Text(roleTitle, style: const TextStyle(color: Colors.white70, fontSize: 10, fontFamily: 'Cairo')),
+                      Text(roleTitle, style: const TextStyle(color: Colors.white, fontSize: 10, fontFamily: 'Cairo')),
                     ],
                   ),
                 ),
@@ -1038,7 +1038,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   ),
                 ] else ...[
                   const SizedBox(height: 6),
-                  const Text('لا توجد سلف مستقطعة هذا الشهر', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
+                  const Text('لا توجد سلف مستقطعة هذا الشهر', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
                 ],
 
                 const Divider(height: 16),
@@ -1066,7 +1066,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo')),
+        Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
         Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo')),
       ],
     );

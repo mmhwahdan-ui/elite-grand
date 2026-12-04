@@ -250,7 +250,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                         ),
                         subtitle: const Text(
                           'لتتمكن من إدخال أرصدة افتتاحية جديدة للعملاء بدقة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
@@ -267,7 +267,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                         ),
                         subtitle: const Text(
                           'تصفير تاريخ البدء والأيام المحسوبة لتسجيل تاريخ بداية جديد عند استئناف الخدمة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
@@ -284,7 +284,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                         ),
                         subtitle: const Text(
                           'تصفير مستحقات التمريض والورديات المنفذة للبدء من الصفر بالكامل',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,

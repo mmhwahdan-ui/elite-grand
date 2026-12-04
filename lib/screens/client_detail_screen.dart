@@ -396,7 +396,7 @@ class ClientDetailScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'ملاحظات: ${client.notes}',
-                                style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                               ),
                             ),
                           ],
@@ -965,7 +965,7 @@ class ClientDetailScreen extends StatelessWidget {
                                         const SizedBox(height: 2),
                                         Text(
                                           'ملاحظة: ${day.notes}',
-                                          style: TextStyle(fontSize: 10, color: Colors.grey.shade600, fontFamily: 'Cairo'),
+                                          style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
                                         ),
                                       ],
                                     ],
@@ -1064,7 +1064,7 @@ class ClientDetailScreen extends StatelessWidget {
                           child: Center(
                             child: Text(
                               'لا توجد دفعات مسجلة لهذا العميل حتى الآن',
-                              style: TextStyle(color: Colors.grey, fontFamily: 'Cairo'),
+                              style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo'),
                             ),
                           ),
                         )
@@ -1113,11 +1113,11 @@ class ClientDetailScreen extends StatelessWidget {
                                         if (p.notes.isNotEmpty)
                                           Text(
                                             p.notes,
-                                            style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                                            style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                                           ),
                                         Text(
                                           'التاريخ: ${dateFormat.format(p.paymentDate)} | المستلم: ${p.receivedBy}',
-                                          style: const TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo'),
+                                          style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
                                         ),
                                       ],
                                     ),
@@ -1224,7 +1224,7 @@ class ClientDetailScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade700, fontFamily: 'Cairo'),
+                  style: TextStyle(fontSize: 10, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

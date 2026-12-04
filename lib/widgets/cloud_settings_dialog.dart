@@ -77,7 +77,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                           ),
                           Text(
                             'لمزامنة الـ 5 موبايلات لحظياً من أي شبكة نت أو 4G',
-                            style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
                           ),
                         ],
                       ),
@@ -112,7 +112,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                             if (provider.lastSyncTime != null)
                               Text(
                                 'آخر مزامنة ناجحة: ${dateFormat.format(provider.lastSyncTime!)}',
-                                style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'Cairo'),
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
                               ),
                           ],
                         ),

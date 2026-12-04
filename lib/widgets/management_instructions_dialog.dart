@@ -66,7 +66,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                           isCaregiverView
                               ? 'اللوائح والتعليمات الرسمية الملزمة لجميع مقدمي الخدمة والتمريض'
                               : 'إدارة ونشر لوائح وتوجيهات الإدارة التي تظهر لجميع أطقم التمريض',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade600),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
                         ),
                       ],
                     ),
@@ -106,7 +106,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                             const SizedBox(height: 12),
                             const Text(
                               'لا توجد لوائح أو تعليمات منشورة حالياً',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Colors.grey),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Color(0xFF334155)),
                             ),
                           ],
                         ),
@@ -235,7 +235,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                                       ),
                                       Text(
                                         'تاريخ الإصدار: ${dateFormat.format(item.createdAt)}',
-                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.grey.shade600),
+                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
                                       ),
                                     ],
                                   ),
