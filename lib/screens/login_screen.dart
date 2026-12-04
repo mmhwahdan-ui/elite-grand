@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../services/location_service.dart';
 import 'home_screen.dart';
 import 'nurse_portal_screen.dart';
+import 'caregiver_register_screen.dart';
 import '../services/pwa_install_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -20,6 +21,40 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _openedAutoRegister = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_openedAutoRegister && mounted) {
+        try {
+          final regParam = Uri.base.queryParameters['register'];
+          if (regParam == '1' || regParam == 'true') {
+            _openedAutoRegister = true;
+            _openCaregiverRegister();
+          }
+        } catch (_) {}
+      }
+    });
+  }
+
+  Future<void> _openCaregiverRegister() async {
+    final result = await Navigator.push<Map<String, String>?>(
+      context,
+      MaterialPageRoute(builder: (_) => const CaregiverRegisterScreen()),
+    );
+    if (result != null && mounted) {
+      final user = result['username'] ?? '';
+      final pass = result['password'] ?? '';
+      if (user.isNotEmpty) {
+        _usernameController.text = user;
+        _passwordController.text = pass;
+        setState(() {});
+        _handleLogin();
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -314,7 +349,25 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    // Self-Registration Button for New Caregivers
+                    ElevatedButton.icon(
+                      onPressed: _openCaregiverRegister,
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                      label: const Text(
+                        'مقدم خدمة جديد؟ سجّل بياناتك واحصل على كودك فوراً ✨',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.accentBright,
+                        foregroundColor: const Color(0xFF0A2540),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 2,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
                     // PWA Install Button (For PC and Mobile devices without browser bar)
                     if (!PwaInstallService.isStandalone())

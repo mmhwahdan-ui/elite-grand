@@ -136,6 +136,9 @@ function syncWithFirebase() {
               partnerSettlements: smartMerge(local.partnerSettlements, remote.partnerSettlements, deletedSet, 'createdAt'),
               users: smartMerge(local.users, remote.users, new Set(), 'id'),
               caregivers: smartMerge(local.caregivers, remote.caregivers, deletedSet, 'updatedAt'),
+              chatMessages: smartMerge(local.chatMessages, remote.chatMessages, new Set(), 'timestamp').slice(-300),
+              caseOffers: smartMerge(local.caseOffers, remote.caseOffers, deletedSet, 'createdAt'),
+              managementInstructions: smartMerge(local.managementInstructions, remote.managementInstructions, new Set(), 'updatedAt'),
               notifications: smartMerge(local.notifications, remote.notifications, new Set(), 'timestamp').slice(0, 150),
             };
             const mergedStr = JSON.stringify(merged, null, 2);
@@ -257,6 +260,9 @@ const server = http.createServer((req, res) => {
             const mergedPartnerSettlements = incoming.isFinancialReset ? [] : smartMerge(current.partnerSettlements, incoming.partnerSettlements, deletedSet, 'createdAt');
             const mergedUsers = smartMerge(current.users, incoming.users, new Set(), 'id');
             const mergedCaregivers = smartMerge(current.caregivers || [], incoming.caregivers || [], deletedSet, 'updatedAt');
+            const mergedChatMessages = smartMerge(current.chatMessages || [], incoming.chatMessages || [], new Set(), 'timestamp').slice(-300);
+            const mergedCaseOffers = smartMerge(current.caseOffers || [], incoming.caseOffers || [], deletedSet, 'createdAt');
+            const mergedInstructions = smartMerge(current.managementInstructions || [], incoming.managementInstructions || [], new Set(), 'updatedAt');
             const mergedNotifications = smartMerge(current.notifications, incoming.notifications, new Set(), 'timestamp').slice(0, 150);
             const mergedOpeningBalances = incoming.openingBalances || current.openingBalances || { bank: 0, wallet: 0, cash: 0 };
 
@@ -273,6 +279,9 @@ const server = http.createServer((req, res) => {
               partnerSettlements: mergedPartnerSettlements,
               users: mergedUsers,
               caregivers: mergedCaregivers,
+              chatMessages: mergedChatMessages,
+              caseOffers: mergedCaseOffers,
+              managementInstructions: mergedInstructions,
               notifications: mergedNotifications,
             };
 

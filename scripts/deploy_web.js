@@ -32,9 +32,16 @@ if (fs.existsSync('web/sw.js')) {
 }
 
 if (fs.existsSync('web/index.html')) {
-  fs.copyFileSync('web/index.html', 'build/web/index.html');
-  fs.copyFileSync('web/index.html', 'docs/index.html');
-  fs.copyFileSync('web/index.html', 'public/index.html');
+  const rawIndex = fs.readFileSync('web/index.html', 'utf8');
+  fs.writeFileSync('build/web/index.html', rawIndex.replace('$FLUTTER_BASE_HREF', '/'), 'utf8');
+  fs.writeFileSync('docs/index.html', rawIndex.replace('$FLUTTER_BASE_HREF', '/elite-grand/'), 'utf8');
+  fs.writeFileSync('public/index.html', rawIndex.replace('$FLUTTER_BASE_HREF', '/'), 'utf8');
+}
+
+if (fs.existsSync('web/register.html')) {
+  fs.copyFileSync('web/register.html', 'build/web/register.html');
+  fs.copyFileSync('web/register.html', 'docs/register.html');
+  fs.copyFileSync('web/register.html', 'public/register.html');
 }
 
 console.log('Web deployment files updated successfully!');

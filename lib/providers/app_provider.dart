@@ -23,6 +23,24 @@ import '../models/leakage_alert_model.dart';
 import '../services/storage_service.dart';
 import '../services/cloud_sync_service.dart';
 
+class CaregiverRegistrationResult {
+  final bool success;
+  final String message;
+  final CaregiverModel? caregiver;
+  final String? username;
+  final String? password;
+  final bool isDuplicate;
+
+  const CaregiverRegistrationResult({
+    required this.success,
+    required this.message,
+    this.caregiver,
+    this.username,
+    this.password,
+    this.isDuplicate = false,
+  });
+}
+
 class AppProvider extends ChangeNotifier {
   final StorageService storageService;
   late final CloudSyncService cloudSyncService;
@@ -1230,10 +1248,10 @@ class AppProvider extends ChangeNotifier {
       }
     }
 
-    // 6. If user not found in local memory (e.g. mobile opening for first time), pull from Cloud Sync
+    // 6. If user not found in local memory (e.g. mobile opening for first time), force-pull from Cloud Sync
     if (foundUser == null) {
       try {
-        await syncWithCloud(silent: true);
+        await syncWithCloud(silent: true, force: true);
         for (var u in _users) {
           final uName = u.username.toLowerCase();
           final uNorm = uName.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
@@ -2597,10 +2615,18 @@ class AppProvider extends ChangeNotifier {
   }
 
   bool _isSyncRunning = false;
+  Future<void>? _activeSyncFuture;
 
   Future<void> syncWithCloud({bool silent = false, bool force = false}) async {
-    if (_isSyncRunning) return;
+    if (_isSyncRunning) {
+      if (_activeSyncFuture != null) {
+        await _activeSyncFuture;
+      }
+      if (!force) return;
+    }
     _isSyncRunning = true;
+    final completer = Completer<void>();
+    _activeSyncFuture = completer.future;
 
     if (!silent) {
       _isLoading = true;
@@ -2893,6 +2919,10 @@ class AppProvider extends ChangeNotifier {
       _statusMessage = 'خطأ في المزامنة: $e';
     } finally {
       _isSyncRunning = false;
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+      _activeSyncFuture = null;
       if (!silent) {
         _isLoading = false;
       }
@@ -4995,6 +5025,220 @@ class AppProvider extends ChangeNotifier {
       metadata: {'caregiverId': caregiver.id, 'name': caregiver.name},
     );
     await _persistAndSync();
+  }
+
+  /// تحويل الأرقام العربية والهندية إلى أرقام إنجليزية وتنظيفها
+  static String _toWesternDigits(String input) {
+    const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+    const persianIndic = '۰۱۲۳۴۵۶۷۸۹';
+    final buf = StringBuffer();
+    for (int i = 0; i < input.length; i++) {
+      final ch = input[i];
+      final aIdx = arabicIndic.indexOf(ch);
+      if (aIdx != -1) {
+        buf.write(aIdx);
+        continue;
+      }
+      final pIdx = persianIndic.indexOf(ch);
+      if (pIdx != -1) {
+        buf.write(pIdx);
+        continue;
+      }
+      buf.write(ch);
+    }
+    return buf.toString();
+  }
+
+  /// توحيد صيغة رقم الهاتف المصري للمقارنة ومنع التكرار
+  static String _normalizePhoneDigits(String rawPhone) {
+    String digits = _toWesternDigits(rawPhone).replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('0020') && digits.length >= 14) {
+      digits = digits.substring(3); // -> 01xxxxxxxxx
+    } else if (digits.startsWith('20') && digits.length == 12) {
+      digits = digits.substring(1); // -> 01xxxxxxxxx
+    } else if (digits.startsWith('1') && digits.length == 10) {
+      digits = '0$digits'; // -> 01xxxxxxxxx
+    }
+    return digits;
+  }
+
+  /// التحقق هل رقما هاتف متطابقان فعلياً
+  static bool _isPhoneMatch(String p1, String p2) {
+    final n1 = _normalizePhoneDigits(p1);
+    final n2 = _normalizePhoneDigits(p2);
+    if (n1.length < 8 || n2.length < 8) return false;
+    if (n1 == n2) return true;
+    if (n1.length >= 10 && n2.length >= 10) {
+      return n1.substring(n1.length - 10) == n2.substring(n2.length - 10);
+    }
+    return false;
+  }
+
+  /// التسجيل الذاتي لمقدم خدمة جديد (تكويد فوري + تفعيل حساب الدخول بدون تحديد سعر اليومية + منع تكرار المتكودين)
+  Future<CaregiverRegistrationResult> selfRegisterCaregiver({
+    required String name,
+    required String nationalId,
+    required String phone,
+    required String qualification,
+    required String residenceArea,
+    String address = '',
+    String shiftPreference = 'both',
+    double? weight,
+    double? height,
+    String? notes,
+    required String password,
+  }) async {
+    final cleanName = name.trim();
+    final cleanNationalId = _toWesternDigits(nationalId).replaceAll(RegExp(r'[^0-9]'), '');
+    final cleanPhone = _normalizePhoneDigits(phone);
+    final cleanQualification = qualification.trim();
+    final cleanArea = residenceArea.trim();
+    final cleanAddress = address.trim();
+    final cleanPass = _toWesternDigits(password).trim();
+
+    if (cleanName.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length < 2) {
+      return const CaregiverRegistrationResult(
+        success: false,
+        message: 'يرجى إدخال الاسم الثلاثي أو الرباعي بشكل صحيح',
+      );
+    }
+    if (cleanNationalId.length != 14) {
+      return const CaregiverRegistrationResult(
+        success: false,
+        message: 'الرقم القومي يجب أن يتكون من 14 رقماً صحيحاً',
+      );
+    }
+    if (cleanPhone.length < 10) {
+      return const CaregiverRegistrationResult(
+        success: false,
+        message: 'يرجى إدخال رقم هاتف صحيح (11 رقماً يبدأ بـ 01)',
+      );
+    }
+    if (cleanPass.length < 4) {
+      return const CaregiverRegistrationResult(
+        success: false,
+        message: 'يرجى اختيار كلمة مرور لا تقل عن 4 أرقام أو أحرف',
+      );
+    }
+
+    // 1. سحب أحدث قاعدة بيانات من السحابة قبل الفحص والتكويد لمنع التكرار وتضارب الأكواد
+    try {
+      await syncWithCloud(silent: true, force: true);
+    } catch (_) {}
+
+    // 2. فحص صارم لمنع إعادة تسجيل مقدمي الخدمة المتكودين بالفعل
+    for (final existing in _caregivers) {
+      final existingNatId = _toWesternDigits(existing.nationalId).replaceAll(RegExp(r'[^0-9]'), '');
+      if (existingNatId.isNotEmpty && existingNatId == cleanNationalId) {
+        return const CaregiverRegistrationResult(
+          success: false,
+          isDuplicate: true,
+          message: 'هذا الرقم القومي مسجل ومتكود بالفعل في نظام إيليت جراند، ولا يمكن التسجيل مرة أخرى.\nيرجى تسجيل الدخول بكودك الحالي أو التواصل مع إدارة الشركة.',
+        );
+      }
+
+      if (existing.phone.trim().isNotEmpty && _isPhoneMatch(existing.phone, cleanPhone)) {
+        return const CaregiverRegistrationResult(
+          success: false,
+          isDuplicate: true,
+          message: 'رقم الهاتف هذا مسجل ومتكود بالفعل في نظام إيليت جراند، ولا يمكن التسجيل مرة أخرى.\nيرجى تسجيل الدخول بكودك الحالي أو التواصل مع إدارة الشركة.',
+        );
+      }
+
+      // حماية إضافية للمتكودين القدامى المسجلين بالاسم الكامل فقط بدون رقم هاتف أو رقم قومي
+      if (existingNatId.isEmpty && existing.phone.trim().isEmpty) {
+        final existingNormName = _normalizeArabic(existing.name);
+        final inputNormName = _normalizeArabic(cleanName);
+        if (existingNormName.isNotEmpty && existingNormName == inputNormName) {
+          return const CaregiverRegistrationResult(
+            success: false,
+            isDuplicate: true,
+            message: 'اسمك مسجل ومتكود بالفعل في قاعدة بيانات إيليت جراند.\nيرجى التواصل مع الإدارة لاستلام كود الدخول الخاص بك بدلاً من إعادة التسجيل.',
+          );
+        }
+      }
+    }
+
+    // فحص أرقام الهواتف المسجلة في جدول المستخدمين أيضاً
+    for (final u in _users) {
+      if (u.roleType == 'nurse' && (u.phone ?? '').trim().isNotEmpty && _isPhoneMatch(u.phone!, cleanPhone)) {
+        return const CaregiverRegistrationResult(
+          success: false,
+          isDuplicate: true,
+          message: 'رقم الهاتف هذا مرتبط بالفعل بحساب مقدم خدمة في نظام إيليت جراند.\nيرجى تسجيل الدخول بكودك الحالي أو التواصل مع الإدارة.',
+        );
+      }
+    }
+
+    // 3. توليد الكود التلقائي التالي بالترتيب (بدون سعر يومية — السعر للإدارة فقط)
+    final newCode = generateNextCaregiverCode();
+    final newId = 'cg_${DateTime.now().millisecondsSinceEpoch}_${_uuid.v4().substring(0, 4)}';
+    final now = DateTime.now();
+
+    final newCaregiver = CaregiverModel(
+      id: newId,
+      code: newCode,
+      name: cleanName,
+      nationalId: cleanNationalId,
+      phone: cleanPhone,
+      qualification: cleanQualification.isEmpty ? 'مقدم خدمة تمريض' : cleanQualification,
+      address: cleanAddress,
+      residenceArea: cleanArea,
+      weight: weight,
+      height: height,
+      shiftPreference: shiftPreference,
+      dailyPrice: 0.0, // السعر غير مسموح لمقدم الخدمة بإدخاله — تحدده الإدارة لاحقاً
+      rating: 5.0,
+      notes: (notes != null && notes.trim().isNotEmpty) ? notes.trim() : null,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: 'self_registration',
+      hasLoginAccount: true,
+      loginUsername: newCode,
+      loginPassword: cleanPass,
+    );
+
+    final newUser = UserModel(
+      id: 'usr_cg_$newId',
+      username: newCode,
+      password: cleanPass,
+      displayName: cleanName,
+      roleTitle: 'طاقم تمريض / مقدم خدمة',
+      roleType: 'nurse',
+      caregiverId: newId,
+      phone: cleanPhone,
+      permissions: const UserPermissions(),
+    );
+
+    _caregivers.add(newCaregiver);
+    _users.add(newUser);
+
+    await storageService.saveCaregivers(_caregivers);
+    await storageService.saveUsers(_users);
+
+    await _logAction(
+      title: '🆕 تسجيل مقدم خدمة جديد بنفسه ($newCode)',
+      description: 'سجّل $cleanName ($cleanQualification - $cleanArea) بياناته ذاتياً وحصل على الكود $newCode • بانتظار تحديد اليومية من الإدارة.',
+      actionType: 'self_register_caregiver',
+      metadata: {
+        'caregiverId': newId,
+        'code': newCode,
+        'name': cleanName,
+        'phone': cleanPhone,
+        'area': cleanArea,
+      },
+    );
+
+    await _persistAndSync();
+    notifyListeners();
+
+    return CaregiverRegistrationResult(
+      success: true,
+      message: 'تم تسجيلك وتكويدك بنجاح في شركة إيليت جراند 🎉',
+      caregiver: newCaregiver,
+      username: newCode,
+      password: cleanPass,
+    );
   }
 
   /// تعديل بيانات مقدم خدمة

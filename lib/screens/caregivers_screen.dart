@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
@@ -48,6 +49,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
       if (_selectedFilter == 'working' && !isWorking) return false;
       if (_selectedFilter == 'available' && (isWorking || c.isBlocked)) return false;
       if (_selectedFilter == 'blocked' && !c.isBlocked) return false;
+      if (_selectedFilter == 'self_reg' && c.createdBy != 'self_registration') return false;
       if (_selectedFilter == '12h' && c.shiftPreference != 'hours12' && c.shiftPreference != 'both') return false;
       if (_selectedFilter == '24h' && c.shiftPreference != 'hours24' && c.shiftPreference != 'both') return false;
 
@@ -71,6 +73,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     final workingCount = caregivers.where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null).length;
     final blockedCount = caregivers.where((c) => c.isBlocked).length;
     final availableCount = caregivers.where((c) => !c.isBlocked && !c.isCurrentlyWorking && provider.getCaregiverCurrentCase(c.name) == null).length;
+    final selfRegCount = caregivers.where((c) => c.createdBy == 'self_registration').length;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -104,6 +107,17 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
             ],
           ),
           actions: [
+            OutlinedButton.icon(
+              onPressed: () => _showSelfRegistrationShareDialog(context),
+              icon: const Icon(Icons.campaign_rounded, size: 16, color: Colors.amber),
+              label: const Text('رابط التسجيل والإعلان 📢', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.amber, fontWeight: FontWeight.bold)),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.amber),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              ),
+            ),
+            const SizedBox(width: 6),
             OutlinedButton.icon(
               onPressed: () {
                 showDialog(
@@ -313,6 +327,8 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                         _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
                         const SizedBox(width: 6),
                         _buildFilterChip('متاحين ($availableCount)', 'available', icon: Icons.event_available, activeColor: Colors.blue),
+                        const SizedBox(width: 6),
+                        _buildFilterChip('تسجيل ذاتي ($selfRegCount)', 'self_reg', icon: Icons.how_to_reg_rounded, activeColor: const Color(0xFF0F766E)),
                         const SizedBox(width: 6),
                         _buildFilterChip('محظورين ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
                         const SizedBox(width: 6),
@@ -582,6 +598,61 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                   ),
 
                                   const SizedBox(height: 12),
+
+                                  // Badge for self-registered caregivers awaiting daily price from management
+                                  if (caregiver.createdBy == 'self_registration') ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      decoration: BoxDecoration(
+                                        color: caregiver.dailyPrice <= 0 ? const Color(0xFFFEF3C7) : const Color(0xFFCCFBF1),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: caregiver.dailyPrice <= 0 ? const Color(0xFFF59E0B) : const Color(0xFF14B8A6),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            caregiver.dailyPrice <= 0 ? Icons.new_releases_rounded : Icons.how_to_reg_rounded,
+                                            size: 18,
+                                            color: caregiver.dailyPrice <= 0 ? const Color(0xFFB45309) : const Color(0xFF0F766E),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              caregiver.dailyPrice <= 0
+                                                  ? 'تسجيل ذاتي جديد • بانتظار تحديد سعر اليومية من الإدارة'
+                                                  : 'مسجّل ذاتياً عبر رابط التقديم الإلكتروني',
+                                              style: TextStyle(
+                                                fontFamily: 'Cairo',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: caregiver.dailyPrice <= 0 ? const Color(0xFF92400E) : const Color(0xFF115E59),
+                                              ),
+                                            ),
+                                          ),
+                                          if (canManage && !isZezo && caregiver.dailyPrice <= 0)
+                                            TextButton(
+                                              onPressed: () {
+                                                showDialog(
+                                                  context: context,
+                                                  builder: (_) => AddEditCaregiverDialog(caregiver: caregiver),
+                                                );
+                                              },
+                                              style: TextButton.styleFrom(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                minimumSize: const Size(0, 26),
+                                                backgroundColor: const Color(0xFFD97706),
+                                                foregroundColor: Colors.white,
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                              child: const Text('تحديد اليومية', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold)),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
 
                                   // Status Banner: Working Now with Case Name (المطلوب: ولما يكون شغال معانا الآن تظهر بجوار اسمه اسم الحالة التي يعمل فيها)
                                   if (isWorking) ...[
@@ -1650,6 +1721,128 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               const SizedBox(height: 8),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showSelfRegistrationShareDialog(BuildContext context) {
+    const registerUrl = 'https://mmhwahdan-ui.github.io/elite-grand/register.html';
+    const shortPitch = '🏥 شغلك في التمريض المنزلي مستنيك بأعلى التزام ومواعيد صرف منتظمة!\n'
+        'انضم الآن لفريق *شركة إيليت جراند للتمريض المنزلي* وسجّل بياناتك في دقيقة واحدة واحصل على كودك وحسابك فوراً لمتابعة فرص الحالات القريبة منك وحساباتك بشفافية كاملة:\n\n'
+        '👇 رابط التسجيل الفوري:\n$registerUrl\n\n'
+        '✅ حالات يومية مستمرة (12 ساعة / 24 ساعة)\n'
+        '✅ صرف مستحقات منتظم وشفافية كاملة لحسابك على الموبايل\n'
+        '✅ أولوية ترشيح للحالات الأقرب لسكنك\n'
+        '⚡ التسجيل مجاني 100% — احجز كودك الآن!';
+
+    const facebookPitch = '🩺 *فرص عمل مستمرة وفورية لطاقم التمريض المنزلي ومرافقي المسنين (ذكور وإناث)!*\n\n'
+        'تعلن *شركة إيليت جراند للتمريض المنزلي والرعاية الصحية* عن فتح باب الانضمام لقاعدة بيانات الكوادر التمريضية المتميزة لتغطية حالات يومية جديدة في مختلف المناطق.\n\n'
+        '✨ *مميزات العمل مع إيليت جراند:*\n'
+        '• توفير حالات مستمرة (ورديات 12 ساعة أو إقامة 24 ساعة) حسب اختيارك.\n'
+        '• تطبيق خاص بك على الموبايل لمتابعة وردياتك ومستحقاتك المالية أولاً بأول بشفافية تامة.\n'
+        '• إشعارات فورية بفرص الحالات الجديدة القريبة من سكنك لتختار الأنسب لك.\n'
+        '• انتظام تام في صرف المستحقات وتقدير كامل لطاقم التمريض.\n\n'
+        '📲 *سجّل بياناتك الآن في أقل من دقيقة واحصل على كودك الرسمي فوراً:*\n'
+        '$registerUrl\n\n'
+        '⚠️ (التسجيل للكوادر الجديدة فقط — المتكودون مسبقاً يدخلون بكودهم الحالي).';
+
+    void copyText(String text, String label) {
+      Clipboard.setData(ClipboardData(text: text));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم نسخ $label بنجاح 📋', style: const TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: const Color(0xFF0F766E),
+        ),
+      );
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.campaign_rounded, color: Color(0xFFD97706)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'رابط وإعلان تسجيل مقدمي الخدمة الجدد 📢',
+                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF86EFAC)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('🌐 رابط التسجيل المباشر (يعمل 24 ساعة):', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
+                        const SizedBox(height: 4),
+                        const SelectableText(registerUrl, style: TextStyle(fontSize: 12, color: Color(0xFF0F766E), fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        ElevatedButton.icon(
+                          onPressed: () => copyText(registerUrl, 'رابط التسجيل المباشر'),
+                          icon: const Icon(Icons.link_rounded, size: 16),
+                          label: const Text('نسخ الرابط فقط', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('💬 نص إعلاني مختصر (مثالي للواتساب والاستوري):', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
+                    child: const SelectableText(shortPitch, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5)),
+                  ),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    onPressed: () => copyText(shortPitch, 'إعلان الواتساب المختصر'),
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('نسخ إعلان الواتساب + الرابط 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('📣 نص إعلاني احترافي (مثالي لجروبات فيسبوك والتمريض):', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
+                    child: const SelectableText(facebookPitch, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5)),
+                  ),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    onPressed: () => copyText(facebookPitch, 'إعلان فيسبوك التفصيلي'),
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('نسخ إعلان فيسبوك + الرابط 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
+            ),
+          ],
         ),
       ),
     );
