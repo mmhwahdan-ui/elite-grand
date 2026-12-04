@@ -262,6 +262,11 @@
       console.log('[PWA] App successfully installed');
       window.deferredInstallPrompt = null;
       window.dispatchEvent(new CustomEvent('pwa-installed'));
+      if (typeof window.getEliteGrandNotificationPermission === 'function' &&
+          window.getEliteGrandNotificationPermission() === 'default' &&
+          typeof window.requestEliteGrandNotificationPermission === 'function') {
+        window.requestEliteGrandNotificationPermission();
+      }
     });
 
     window.isAppStandalone = globalThis.isAppStandalone = function() {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'sound_service.dart';
 
 @JS('isAppStandalone')
 external JSBoolean? _isAppStandalone();
@@ -10,6 +11,8 @@ external JSBoolean? _isAppStandalone();
 external JSPromise<JSString>? _promptPwaInstall();
 
 class PwaInstallService {
+  static bool _promptedStandaloneNotifs = false;
+
   static bool isStandalone() {
     if (!kIsWeb) return true;
     try {
@@ -35,14 +38,26 @@ class PwaInstallService {
   }
 
   static Future<void> handleInstallClick(BuildContext context) async {
+    // 1. Activate OS sound notifications in the exact same user click gesture as app install!
+    String notifPerm = SoundService.getNotificationPermission();
+    if (notifPerm == 'default') {
+      try {
+        notifPerm = await SoundService.requestNotificationPermission();
+      } catch (_) {}
+    }
+
+    // 2. Trigger native PWA install prompt
     try {
       final status = await promptInstall();
       if (status == 'accepted') {
         if (context.mounted) {
+          final msg = notifPerm == 'granted'
+              ? 'تم تثبيت إيليت جراند وتفعيل الإشعارات الصوتية بنجاح 🎉'
+              : 'جاري تثبيت إيليت جراند بنجاح على جهازك 📲';
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('جاري تثبيت إيليت جراند بنجاح على جهازك', style: TextStyle(fontFamily: 'Cairo')),
-              backgroundColor: Color(0xFF00D09C),
+            SnackBar(
+              content: Text(msg, style: const TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: const Color(0xFF00A884),
             ),
           );
         }
@@ -52,10 +67,74 @@ class PwaInstallService {
       }
     } catch (_) {}
 
-    // Fallback: Show visual step-by-step install guide
+    // 3. Fallback: Show visual step-by-step install guide (for iPhone Safari / manual Android)
     if (context.mounted) {
       showInstallHelpDialog(context);
     }
+  }
+
+  /// عند أول فتح للتطبيق المثبّت على الموبايل (خاصة آيفون وأندرويد)، يعرض نافذة سريعة لتفعيل الإشعارات بالصوت بلمسة واحدة
+  static void promptNotificationsOnFirstStandaloneOpen(BuildContext context) {
+    if (_promptedStandaloneNotifs) return;
+    if (!isStandalone()) return;
+    if (SoundService.getNotificationPermission() != 'default') return;
+
+    _promptedStandaloneNotifs = true;
+    Future.delayed(const Duration(milliseconds: 900), () {
+      if (!context.mounted) return;
+      if (SoundService.getNotificationPermission() != 'default') return;
+      showDialog(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade100,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.notifications_active_rounded, color: Colors.amber.shade900, size: 22),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'خطوة أخيرة: تفعيل الإشعارات بالصوت 🔔',
+                    style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+            content: const Text(
+              'مرحباً بك في تطبيق إيليت جراند المثبّت على جهازك!\nفعّل الإشعارات الآن لتصلك فرص الحالات الجديدة ورسائل الإدارة والتنبيهات بالصوت والاهتزاز فوراً.',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('لاحقاً', style: TextStyle(fontFamily: 'Cairo', color: Colors.grey)),
+              ),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await SoundService.requestNotificationPermission();
+                },
+                icon: const Icon(Icons.notifications_on_rounded, size: 18),
+                label: const Text('تفعيل الإشعارات الآن 🔔', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F766E),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   static void showInstallHelpDialog(BuildContext context) {

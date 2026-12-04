@@ -49,6 +49,9 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
         _pingNurseLocation();
       }
       _checkAndShowManagementInstructions();
+      if (mounted) {
+        PwaInstallService.promptNotificationsOnFirstStandaloneOpen(context);
+      }
     });
     // Periodic light ping every 10 minutes to maintain location without battery drain
     _locationTimer = Timer.periodic(const Duration(minutes: 10), (_) {

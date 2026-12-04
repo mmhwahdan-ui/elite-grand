@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-04T07:42:32.449Z",
+  "lastUpdated": "2026-12-04T11:11:11.555",
   "deletedIds": [
     "client_101",
     "client_102",
@@ -316,7 +316,9 @@
     "day_12562431",
     "day_61c7d578",
     "cli_5491b50c",
-    "day_a1f981f1"
+    "day_a1f981f1",
+    "usr_cg_cg_1795031375004",
+    "case_54bada77"
   ],
   "openingBalances": {
     "bank": 65575,
@@ -343,6 +345,7 @@
       "healthCondition": "مسن",
       "id": "cli_2e10d0fd",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "كريم الحسيني",
       "notes": "",
       "nurseAssigned": "محمود احمد عبد القادر شمس الدين",
@@ -354,8 +357,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -375,6 +377,7 @@
       "healthCondition": "زهايمر",
       "id": "cli_76e68670",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "هيفاء",
       "notes": "",
       "nurseAssigned": "اميره محمد موسى السنوسي",
@@ -386,8 +389,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -407,6 +409,7 @@
       "healthCondition": "زهايمر",
       "id": "cli_2a197e89",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "ابتسام",
       "notes": "[2026/11/18] تم تمديد/تعديل مدة الخدمة",
       "nurseAssigned": "شيماء ايمن محمد سعيد الامير",
@@ -418,8 +421,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-07T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -439,6 +441,7 @@
       "healthCondition": "زهايمر",
       "id": "cli_c5474aeb",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "منال",
       "notes": "",
       "nurseAssigned": "سحر حمدي ابراهيم اسماعيل",
@@ -450,8 +453,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -471,6 +473,7 @@
       "healthCondition": "زهايمر",
       "id": "cli_7d42bdc9",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "ياسر اسماعيل",
       "notes": "[2026/11/10] تم تمديد/تعديل مدة الخدمة",
       "nurseAssigned": "صابرين شعبان علي محمد",
@@ -482,8 +485,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -503,6 +505,7 @@
       "healthCondition": "زهايمر",
       "id": "cli_ed651c21",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "عبد الباقي",
       "notes": "",
       "nurseAssigned": "فاطمه",
@@ -514,8 +517,7 @@
       "settlementFrequency": "weekly",
       "status": "ready_to_start",
       "terminationReason": "طلب العميل إيقاف الخدمة مؤقتاً",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -536,6 +538,7 @@
       "healthCondition": "زهيمر",
       "id": "cli_84191f94",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "عمرو",
       "notes": "",
       "nurseAssigned": "نهى احمد شوقي محمود مرسي",
@@ -547,8 +550,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -568,6 +570,7 @@
       "healthCondition": "مسنه",
       "id": "cli_678010eb",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "ناديه",
       "notes": "",
       "nurseAssigned": "سميه جمال عبد الحليم سعد ابراهيم",
@@ -579,8 +582,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -600,6 +602,7 @@
       "healthCondition": "مسن",
       "id": "cli_c025fb5c",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "محمد عثمان",
       "notes": "",
       "nurseAssigned": "كوثر",
@@ -610,8 +613,7 @@
       "serviceType": "hours12",
       "settlementFrequency": "weekly",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -631,6 +633,7 @@
       "healthCondition": "مسن",
       "id": "cli_3ba3dbe3",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "اميره",
       "notes": "",
       "nurseAssigned": "مديحه محمد داود رفاعي",
@@ -642,8 +645,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     },
     {
       "activeWeekdays": [
@@ -662,6 +664,7 @@
       "healthCondition": "مسن",
       "id": "cli_7b2153f1",
       "isExistingClient": false,
+      "isLeakageMonitoringDisabled": false,
       "name": "احمد وصفي",
       "notes": "",
       "nurseAssigned": "زينب محمد عبد الحميد احمد خير الله",
@@ -673,8 +676,7 @@
       "settlementFrequency": "weekly",
       "startDate": "2026-11-22T00:00:00.000",
       "status": "ready_to_start",
-      "updatedAt": "2026-11-28T11:19:41.322",
-      "isLeakageMonitoringDisabled": false
+      "updatedAt": "2026-11-28T11:19:41.322"
     }
   ],
   "payments": [],
@@ -1283,28 +1285,6 @@
       "username": "CG-015"
     },
     {
-      "caregiverId": "cg_1795031375004",
-      "displayName": "مني",
-      "id": "usr_cg_cg_1795031375004",
-      "password": "123456",
-      "permissions": {
-        "canAddClient": false,
-        "canEditAnyData": false,
-        "canEditClient": false,
-        "canEndService": false,
-        "canManagePermissions": false,
-        "canRecordExpense": false,
-        "canRecordPayment": false,
-        "canSetPrice": false,
-        "canStartService": false,
-        "canViewFinancialReports": false
-      },
-      "phone": "01096551478",
-      "roleTitle": "طاقم تمريض / مقدم خدمة",
-      "roleType": "nurse",
-      "username": "CG-013"
-    },
-    {
       "caregiverId": "cg_1795949198950",
       "displayName": "شيماء عبد العزيز علي عبد العزيز",
       "id": "usr_cg_cg_1795949198950",
@@ -1347,6 +1327,50 @@
       "roleTitle": "طاقم تمريض / مقدم خدمة",
       "roleType": "nurse",
       "username": "CG-017"
+    },
+    {
+      "caregiverId": "cg_1796372382511_f105",
+      "displayName": "ياسمين عمر سعيد عبدالعزيز",
+      "id": "usr_cg_cg_1796372382511_f105",
+      "password": "25/1/2003",
+      "permissions": {
+        "canAddClient": false,
+        "canEditAnyData": false,
+        "canEditClient": false,
+        "canEndService": false,
+        "canManagePermissions": false,
+        "canRecordExpense": false,
+        "canRecordPayment": false,
+        "canSetPrice": false,
+        "canStartService": false,
+        "canViewFinancialReports": false
+      },
+      "phone": "01224924866",
+      "roleTitle": "طاقم تمريض / مقدم خدمة",
+      "roleType": "nurse",
+      "username": "CG-018"
+    },
+    {
+      "caregiverId": "cg_1796374745959_5968",
+      "displayName": "ياسين محمد علي",
+      "id": "usr_cg_cg_1796374745959_5968",
+      "password": "1234",
+      "permissions": {
+        "canAddClient": false,
+        "canEditAnyData": false,
+        "canEditClient": false,
+        "canEndService": false,
+        "canManagePermissions": false,
+        "canRecordExpense": false,
+        "canRecordPayment": false,
+        "canSetPrice": false,
+        "canStartService": false,
+        "canViewFinancialReports": false
+      },
+      "phone": "01029801089",
+      "roleTitle": "طاقم تمريض / مقدم خدمة",
+      "roleType": "nurse",
+      "username": "CG-019"
     }
   ],
   "caregivers": [
@@ -1361,6 +1385,16 @@
       "id": "cg_1794991670881",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastLatitude": 30.099888,
+      "lastLocationAccuracy": 21.006000518798828,
+      "lastLocationSource": "nurse_phone",
+      "lastLocationUpdate": "2026-11-29T16:47:35.927",
+      "lastLoginAccuracy": 21.006000518798828,
+      "lastLoginAt": "2026-11-29T16:47:35.927",
+      "lastLoginLatitude": 30.099888,
+      "lastLoginLongitude": 31.313086,
+      "lastLongitude": 31.313086,
+      "lastSeenOnline": "2026-11-29T16:47:35.927",
       "lastSmsSentAt": "2026-11-18T10:56:37.195",
       "loginPassword": "123456",
       "loginUsername": "CG-001",
@@ -1372,17 +1406,7 @@
       "rating": 5,
       "residenceArea": "",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T16:47:35.927",
-      "lastLatitude": 30.099888,
-      "lastLongitude": 31.313086,
-      "lastLocationAccuracy": 21.006000518798828,
-      "lastLocationUpdate": "2026-11-29T16:47:35.927",
-      "lastLocationSource": "nurse_phone",
-      "lastLoginAccuracy": 21.006000518798828,
-      "lastLoginAt": "2026-11-29T16:47:35.927",
-      "lastLoginLatitude": 30.099888,
-      "lastLoginLongitude": 31.313086,
-      "lastSeenOnline": "2026-11-29T16:47:35.927"
+      "updatedAt": "2026-11-29T16:47:35.927"
     },
     {
       "address": "عشما مركز الشهداء المنوفيه",
@@ -1396,6 +1420,8 @@
       "id": "cg_1795011214381",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastLoginAt": "2026-11-29T14:29:28.076",
+      "lastSeenOnline": "2026-11-29T14:29:28.076",
       "lastSmsSentAt": "2026-11-18T16:13:34.405",
       "loginPassword": "123456",
       "loginUsername": "CG-002",
@@ -1407,9 +1433,7 @@
       "rating": 5,
       "residenceArea": "المنوفيه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T14:29:28.076",
-      "lastLoginAt": "2026-11-29T14:29:28.076",
-      "lastSeenOnline": "2026-11-29T14:29:28.076"
+      "updatedAt": "2026-11-29T14:29:28.076"
     },
     {
       "address": "قريه الحراجيه مركز قوص",
@@ -1437,7 +1461,7 @@
     },
     {
       "address": "ميت غزل مركز السنطه",
-      "code": "CG-004",
+      "code": "CG-011",
       "createdAt": "2026-11-18T19:03:01.593",
       "createdBy": "wahdan",
       "currentClientName": "ابتسام",
@@ -1449,7 +1473,7 @@
       "isCurrentlyWorking": false,
       "lastSmsSentAt": "2026-11-18T19:20:34.651",
       "loginPassword": "654321",
-      "loginUsername": "01068561497",
+      "loginUsername": "CG-011",
       "name": "شيماء ايمن محمد سعيد الامير",
       "nationalId": "28908211601628",
       "openingBalance": 0,
@@ -1458,7 +1482,7 @@
       "rating": 5,
       "residenceArea": "الغربيه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-28T11:19:41.322"
+      "updatedAt": "2026-12-04T07:58:36.573Z"
     },
     {
       "address": "23 ش حافظ احمد العقاد المطريه القاهره",
@@ -1522,6 +1546,7 @@
       "id": "cg_amira_haifa",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastSmsSentAt": "2026-11-29T13:46:05.693",
       "loginPassword": "123456",
       "loginUsername": "CG-007",
       "name": "اميره محمد موسى السنوسي",
@@ -1532,8 +1557,7 @@
       "rating": 5,
       "residenceArea": "القاهرة",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T13:46:05.693",
-      "lastSmsSentAt": "2026-11-29T13:46:05.693"
+      "updatedAt": "2026-11-29T13:46:05.693"
     },
     {
       "address": "مركز اشمون - المنوفيه",
@@ -1551,7 +1575,12 @@
       "lastLocationAccuracy": 39.599998474121094,
       "lastLocationSource": "nurse_phone",
       "lastLocationUpdate": "2026-12-02T18:39:04.203",
+      "lastLoginAccuracy": 39.599998474121094,
+      "lastLoginAt": "2026-12-02T18:39:04.203",
+      "lastLoginLatitude": 30.2369521,
+      "lastLoginLongitude": 31.0733338,
       "lastLongitude": 31.0733338,
+      "lastSeenOnline": "2026-12-02T18:39:04.203",
       "lastSmsSentAt": "2026-11-22T14:30:13.734",
       "loginPassword": "506472",
       "loginUsername": "CG-014",
@@ -1563,12 +1592,7 @@
       "rating": 5,
       "residenceArea": "المنوفيه",
       "shiftPreference": "both",
-      "updatedAt": "2026-12-02T18:39:04.203",
-      "lastLoginAccuracy": 39.599998474121094,
-      "lastLoginAt": "2026-12-02T18:39:04.203",
-      "lastLoginLatitude": 30.2369521,
-      "lastLoginLongitude": 31.0733338,
-      "lastSeenOnline": "2026-12-02T18:39:04.203"
+      "updatedAt": "2026-12-02T18:39:04.203"
     },
     {
       "address": "6 اكتوبر ثاني",
@@ -1606,6 +1630,11 @@
       "id": "cg_1795354115693",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastLatitude": 30.0158698,
+      "lastLocationAccuracy": 17.770999908447266,
+      "lastLocationSource": "nurse_phone",
+      "lastLocationUpdate": "2026-11-29T18:59:12.531",
+      "lastLongitude": 31.2263406,
       "lastSmsSentAt": "2026-11-22T15:28:35.723",
       "loginPassword": "123456",
       "loginUsername": "CG-008",
@@ -1617,12 +1646,7 @@
       "rating": 5,
       "residenceArea": "الدقهليه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T18:59:12.531",
-      "lastLatitude": 30.0158698,
-      "lastLocationAccuracy": 17.770999908447266,
-      "lastLocationSource": "nurse_phone",
-      "lastLocationUpdate": "2026-11-29T18:59:12.531",
-      "lastLongitude": 31.2263406
+      "updatedAt": "2026-11-29T18:59:12.531"
     },
     {
       "address": "عماره 6 الثمن عماير",
@@ -1636,6 +1660,16 @@
       "id": "cg_1795354569582",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastLatitude": 30.0750393,
+      "lastLocationAccuracy": 19.34000015258789,
+      "lastLocationSource": "nurse_phone",
+      "lastLocationUpdate": "2026-12-03T17:59:19.942",
+      "lastLoginAccuracy": 19.34000015258789,
+      "lastLoginAt": "2026-12-03T17:59:19.942",
+      "lastLoginLatitude": 30.0750393,
+      "lastLoginLongitude": 31.6602958,
+      "lastLongitude": 31.6602958,
+      "lastSeenOnline": "2026-12-03T17:59:19.942",
       "lastSmsSentAt": "2026-11-22T15:36:09.604",
       "loginPassword": "123456",
       "loginUsername": "CG-009",
@@ -1647,17 +1681,7 @@
       "rating": 5,
       "residenceArea": "اسيوط - اسيوط الجديده",
       "shiftPreference": "both",
-      "updatedAt": "2026-12-03T17:59:19.942",
-      "lastLocationUpdate": "2026-12-03T17:59:19.942",
-      "lastLoginAt": "2026-12-03T17:59:19.942",
-      "lastSeenOnline": "2026-12-03T17:59:19.942",
-      "lastLocationSource": "nurse_phone",
-      "lastLatitude": 30.0750393,
-      "lastLocationAccuracy": 19.34000015258789,
-      "lastLoginAccuracy": 19.34000015258789,
-      "lastLoginLatitude": 30.0750393,
-      "lastLoginLongitude": 31.6602958,
-      "lastLongitude": 31.6602958
+      "updatedAt": "2026-12-03T17:59:19.942"
     },
     {
       "address": "برمشا مركز العدوه",
@@ -1745,6 +1769,16 @@
       "id": "cg_1795949198950",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastLatitude": 29.9716715,
+      "lastLocationAccuracy": 14.758999824523926,
+      "lastLocationSource": "nurse_phone",
+      "lastLocationUpdate": "2026-11-29T17:13:44.269",
+      "lastLoginAccuracy": 14.758999824523926,
+      "lastLoginAt": "2026-11-29T17:13:44.269",
+      "lastLoginLatitude": 29.9716715,
+      "lastLoginLongitude": 30.9426277,
+      "lastLongitude": 30.9426277,
+      "lastSeenOnline": "2026-11-29T17:13:44.269",
       "loginPassword": "123456",
       "loginUsername": "CG-016",
       "name": "شيماء عبد العزيز علي عبد العزيز",
@@ -1755,17 +1789,7 @@
       "rating": 5,
       "residenceArea": "الجيزه",
       "shiftPreference": "both",
-      "updatedAt": "2026-11-29T17:13:44.269",
-      "lastLatitude": 29.9716715,
-      "lastLocationAccuracy": 14.758999824523926,
-      "lastLocationSource": "nurse_phone",
-      "lastLocationUpdate": "2026-11-29T17:13:44.269",
-      "lastLongitude": 30.9426277,
-      "lastLoginAccuracy": 14.758999824523926,
-      "lastLoginAt": "2026-11-29T17:13:44.269",
-      "lastLoginLatitude": 29.9716715,
-      "lastLoginLongitude": 30.9426277,
-      "lastSeenOnline": "2026-11-29T17:13:44.269"
+      "updatedAt": "2026-11-29T17:13:44.269"
     },
     {
       "address": "العواميه",
@@ -1778,6 +1802,16 @@
       "id": "cg_1796037716965",
       "isBlocked": false,
       "isCurrentlyWorking": false,
+      "lastLatitude": 30.0971474,
+      "lastLocationAccuracy": 18.118000030517578,
+      "lastLocationSource": "nurse_phone",
+      "lastLocationUpdate": "2026-12-01T13:20:41.290",
+      "lastLoginAccuracy": 18.118000030517578,
+      "lastLoginAt": "2026-12-01T13:20:41.290",
+      "lastLoginLatitude": 30.0971474,
+      "lastLoginLongitude": 31.3491789,
+      "lastLongitude": 31.3491789,
+      "lastSeenOnline": "2026-12-01T13:20:41.290",
       "lastSmsSentAt": "2026-11-30T13:21:58.378",
       "loginPassword": "123456",
       "loginUsername": "CG-017",
@@ -1789,17 +1823,518 @@
       "rating": 5,
       "residenceArea": "الاقصر",
       "shiftPreference": "both",
-      "updatedAt": "2026-12-01T13:20:41.290",
-      "lastLatitude": 30.0971474,
-      "lastLocationAccuracy": 18.118000030517578,
+      "updatedAt": "2026-12-01T13:20:41.290"
+    },
+    {
+      "address": "كفر الجزار",
+      "code": "CG-018",
+      "createdAt": "2026-12-04T10:19:42.520",
+      "createdBy": "self_registration",
+      "dailyPrice": 0,
+      "hasLoginAccount": true,
+      "hasWorkedWithUs": false,
+      "height": 160,
+      "id": "cg_1796372382511_f105",
+      "isBlocked": false,
+      "isCurrentlyWorking": false,
+      "loginPassword": "25/1/2003",
+      "loginUsername": "CG-018",
+      "name": "ياسمين عمر سعيد عبدالعزيز",
+      "nationalId": "30910021400387",
+      "notes": "خبره سنتين",
+      "openingBalance": 0,
+      "phone": "01224924866",
+      "qualification": "مساعد تمريض",
+      "rating": 5,
+      "residenceArea": "بنها محافظة القليوبية",
+      "shiftPreference": "both",
+      "updatedAt": "2026-12-04T10:19:42.520",
+      "weight": 60
+    },
+    {
+      "address": "مدينه نصر",
+      "code": "CG-019",
+      "createdAt": "2026-12-04T10:59:05.962",
+      "createdBy": "self_registration",
+      "dailyPrice": 0,
+      "hasLoginAccount": true,
+      "hasWorkedWithUs": false,
+      "height": 170,
+      "id": "cg_1796374745959_5968",
+      "isBlocked": false,
+      "isCurrentlyWorking": false,
+      "lastLatitude": 30.0805363,
+      "lastLocationAccuracy": 20,
       "lastLocationSource": "nurse_phone",
-      "lastLocationUpdate": "2026-12-01T13:20:41.290",
-      "lastLoginAccuracy": 18.118000030517578,
-      "lastLoginAt": "2026-12-01T13:20:41.290",
-      "lastLoginLatitude": 30.0971474,
-      "lastLoginLongitude": 31.3491789,
-      "lastLongitude": 31.3491789,
-      "lastSeenOnline": "2026-12-01T13:20:41.290"
+      "lastLocationUpdate": "2026-12-04T11:09:38.656",
+      "lastLoginAccuracy": 15.496000289916992,
+      "lastLoginAt": "2026-12-04T10:59:35.414",
+      "lastLoginLatitude": 30.0805421,
+      "lastLoginLongitude": 31.3756224,
+      "lastLongitude": 31.3756309,
+      "lastSeenOnline": "2026-12-04T11:09:38.656",
+      "loginPassword": "1234",
+      "loginUsername": "CG-019",
+      "name": "ياسين محمد علي",
+      "nationalId": "12345678910112",
+      "notes": "٥ سنوات",
+      "openingBalance": 0,
+      "phone": "01029801089",
+      "qualification": "معهد فني تمريض",
+      "rating": 5,
+      "residenceArea": "مدينه نصر",
+      "shiftPreference": "both",
+      "updatedAt": "2026-12-04T11:09:38.658",
+      "weight": 70
+    }
+  ],
+  "chatMessages": [
+    {
+      "caseOfferId": "case_54bada77",
+      "id": "msg_fd7bb61f",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "cases_group",
+      "recipientName": "جروب الحالات والفرص",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "case_offer",
+      "text": "📢 فرصة وحالة تمريض جديدة متاحة:\n• الحالة: القاهره (CASE-002)\n• المنطقة: القاهرة - مدينه نصر\n• نوع الوردية: إقامة كاملة 24 ساعة\n• سعر التمريض اليومي: 450 ج.م\n• وصف الحالة: مسنه محتاجه ونس و المساعده في دخول الحمام و الاستحمام عمل اكل سن التمريض بين ٣٠ و الاربعين سنه\n👉 لمن يناسبه السعر والقدرة على التنفيذ، اضغط تقديم أو راسل أ/ شيماء على الخاص 💬",
+      "timestamp": "2026-12-04T11:09:09.644"
+    },
+    {
+      "caseOfferId": "case_8d948ad5",
+      "id": "msg_dd31cf88",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "usr_shimaa",
+      "recipientName": "أ/ شيماء",
+      "senderDisplayName": "ياسين محمد علي",
+      "senderId": "usr_cg_cg_1796374745959_5968",
+      "senderRole": "طاقم تمريض / مقدم خدمة",
+      "senderUsername": "CG-019",
+      "tag": "case_offer",
+      "text": "السلام عليكم أ/ شيماء، أنا موافق وجاهز لتنفيذ حالة: [مساعدة تمريض - مدينه نصر] بسعر 500 ج.م/يوم.",
+      "threadId": "thread_usr_cg_cg_1796374745959_5968",
+      "timestamp": "2026-12-04T11:02:10.046"
+    },
+    {
+      "caseOfferId": "case_8d948ad5",
+      "id": "msg_34ce6304",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "cases_group",
+      "recipientName": "جروب الحالات والفرص",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "case_offer",
+      "text": "📢 فرصة وحالة تمريض جديدة متاحة:\n• الحالة: مساعدة تمريض (CASE-001)\n• المنطقة: القاهرة - مدينه نصر\n• نوع الوردية: إقامة كاملة 24 ساعة\n• سعر التمريض اليومي: 500 ج.م\n• وصف الحالة: مطلوب مساعدة تمريض – مدينة نصر\n\n* الحالة: رجل قعيد، وزنه 60 كيلو.\n\n* المطلوب: المساعدة في النقل من الكرسي للسرير والعكس.\nو باقي اعمال مساعده التمريض و كير\n* أيام العمل: 5 أيام أسبوعيًا.\n\n* بداية العمل: من يوم السبت مساءً حتى الخميس مساءً.\n\n* يومان إجازة أسبوعيًا.\n\n* الأجر: 400 جنيه لليوم.\n\nبداية الحالة يوم السبت. اللي جاهزة تبعت بياناتها فورًا.\n👉 لمن يناسبه السعر والقدرة على التنفيذ، اضغط تقديم أو راسل أ/ شيماء على الخاص 💬",
+      "timestamp": "2026-12-04T10:54:41.411"
+    },
+    {
+      "id": "msg_f0e536fb",
+      "isRead": false,
+      "isSupervisorAction": true,
+      "recipientId": "usr_zezo",
+      "recipientName": "أ/ زيزو",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "urgent",
+      "text": "انت بتسجل في النظام ولا ايه",
+      "timestamp": "2026-11-27T09:53:31.412"
+    },
+    {
+      "id": "msg_954baa32",
+      "isRead": false,
+      "isSupervisorAction": true,
+      "recipientId": "usr_cg_cg_1794991670881",
+      "recipientName": "شيماء حسن الحاكم",
+      "senderDisplayName": "أ/ وهدان (المدير العام) 🛡️",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "الو",
+      "threadId": "thread_usr_cg_cg_1794991670881",
+      "timestamp": "2026-11-18T18:41:18.167"
+    },
+    {
+      "id": "msg_7bd55a4d",
+      "isRead": false,
+      "isSupervisorAction": true,
+      "recipientId": "usr_shimaa",
+      "recipientName": "أ/ شيماء",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "الو",
+      "timestamp": "2026-11-18T17:19:18.966"
+    },
+    {
+      "id": "msg_6316f973",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "nurse",
+      "text": "اخبار وفاء هارون اسكندريه ايه ؟",
+      "timestamp": "2026-11-15T13:56:27.557"
+    },
+    {
+      "id": "msg_0abbc5d1",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "تمام",
+      "timestamp": "2026-11-15T01:43:48.545"
+    },
+    {
+      "id": "msg_0b4d3af1",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "من التقارير و الارباح",
+      "timestamp": "2026-11-15T01:43:15.006"
+    },
+    {
+      "id": "msg_e062de09",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ زيزو",
+      "senderId": "usr_zezo",
+      "senderRole": "مدير الحسابات والمالية",
+      "senderUsername": "zezo",
+      "text": "انا لو عاوز اسجل جاري شيماء (سلف شركاء) اسجلهم فين ؟",
+      "timestamp": "2026-11-14T11:19:18.678"
+    },
+    {
+      "id": "msg_6496f7b8",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "خليكي فاتحه التطبيق في الخلفيه",
+      "timestamp": "2026-11-12T17:21:56.908"
+    },
+    {
+      "id": "msg_5d485a95",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ شيماء",
+      "senderId": "usr_shimaa",
+      "senderRole": "مديرة المتابعة والتشغيل",
+      "senderUsername": "shimaa",
+      "text": "انا ما بيجيش عندي اشعار بالرسائل بتاعتكم",
+      "timestamp": "2026-11-12T14:01:32.320"
+    },
+    {
+      "id": "msg_30b806ae",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ شيماء",
+      "senderId": "usr_shimaa",
+      "senderRole": "مديرة المتابعة والتشغيل",
+      "senderUsername": "shimaa",
+      "text": "جماعه هو انا لما ببعت رساله في اشعار بيجي ولا لا",
+      "timestamp": "2026-11-12T14:01:15.506"
+    },
+    {
+      "id": "msg_57eed2ca",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "relatedClientName": "دكتوره مني",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "client",
+      "text": "ايه اخبار الحاله دي",
+      "timestamp": "2026-11-12T13:36:44.098"
+    },
+    {
+      "id": "msg_2651d018",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ زيزو",
+      "senderId": "usr_zezo",
+      "senderRole": "مدير الحسابات والمالية",
+      "senderUsername": "zezo",
+      "text": "اتعدلت يا باشا",
+      "timestamp": "2026-11-11T20:57:34.298"
+    },
+    {
+      "id": "msg_eb19d501",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "relatedClientName": "محمد عثمان",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "اتعدلت حد يشوف من عنده",
+      "timestamp": "2026-11-11T19:05:48.107"
+    },
+    {
+      "id": "msg_2deb1161",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "ماشي",
+      "timestamp": "2026-11-11T18:34:21.182"
+    },
+    {
+      "id": "msg_772a414a",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ زيزو",
+      "senderId": "usr_zezo",
+      "senderRole": "مدير الحسابات والمالية",
+      "senderUsername": "zezo",
+      "text": "عاوزين نعمل تعديل اسم التمريض عنده يبقي كوثر مش نورهان",
+      "timestamp": "2026-11-11T17:34:31.014"
+    },
+    {
+      "id": "msg_1c20cc9c",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ زيزو",
+      "senderId": "usr_zezo",
+      "senderRole": "مدير الحسابات والمالية",
+      "senderUsername": "zezo",
+      "text": "انا شغلت حاله محمد عثمان ٥ ايام",
+      "timestamp": "2026-11-11T17:33:51.100"
+    },
+    {
+      "id": "msg_88ff5fe7",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "urgent",
+      "text": "منى دي انتي متفقه معاها على كام",
+      "timestamp": "2026-11-11T11:01:40.038"
+    },
+    {
+      "id": "msg_4eef16d1",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "relatedClientName": "يسري الاسناوي",
+      "senderDisplayName": "أ/ شيماء",
+      "senderId": "usr_shimaa",
+      "senderRole": "مديرة المتابعة والتشغيل",
+      "senderUsername": "shimaa",
+      "text": ".",
+      "timestamp": "2026-11-10T22:21:12.222"
+    },
+    {
+      "id": "msg_23c85b3a",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ شيماء",
+      "senderId": "usr_shimaa",
+      "senderRole": "مديرة المتابعة والتشغيل",
+      "senderUsername": "shimaa",
+      "tag": "urgent",
+      "text": ".",
+      "timestamp": "2026-11-10T22:19:48.616"
+    },
+    {
+      "id": "msg_0f60dc09",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "text": "مدام وفاء هارون متصلتش بيك يا zezo",
+      "timestamp": "2026-11-10T18:51:56.103"
+    },
+    {
+      "id": "msg_2402b47e",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ شيماء",
+      "senderId": "usr_shimaa",
+      "senderRole": "مديرة المتابعة والتشغيل",
+      "senderUsername": "shimaa",
+      "text": "ايش الاخبار",
+      "timestamp": "2026-11-10T17:58:07.858"
+    },
+    {
+      "id": "msg_f382b1ae",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "relatedClientName": "يسري الاسناوي",
+      "senderDisplayName": "أ/ زيزو",
+      "senderId": "usr_zezo",
+      "senderRole": "مدير الحسابات والمالية",
+      "senderUsername": "zezo",
+      "tag": "client",
+      "text": "تم زياده حساب العميل من 350 ج يوميا الي 375 ج يوميا واضافه 25 ج ربح للشركة وشكر الله سعيكم",
+      "timestamp": "2026-11-10T16:48:16.550"
+    },
+    {
+      "id": "msg_b770014e",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ وهدان",
+      "senderId": "usr_wahdan",
+      "senderRole": "مدير الشركة (المدير العام)",
+      "senderUsername": "wahdan",
+      "tag": "urgent",
+      "text": "مساء الخير",
+      "timestamp": "2026-11-10T16:47:07.400"
+    },
+    {
+      "id": "msg_f43ef474",
+      "isRead": false,
+      "isSupervisorAction": false,
+      "recipientId": "all",
+      "recipientName": "شات الفريق العام (الكل)",
+      "senderDisplayName": "أ/ زيزو",
+      "senderId": "usr_zezo",
+      "senderRole": "مدير الحسابات والمالية",
+      "senderUsername": "zezo",
+      "text": "مساء النور",
+      "timestamp": "2026-11-10T16:47:05.422"
+    }
+  ],
+  "caseOffers": [
+    {
+      "applicants": [
+        {
+          "appliedAt": "2026-12-04T11:02:10.041",
+          "caregiverCode": "CG-019",
+          "caregiverId": "cg_1796374745959_5968",
+          "caregiverName": "ياسين محمد علي",
+          "notes": "",
+          "nurseUserId": "usr_cg_cg_1796374745959_5968",
+          "phone": "01029801089",
+          "status": "applied"
+        }
+      ],
+      "area": "مدينه نصر",
+      "city": "القاهرة",
+      "clientDailyPrice": 700,
+      "clientName": "",
+      "clientPhone": "",
+      "code": "CASE-001",
+      "createdAt": "2026-12-04T10:54:41.410",
+      "genderPreference": "female",
+      "id": "case_8d948ad5",
+      "notes": "",
+      "nurseDailyPrice": 500,
+      "patientDescription": "مطلوب مساعدة تمريض – مدينة نصر\n\n* الحالة: رجل قعيد، وزنه 60 كيلو.\n\n* المطلوب: المساعدة في النقل من الكرسي للسرير والعكس.\nو باقي اعمال مساعده التمريض و كير\n* أيام العمل: 5 أيام أسبوعيًا.\n\n* بداية العمل: من يوم السبت مساءً حتى الخميس مساءً.\n\n* يومان إجازة أسبوعيًا.\n\n* الأجر: 400 جنيه لليوم.\n\nبداية الحالة يوم السبت. اللي جاهزة تبعت بياناتها فورًا.",
+      "postedByUserId": "usr_wahdan",
+      "postedByUserName": "أ/ وهدان",
+      "requirements": "",
+      "shiftType": "hours24",
+      "status": "open",
+      "title": "مساعدة تمريض",
+      "updatedAt": "2026-12-04T11:02:10.042"
+    }
+  ],
+  "managementInstructions": [
+    {
+      "authorName": "أ/ وهدان",
+      "authorRole": "المدير العام",
+      "content": "• الحضور في الموعد المحدد بالضبط لمقر الحالة دون أي تأخير.\n• الالتزام بارتداء الزي التمريضي النظيف والأنيق طوال فترة التواجد مع المريض.\n• تسجيل إثبات الحضور الجغرافي (GPS) فور الوصول للحالة والانصراف عند انتهاء الوردية مباشرة.",
+      "createdAt": "2026-12-01T10:16:36.409",
+      "id": "inst_1",
+      "isActive": true,
+      "priority": "urgent",
+      "title": "الالتزام التام بمواعيد الوردية والزي الطبي الرسمي"
+    },
+    {
+      "authorName": "أ/ وهدان",
+      "authorRole": "المدير العام",
+      "content": "• يحظر منعاً باتاً التحدث مع المريض أو ذويه في أي حسابات، أسعار، أو أرباح خاصة بالشركة.\n• في حال سؤال أهل المريض عن سداد المستحقات أو تجديد فترات الخدمة، يجب توجيههم للتواصل مباشرة مع إدارة الشركة.\n• الحفاظ على خصوصية وأسرار المريض الطبية والشخصية أمانة مهنية ملزمة.",
+      "createdAt": "2026-12-02T10:16:36.410",
+      "id": "inst_2",
+      "isActive": true,
+      "priority": "urgent",
+      "title": "السرية التامة ومنع مناقشة أي تعاملات مالية مع العملاء"
+    },
+    {
+      "authorName": "أ/ زيزو",
+      "authorRole": "مدير الحسابات والمالية",
+      "content": "• أي اتفاق مباشر يتم بين مقدم الخدمة والعميل خارج مظلة الشركة يعتبر إخلالاً جسيماً بالأمانة والتعاقد ويعرض صاحبه للحظر الفوري والمساءلة القانونية.\n• الشركة هي الضامن الوحيد لحقوق ومستحقات الممرض وسلامته المهنية.",
+      "createdAt": "2026-12-02T10:16:36.410",
+      "id": "inst_3",
+      "isActive": true,
+      "priority": "urgent",
+      "title": "حظر الاتفاقات المباشرة خارج نطاق الشركة"
+    },
+    {
+      "authorName": "أ/ شيماء",
+      "authorRole": "مديرة المتابعة والتشغيل",
+      "content": "• في حالة حدوث أي طارئ صحي أو تغير مفاجئ في علامات المريض الحيوية، يتم إبلاغ الإدارة الطبية وأ/ شيماء فوراً عبر الشات المباشر أو هاتفياً.\n• تدوين أي أدوية وملاحظات علاجية بدقة في سجل الوردية.",
+      "createdAt": "2026-12-03T10:16:36.410",
+      "id": "inst_4",
+      "isActive": true,
+      "priority": "important",
+      "title": "بروتوكول الطوارئ وتبليغ الإدارة والمتابعة"
     }
   ],
   "notifications": [
@@ -2374,7 +2909,7 @@
     },
     {
       "actionType": "payment",
-      "description": "تم تحصيل مبلغ 1926 ج.م من العميل: اميره (الحساب البنكي)",
+      "description": "تم تحصيل مبلغ 1926 ج.م من العميل: اميره (الحساب ال��نكي)",
       "id": "ntf_c8f5a3fa",
       "metadata": {
         "amount": 1926,
@@ -3683,7 +4218,7 @@
       "title": "تسجيل تحصيل نقدية",
       "userId": "usr_zezo",
       "userName": "أ/ زيزو",
-      "userRole": "مدير الحسابات والمالية"
+      "userRole": "مدير الحسابات والمال��ة"
     },
     {
       "actionType": "payment",

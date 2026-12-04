@@ -43,6 +43,16 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _dismissedNotifBanner = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        PwaInstallService.promptNotificationsOnFirstStandaloneOpen(context);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     if (provider.isNurse) {
