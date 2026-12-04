@@ -75,84 +75,111 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     final availableCount = caregivers.where((c) => !c.isBlocked && !c.isCurrentlyWorking && provider.getCaregiverCurrentCase(c.name) == null).length;
     final selfRegCount = caregivers.where((c) => c.createdBy == 'self_registration').length;
 
+    final isMobile = MediaQuery.of(context).size.width < 700;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
+          titleSpacing: isMobile ? 8 : 16,
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
+                  color: Colors.white.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.badge_rounded, color: AppTheme.accentBright, size: 20),
+                child: const Icon(Icons.badge_rounded, color: AppTheme.accentBright, size: 19),
               ),
-              const SizedBox(width: 10),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'قاعدة بيانات وسجل مقدمي الخدمة',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
-                  ),
-                  Text(
-                    'ملفات الكوادر التمريضية، الشفتات، الحالات القائمة والتقييمات',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontFamily: 'Cairo'),
-                  ),
-                ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isMobile ? 'سجل مقدمي الخدمة' : 'قاعدة بيانات وسجل مقدمي الخدمة',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                    ),
+                    if (!isMobile)
+                      const Text(
+                        'ملفات الكوادر التمريضية، الشفتات، الحالات القائمة والتقييمات',
+                        style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontFamily: 'Cairo'),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
           actions: [
-            OutlinedButton.icon(
-              onPressed: () => _showSelfRegistrationShareDialog(context),
-              icon: const Icon(Icons.campaign_rounded, size: 16, color: Colors.amber),
-              label: const Text('رابط التسجيل والإعلان 📢', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.amber, fontWeight: FontWeight.bold)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.amber),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            if (isMobile) ...[
+              IconButton(
+                onPressed: () => _showSelfRegistrationShareDialog(context),
+                icon: const Icon(Icons.campaign_rounded, color: Colors.amber, size: 22),
+                tooltip: 'رابط التسجيل والإعلان 📢',
               ),
-            ),
-            const SizedBox(width: 6),
-            OutlinedButton.icon(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const ManagementInstructionsDialog(isCaregiverView: false),
-                );
-              },
-              icon: const Icon(Icons.gavel_rounded, size: 16, color: Colors.white),
-              label: const Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.white54),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (canManage && !isZezo)
-              ElevatedButton.icon(
+              IconButton(
                 onPressed: () {
                   showDialog(
                     context: context,
-                    builder: (_) => const AddEditCaregiverDialog(),
+                    builder: (_) => const ManagementInstructionsDialog(isCaregiverView: false),
                   );
                 },
-                icon: const Icon(Icons.person_add_alt_1, size: 18),
-                label: const Text('إضافة مقدم خدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.accentBright,
-                  foregroundColor: const Color(0xFF0F172A),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                icon: const Icon(Icons.gavel_rounded, color: Colors.white, size: 20),
+                tooltip: 'لوحة تعليمات الإدارة 📋',
+              ),
+            ] else ...[
+              OutlinedButton.icon(
+                onPressed: () => _showSelfRegistrationShareDialog(context),
+                icon: const Icon(Icons.campaign_rounded, size: 16, color: Colors.amber),
+                label: const Text('رابط التسجيل والإعلان 📢', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.amber, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Colors.amber),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 ),
               ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 6),
+              OutlinedButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const ManagementInstructionsDialog(isCaregiverView: false),
+                  );
+                },
+                icon: const Icon(Icons.gavel_rounded, size: 16, color: Colors.white),
+                label: const Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Colors.white54),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (canManage && !isZezo)
+                ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const AddEditCaregiverDialog(),
+                    );
+                  },
+                  icon: const Icon(Icons.person_add_alt_1, size: 18),
+                  label: const Text('إضافة مقدم خدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentBright,
+                    foregroundColor: const Color(0xFF0F172A),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  ),
+                ),
+              const SizedBox(width: 12),
+            ],
           ],
         ),
         floatingActionButton: canManage && !isZezo

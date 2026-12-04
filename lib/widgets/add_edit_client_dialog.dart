@@ -168,13 +168,64 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
     final allNurses = provider.allNurseNames;
     final matchedCaregiver = provider.findCaregiverByName(_nurseController.text.trim());
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isNarrow = screenWidth < 500;
+
+    Widget buildClientTypeOption({
+      required bool selected,
+      required VoidCallback onTap,
+      required Color activeColor,
+      required String label,
+    }) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected ? activeColor.withValues(alpha: 0.12) : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? activeColor : Colors.grey.shade300,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: selected ? activeColor : Colors.grey,
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                    color: selected ? activeColor : Colors.grey.shade800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: isNarrow ? 12 : 24, vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Container(
           width: 540,
-          padding: const EdgeInsets.all(22),
+          padding: EdgeInsets.all(isNarrow ? 14 : 22),
           child: Form(
             key: _formKey,
             child: SingleChildScrollView(
@@ -188,7 +239,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppTheme.primary.withOpacity(0.1),
+                          color: AppTheme.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(Icons.person_add_alt_1, color: AppTheme.primary),
@@ -201,21 +252,21 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                             Text(
                               isEditing ? 'تعديل بيانات الحالة' : 'تسجيل حالة / عميل جديد',
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Cairo',
                               ),
                             ),
                             const Text(
                               'إدخال بيانات المريض، نوع العميل، وتفاصيل الخدمة والحسابات',
-                              style: TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11.5, color: Colors.grey, fontFamily: 'Cairo'),
                             ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  const Divider(height: 24),
+                  const Divider(height: 22),
 
                   // 1. Client Type Question (جديد أم حالي)
                   Container(
@@ -233,85 +284,47 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                           style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
+                        if (isNarrow)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              buildClientTypeOption(
+                                selected: !_isExistingClient,
                                 onTap: () => setState(() => _isExistingClient = false),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: !_isExistingClient ? AppTheme.accent.withOpacity(0.12) : Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: !_isExistingClient ? AppTheme.accent : Colors.grey.shade300,
-                                      width: !_isExistingClient ? 2 : 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        !_isExistingClient ? Icons.check_circle : Icons.radio_button_unchecked,
-                                        color: !_isExistingClient ? AppTheme.accent : Colors.grey,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'عميل جديد (أول مرة)',
-                                        style: TextStyle(
-                                          fontFamily: 'Cairo',
-                                          fontWeight: !_isExistingClient ? FontWeight.bold : FontWeight.normal,
-                                          color: !_isExistingClient ? AppTheme.accent : Colors.grey.shade800,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                activeColor: AppTheme.accent,
+                                label: 'عميل جديد (أول مرة)',
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: InkWell(
+                              const SizedBox(height: 8),
+                              buildClientTypeOption(
+                                selected: _isExistingClient,
                                 onTap: () => setState(() => _isExistingClient = true),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: _isExistingClient ? AppTheme.primary.withOpacity(0.12) : Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: _isExistingClient ? AppTheme.primary : Colors.grey.shade300,
-                                      width: _isExistingClient ? 2 : 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        _isExistingClient ? Icons.check_circle : Icons.radio_button_unchecked,
-                                        color: _isExistingClient ? AppTheme.primary : Colors.grey,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'عميل حالي (رصيد سابق)',
-                                        style: TextStyle(
-                                          fontFamily: 'Cairo',
-                                          fontWeight: _isExistingClient ? FontWeight.bold : FontWeight.normal,
-                                          color: _isExistingClient ? AppTheme.primary : Colors.grey.shade800,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                activeColor: AppTheme.primary,
+                                label: 'عميل حالي (رصيد سابق)',
+                              ),
+                            ],
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: buildClientTypeOption(
+                                  selected: !_isExistingClient,
+                                  onTap: () => setState(() => _isExistingClient = false),
+                                  activeColor: AppTheme.accent,
+                                  label: 'عميل جديد (أول مرة)',
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: buildClientTypeOption(
+                                  selected: _isExistingClient,
+                                  onTap: () => setState(() => _isExistingClient = true),
+                                  activeColor: AppTheme.primary,
+                                  label: 'عميل حالي (رصيد سابق)',
+                                ),
+                              ),
+                            ],
+                          ),
 
                         // If Existing Client -> Ask for Opening Balance (+ or -)
                         if (_isExistingClient) ...[
@@ -330,80 +343,116 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   children: [
                                     Icon(Icons.account_balance_wallet_outlined, size: 18, color: Colors.amber),
                                     SizedBox(width: 6),
-                                    Text(
-                                      'المبالغ المدفوعة مسبقاً / الرصيد السابق للعميل:',
-                                      style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'المبالغ المدفوعة مسبقاً / الرصيد السابق للعميل:',
+                                        style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
+                                      ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: InkWell(
+                                if (isNarrow)
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      InkWell(
                                         onTap: () => setState(() => _isCreditForClient = true),
                                         borderRadius: BorderRadius.circular(8),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                                           decoration: BoxDecoration(
                                             color: _isCreditForClient ? Colors.green.shade50 : Colors.white,
                                             borderRadius: BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: _isCreditForClient ? Colors.green : Colors.grey.shade300,
-                                            ),
+                                            border: Border.all(color: _isCreditForClient ? Colors.green : Colors.grey.shade300),
                                           ),
                                           child: Row(
                                             mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
-                                              Icon(
-                                                _isCreditForClient ? Icons.add_circle : Icons.circle_outlined,
-                                                color: _isCreditForClient ? Colors.green : Colors.grey,
-                                                size: 16,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              const Text(
-                                                'بالموجب (+) مستحق للعميل',
-                                                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
-                                              ),
+                                              Icon(_isCreditForClient ? Icons.add_circle : Icons.circle_outlined, color: _isCreditForClient ? Colors.green : Colors.grey, size: 16),
+                                              const SizedBox(width: 6),
+                                              const Text('بالموجب (+) مستحق للعميل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
                                             ],
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: InkWell(
+                                      const SizedBox(height: 6),
+                                      InkWell(
                                         onTap: () => setState(() => _isCreditForClient = false),
                                         borderRadius: BorderRadius.circular(8),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                                           decoration: BoxDecoration(
                                             color: !_isCreditForClient ? Colors.red.shade50 : Colors.white,
                                             borderRadius: BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: !_isCreditForClient ? Colors.red : Colors.grey.shade300,
-                                            ),
+                                            border: Border.all(color: !_isCreditForClient ? Colors.red : Colors.grey.shade300),
                                           ),
                                           child: Row(
                                             mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
-                                              Icon(
-                                                !_isCreditForClient ? Icons.remove_circle : Icons.circle_outlined,
-                                                color: !_isCreditForClient ? Colors.red : Colors.grey,
-                                                size: 16,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              const Text(
-                                                'بالسالب (-) مستحق على العميل',
-                                                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
-                                              ),
+                                              Icon(!_isCreditForClient ? Icons.remove_circle : Icons.circle_outlined, color: !_isCreditForClient ? Colors.red : Colors.grey, size: 16),
+                                              const SizedBox(width: 6),
+                                              const Text('بالسالب (-) مستحق على العميل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
                                             ],
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                    ],
+                                  )
+                                else
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => setState(() => _isCreditForClient = true),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                            decoration: BoxDecoration(
+                                              color: _isCreditForClient ? Colors.green.shade50 : Colors.white,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: _isCreditForClient ? Colors.green : Colors.grey.shade300),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(_isCreditForClient ? Icons.add_circle : Icons.circle_outlined, color: _isCreditForClient ? Colors.green : Colors.grey, size: 16),
+                                                const SizedBox(width: 4),
+                                                const Flexible(
+                                                  child: Text('بالموجب (+) مستحق للعميل', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => setState(() => _isCreditForClient = false),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                            decoration: BoxDecoration(
+                                              color: !_isCreditForClient ? Colors.red.shade50 : Colors.white,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: !_isCreditForClient ? Colors.red : Colors.grey.shade300),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(!_isCreditForClient ? Icons.remove_circle : Icons.circle_outlined, color: !_isCreditForClient ? Colors.red : Colors.grey, size: 16),
+                                                const SizedBox(width: 4),
+                                                const Flexible(
+                                                  child: Text('بالسالب (-) مستحق على العميل', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 const SizedBox(height: 10),
                                 TextFormField(
                                   controller: _openingAmountController,
@@ -475,7 +524,8 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                     controller: _addressController,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'العنوان بالتفصيل (المنطقة، الشارع، رقم العمارة، الدور) *',
+                      labelText: 'العنوان بالتفصيل *',
+                      hintText: 'المنطقة، الشارع، رقم العمارة، الدور',
                       prefixIcon: Icon(Icons.location_on_outlined),
                     ),
                     validator: (v) => v == null || v.trim().isEmpty ? 'يرجى إدخال العنوان بالتفصيل' : null,
@@ -487,7 +537,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                     controller: _healthConditionController,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'الحالة الصحية والتشخيص الطبي بالتفصيل *',
+                      labelText: 'الحالة الصحية والتشخيص *',
                       hintText: 'مثال: مريض سكر، جلطة سابقة، يحتاج قسطرة، رعاية ما بعد جراحة...',
                       prefixIcon: Icon(Icons.medical_services_outlined),
                     ),
@@ -500,65 +550,95 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.primary.withOpacity(0.04),
+                        color: AppTheme.primary.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
+                        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.2)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.monetization_on_outlined, size: 18, color: AppTheme.primary),
+                              Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(Icons.monetization_on_outlined, size: 18, color: AppTheme.primary),
+                              ),
                               SizedBox(width: 6),
-                              Text(
-                                'التسعير ويومية الممرض (مكسب الشركة من فرق السعر):',
-                                style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
+                              Expanded(
+                                child: Text(
+                                  'التسعير ويومية الممرض (مكسب الشركة من فرق السعر):',
+                                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _dailyPriceController,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  onChanged: (_) => setState(() {}),
-                                  decoration: const InputDecoration(
-                                    labelText: 'سعر العميل (ج.م/يوم)',
-                                    prefixIcon: Icon(Icons.attach_money),
+                          if (isNarrow) ...[
+                            TextFormField(
+                              controller: _dailyPriceController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (_) => setState(() {}),
+                              decoration: const InputDecoration(
+                                labelText: 'سعر العميل اليومي (ج.م)',
+                                prefixIcon: Icon(Icons.attach_money),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _nurseDailyPriceController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              onChanged: (_) => setState(() {}),
+                              decoration: const InputDecoration(
+                                labelText: 'يومية الممرض (ج.م)',
+                                prefixIcon: Icon(Icons.medical_information_outlined),
+                              ),
+                            ),
+                          ] else
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _dailyPriceController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: const InputDecoration(
+                                      labelText: 'سعر العميل (ج.م/يوم)',
+                                      prefixIcon: Icon(Icons.attach_money),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _nurseDailyPriceController,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  onChanged: (_) => setState(() {}),
-                                  decoration: const InputDecoration(
-                                    labelText: 'يومية الممرض (ج.م/يوم)',
-                                    prefixIcon: Icon(Icons.medical_information_outlined),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _nurseDailyPriceController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: const InputDecoration(
+                                      labelText: 'يومية الممرض (ج.م/يوم)',
+                                      prefixIcon: Icon(Icons.medical_information_outlined),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
                           const SizedBox(height: 8),
                           // Live difference preview
                           if (clientPrice > 0 || nursePrice > 0)
                             Container(
+                              width: double.infinity,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
                                 color: dailyProfit >= 0 ? Colors.green.shade50 : Colors.red.shade50,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: 8,
+                                runSpacing: 4,
                                 children: [
                                   Text(
-                                    'مكسب الشركة اليومي من الحالة: ${dailyProfit.toStringAsFixed(0)} ج.م/يوم',
+                                    'مكسب الشركة اليومي: ${dailyProfit.toStringAsFixed(0)} ج.م/يوم',
                                     style: TextStyle(
                                       fontFamily: 'Cairo',
                                       fontWeight: FontWeight.bold,
@@ -567,7 +647,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                     ),
                                   ),
                                   Text(
-                                    '($clientPrice - $nursePrice)',
+                                    '(${clientPrice.toStringAsFixed(0)} - ${nursePrice.toStringAsFixed(0)})',
                                     style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontFamily: 'Cairo'),
                                   ),
                                 ],
@@ -620,10 +700,11 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
+                        if (isNarrow)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              InkWell(
                                 onTap: () {
                                   setState(() {
                                     _serviceScheduleType = 'all_week';
@@ -633,7 +714,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                 },
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                                   decoration: BoxDecoration(
                                     color: _serviceScheduleType == 'all_week' ? Colors.teal : Colors.white,
                                     borderRadius: BorderRadius.circular(8),
@@ -644,7 +725,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                       'طوال الأسبوع (7 أيام مستمرة)',
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
-                                        fontSize: 11,
+                                        fontSize: 11.5,
                                         fontWeight: _serviceScheduleType == 'all_week' ? FontWeight.bold : FontWeight.normal,
                                         color: _serviceScheduleType == 'all_week' ? Colors.white : Colors.black87,
                                       ),
@@ -652,22 +733,20 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: InkWell(
+                              const SizedBox(height: 6),
+                              InkWell(
                                 onTap: () {
                                   setState(() {
                                     _serviceScheduleType = 'custom_days';
                                     if (_daysPerWeek == 7) {
                                       _daysPerWeek = 5;
-                                      _activeWeekdays = [6, 7, 1, 2, 3]; // السبت للأربعاء
+                                      _activeWeekdays = [6, 7, 1, 2, 3];
                                     }
                                   });
                                 },
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                                   decoration: BoxDecoration(
                                     color: _serviceScheduleType == 'custom_days' ? Colors.teal : Colors.white,
                                     borderRadius: BorderRadius.circular(8),
@@ -678,7 +757,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                       'أيام محددة (4 أو 5 أيام أسبوعياً)',
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
-                                        fontSize: 11,
+                                        fontSize: 11.5,
                                         fontWeight: _serviceScheduleType == 'custom_days' ? FontWeight.bold : FontWeight.normal,
                                         color: _serviceScheduleType == 'custom_days' ? Colors.white : Colors.black87,
                                       ),
@@ -686,9 +765,78 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _serviceScheduleType = 'all_week';
+                                      _daysPerWeek = 7;
+                                      _activeWeekdays = [1, 2, 3, 4, 5, 6, 7];
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _serviceScheduleType == 'all_week' ? Colors.teal : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _serviceScheduleType == 'all_week' ? Colors.teal : Colors.grey.shade300),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        'طوال الأسبوع (7 أيام مستمرة)',
+                                        style: TextStyle(
+                                          fontFamily: 'Cairo',
+                                          fontSize: 11,
+                                          fontWeight: _serviceScheduleType == 'all_week' ? FontWeight.bold : FontWeight.normal,
+                                          color: _serviceScheduleType == 'all_week' ? Colors.white : Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _serviceScheduleType = 'custom_days';
+                                      if (_daysPerWeek == 7) {
+                                        _daysPerWeek = 5;
+                                        _activeWeekdays = [6, 7, 1, 2, 3]; // السبت للأربعاء
+                                      }
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _serviceScheduleType == 'custom_days' ? Colors.teal : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _serviceScheduleType == 'custom_days' ? Colors.teal : Colors.grey.shade300),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        'أيام محددة (4 أو 5 أيام أسبوعياً)',
+                                        style: TextStyle(
+                                          fontFamily: 'Cairo',
+                                          fontSize: 11,
+                                          fontWeight: _serviceScheduleType == 'custom_days' ? FontWeight.bold : FontWeight.normal,
+                                          color: _serviceScheduleType == 'custom_days' ? Colors.white : Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
 
                         if (_serviceScheduleType == 'custom_days') ...[
                           const SizedBox(height: 10),
@@ -729,24 +877,25 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
 
                         const SizedBox(height: 10),
                         // Settlement Frequency
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             const Text(
                               'دورة التقفيل المالي:',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
                             ),
-                            const Spacer(),
                             ChoiceChip(
-                              label: const Text('تقفيل أسبوعي (كل خميس) 🔔', style: TextStyle(fontFamily: 'Cairo', fontSize: 10)),
+                              label: const Text('تقفيل أسبوعي (كل خميس) 🔔', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
                               selected: _settlementFrequency == 'weekly',
                               selectedColor: Colors.amber.shade200,
                               onSelected: (val) {
                                 if (val) setState(() => _settlementFrequency = 'weekly');
                               },
                             ),
-                            const SizedBox(width: 6),
                             ChoiceChip(
-                              label: const Text('تقفيل شهري 🗓️', style: TextStyle(fontFamily: 'Cairo', fontSize: 10)),
+                              label: const Text('تقفيل شهري 🗓️', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
                               selected: _settlementFrequency == 'monthly',
                               selectedColor: Colors.blue.shade200,
                               onSelected: (val) {
@@ -759,14 +908,17 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                         if (clientPrice > 0) ...[
                           const SizedBox(height: 8),
                           Container(
+                            width: double.infinity,
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: Colors.teal.shade300),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              runSpacing: 4,
                               children: [
                                 Text(
                                   'المستحق أسبوعياً: ${(_daysPerWeek * clientPrice).toStringAsFixed(0)} ج.م ($_daysPerWeek أيام)',

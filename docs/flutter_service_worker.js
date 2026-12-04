@@ -1,4 +1,4 @@
-const CACHE_NAME = 'elite-grand-v18';
+const CACHE_NAME = 'elite-grand-v19';
 
 // Core assets to pre-cache on install for 100% offline standalone operation
 const PRECACHE_ASSETS = [
@@ -152,3 +152,98 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// ==========================================
+// Background Notifications & Lock-Screen Alerts Engine
+// ==========================================
+const FIREBASE_DB_URL = 'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand.json';
+const FIREBASE_TS_URL = 'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand/lastUpdated.json';
+
+let swUserRole = 'unknown'; // 'nurse' | 'admin'
+let swLastCheckedTs = null;
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'SYNC_SW_STATE') {
+    if (data.role) swUserRole = data.role;
+    if (data.lastUpdated) swLastCheckedTs = data.lastUpdated;
+  }
+});
+
+// Clicking any OS notification opens or focuses Elite Grand immediately
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./');
+      }
+    })
+  );
+});
+
+// Periodic Background Sync for installed PWAs (checks Firebase even when app window is closed)
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'elite-grand-bg-check') {
+    event.waitUntil(checkFirebaseInBackground());
+  }
+});
+
+async function checkFirebaseInBackground() {
+  try {
+    const tsRes = await fetch(FIREBASE_TS_URL, { cache: 'no-store' });
+    if (!tsRes.ok) return;
+    const rawTs = (await tsRes.text()).trim().replace(/"/g, '');
+    if (!rawTs || rawTs === 'null') return;
+    if (swLastCheckedTs && swLastCheckedTs === rawTs) return;
+    swLastCheckedTs = rawTs;
+
+    // Only notify if no visible app tab is already active on screen
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const hasVisibleClient = clients.some((c) => c.visibilityState === 'visible');
+    if (hasVisibleClient) return;
+
+    const dbRes = await fetch(FIREBASE_DB_URL, { cache: 'no-store' });
+    if (!dbRes.ok) return;
+    const data = await dbRes.json();
+    if (!data) return;
+
+    if (swUserRole === 'nurse') {
+      const openOffers = (Array.isArray(data.caseOffers) ? data.caseOffers : []).filter((o) => o && o.status === 'open');
+      if (openOffers.length > 0) {
+        const latest = openOffers[0];
+        await self.registration.showNotification('📢 فرصة حالة تمريض جديدة - إيليت جراند', {
+          body: `${latest.title || 'حالة جديدة'} • ${latest.city || ''} ${latest.area || ''} (${latest.nurseDailyPrice || 0} ج/يوم)`,
+          icon: 'icons/Icon-192.png',
+          badge: 'icons/Icon-192.png',
+          vibrate: [300, 120, 300, 120, 400],
+          renotify: true,
+          requireInteraction: true,
+          silent: false,
+          tag: 'eg-bg-offer-' + (latest.id || 'latest'),
+        });
+      }
+    } else if (swUserRole === 'admin') {
+      const notifs = Array.isArray(data.notifications) ? data.notifications : [];
+      if (notifs.length > 0) {
+        const latest = notifs[0];
+        await self.registration.showNotification('🔔 إشعار جديد - إيليت جراند', {
+          body: `${latest.title || 'تحديث جديد'}: ${latest.description || ''}`,
+          icon: 'icons/Icon-192.png',
+          badge: 'icons/Icon-192.png',
+          vibrate: [250, 120, 250, 120, 350],
+          renotify: true,
+          requireInteraction: true,
+          silent: false,
+          tag: 'eg-bg-admin-' + (latest.id || 'latest'),
+        });
+      }
+    }
+  } catch (_) {}
+}

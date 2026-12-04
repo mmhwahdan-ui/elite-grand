@@ -959,7 +959,13 @@ class AppProvider extends ChangeNotifier {
 
     if (newAlerts.isNotEmpty) {
       await storageService.saveLeakageAlerts(_leakageAlerts);
-      SoundService.playNotificationSound('admin_message');
+      SoundService.showOsNotification(
+        title: '🚨 إنذار تسريب محتمل - إيليت جراند',
+        body: 'رصد ${newAlerts.first.nurseName} بالقرب من الحالة ${newAlerts.first.clientName} (${newAlerts.first.distanceMeters.toStringAsFixed(0)} م)',
+        tag: 'eg-leakage-${newAlerts.first.id}',
+        soundType: 'admin_message',
+      );
+      SoundService.setAppBadge(_unreadNotificationCount + activeLeakageAlertsCount);
       notifyListeners();
     }
 
@@ -2491,7 +2497,13 @@ class AppProvider extends ChangeNotifier {
 
   void _triggerRemoteNotificationAlert(AppNotificationModel notif) {
     if (_soundAlertsEnabled) {
-      SoundService.playNotificationSound();
+      SoundService.showOsNotification(
+        title: '🔔 ${notif.title}',
+        body: notif.description,
+        tag: 'eg-notif-${notif.id}',
+        soundType: 'general',
+      );
+      SoundService.setAppBadge(_unreadNotificationCount + _unreadChatCount);
     }
 
     final messenger = scaffoldMessengerKey.currentState;
@@ -2926,6 +2938,10 @@ class AppProvider extends ChangeNotifier {
           }
         }
         _statusMessage = 'تمت المزامنة بنجاح';
+        SoundService.syncSwContext(
+          role: isNurse ? 'nurse' : (_currentUser != null ? 'admin' : 'unknown'),
+          lastUpdated: result.lastUpdated,
+        );
       } else {
         // NEVER push empty/partial local state when remote pull failed due to network error!
         _statusMessage = result.message;
@@ -4193,13 +4209,19 @@ class AppProvider extends ChangeNotifier {
     final isNurse = _currentUser?.roleType == 'nurse';
 
     if (_soundAlertsEnabled) {
-      if (isNurse) {
-        // صوت عالي مميز لرسالة الإدارة لمقدم الخدمة
-        SoundService.playAdminMessageSound();
-      } else {
-        // صوت عالي مخصص للشات الداخلي لحسابات الإدارة
-        SoundService.playAdminChatSound();
-      }
+      final osTitle = isNurse
+          ? '✉️ رسالة جديدة من الإدارة (${msg.senderDisplayName})'
+          : (msg.isGroupMessage ? '💬 رسالة جديدة في شات الإدارة (${msg.senderDisplayName})' : '💬 رسالة جديدة من ${msg.senderDisplayName}');
+      final osBody = isNurse
+          ? 'اضغط لفتح التطبيق وقراءة الرسالة'
+          : 'اضغط لفتح الشات الداخلي وقراءة الرسالة';
+      SoundService.showOsNotification(
+        title: osTitle,
+        body: osBody,
+        tag: 'eg-chat-${msg.id}',
+        soundType: isNurse ? 'admin_message' : 'admin_chat',
+      );
+      SoundService.setAppBadge(_unreadNotificationCount + _unreadChatCount);
     }
 
     final messenger = scaffoldMessengerKey.currentState;
@@ -4293,8 +4315,14 @@ class AppProvider extends ChangeNotifier {
   /// إشعار بصوت عالي لمقدمي الخدمة عند نزول فرصة حالة جديدة
   void _triggerNewCaseOfferAlert(CaseOfferModel offer) {
     if (_soundAlertsEnabled) {
-      // صوت عالي احتفالي لفرصة حالة تمريض جديدة
-      SoundService.playOpportunitySound();
+      // صوت عالي احتفالي + إشعار نظام على شاشة القفل لفرصة حالة تمريض جديدة
+      SoundService.showOsNotification(
+        title: '📢 فرصة حالة تمريض جديدة - ${offer.nurseDailyPrice.toStringAsFixed(0)} ج/يوم',
+        body: '${offer.title} • ${offer.city} ${offer.area} (${offer.shiftTypeArabic})',
+        tag: 'eg-offer-${offer.id}',
+        soundType: 'opportunity',
+      );
+      SoundService.setAppBadge(openCaseOffersCount + _unreadChatCount);
     }
 
     final messenger = scaffoldMessengerKey.currentState;

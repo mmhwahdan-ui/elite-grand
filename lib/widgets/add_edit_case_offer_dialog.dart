@@ -138,14 +138,16 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
   Widget build(BuildContext context) {
     final isEdit = widget.offer != null;
 
+    final isNarrow = MediaQuery.of(context).size.width < 520;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 16, vertical: 16),
         child: Container(
           width: 580,
-          constraints: const BoxConstraints(maxHeight: 700),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.90),
           child: Column(
             children: [
               // Header
@@ -245,78 +247,139 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                               const SizedBox(height: 12),
 
                               // City & Area
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextFormField(
-                                      controller: _cityCtrl,
-                                      decoration: const InputDecoration(
-                                        labelText: 'المدينة / المحافظة *',
-                                        border: OutlineInputBorder(),
-                                        prefixIcon: Icon(Icons.location_city),
-                                      ),
-                                      validator: (v) => v?.trim().isEmpty == true ? 'مطلوب' : null,
-                                    ),
+                              if (isNarrow) ...[
+                                TextFormField(
+                                  controller: _cityCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'المدينة / المحافظة *',
+                                    border: OutlineInputBorder(),
+                                    prefixIcon: Icon(Icons.location_city),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextFormField(
-                                      controller: _areaCtrl,
-                                      decoration: const InputDecoration(
-                                        labelText: 'المنطقة / الحي *',
-                                        hintText: 'مثال: المعادي دجلة',
-                                        border: OutlineInputBorder(),
-                                        prefixIcon: Icon(Icons.place_outlined),
-                                      ),
-                                      validator: (v) => v?.trim().isEmpty == true ? 'مطلوب' : null,
-                                    ),
+                                  validator: (v) => v?.trim().isEmpty == true ? 'مطلوب' : null,
+                                ),
+                                const SizedBox(height: 10),
+                                TextFormField(
+                                  controller: _areaCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'المنطقة / الحي *',
+                                    hintText: 'مثال: المعادي دجلة',
+                                    border: OutlineInputBorder(),
+                                    prefixIcon: Icon(Icons.place_outlined),
                                   ),
-                                ],
-                              ),
+                                  validator: (v) => v?.trim().isEmpty == true ? 'مطلوب' : null,
+                                ),
+                              ] else
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _cityCtrl,
+                                        decoration: const InputDecoration(
+                                          labelText: 'المدينة / المحافظة *',
+                                          border: OutlineInputBorder(),
+                                          prefixIcon: Icon(Icons.location_city),
+                                        ),
+                                        validator: (v) => v?.trim().isEmpty == true ? 'مطلوب' : null,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _areaCtrl,
+                                        decoration: const InputDecoration(
+                                          labelText: 'المنطقة / الحي *',
+                                          hintText: 'مثال: المعادي دجلة',
+                                          border: OutlineInputBorder(),
+                                          prefixIcon: Icon(Icons.place_outlined),
+                                        ),
+                                        validator: (v) => v?.trim().isEmpty == true ? 'مطلوب' : null,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               const SizedBox(height: 12),
 
                               // Shift Type & Gender
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: DropdownButtonFormField<String>(
-                                      value: _shiftType,
-                                      decoration: const InputDecoration(
-                                        labelText: 'نوع الوردية *',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      items: const [
-                                        DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                                        DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                                        DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                                        DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                                        DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
-                                      ],
-                                      onChanged: (val) {
-                                        if (val != null) setState(() => _shiftType = val);
-                                      },
-                                    ),
+                              if (isNarrow) ...[
+                                DropdownButtonFormField<String>(
+                                  initialValue: _shiftType,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'نوع الوردية *',
+                                    border: OutlineInputBorder(),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: DropdownButtonFormField<String>(
-                                      value: _genderPreference,
-                                      decoration: const InputDecoration(
-                                        labelText: 'تفضيل التمريض',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      items: const [
-                                        DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo'))),
-                                        DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo'))),
-                                        DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo'))),
-                                      ],
-                                      onChanged: (val) {
-                                        if (val != null) setState(() => _genderPreference = val);
-                                      },
-                                    ),
+                                  items: const [
+                                    DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
+                                  ],
+                                  onChanged: (val) {
+                                    if (val != null) setState(() => _shiftType = val);
+                                  },
+                                ),
+                                const SizedBox(height: 10),
+                                DropdownButtonFormField<String>(
+                                  initialValue: _genderPreference,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'تفضيل التمريض',
+                                    border: OutlineInputBorder(),
                                   ),
-                                ],
-                              ),
+                                  items: const [
+                                    DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo'))),
+                                  ],
+                                  onChanged: (val) {
+                                    if (val != null) setState(() => _genderPreference = val);
+                                  },
+                                ),
+                              ] else
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: _shiftType,
+                                        isExpanded: true,
+                                        decoration: const InputDecoration(
+                                          labelText: 'نوع الوردية *',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        items: const [
+                                          DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
+                                        ],
+                                        onChanged: (val) {
+                                          if (val != null) setState(() => _shiftType = val);
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: _genderPreference,
+                                        isExpanded: true,
+                                        decoration: const InputDecoration(
+                                          labelText: 'تفضيل التمريض',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        items: const [
+                                          DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo'))),
+                                        ],
+                                        onChanged: (val) {
+                                          if (val != null) setState(() => _genderPreference = val);
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               const SizedBox(height: 12),
 
                               // Nurse Price

@@ -148,6 +148,105 @@
         console.warn("Sound play error:", err);
       }
     };
+
+    // Native OS System Notifications (Sound + Vibration + Lock-Screen Banner in Background)
+    window.getEliteGrandNotificationPermission = globalThis.getEliteGrandNotificationPermission = function() {
+      try {
+        if (!('Notification' in window)) return 'unsupported';
+        return Notification.permission || 'default';
+      } catch (e) {
+        return 'unsupported';
+      }
+    };
+
+    window.requestEliteGrandNotificationPermission = globalThis.requestEliteGrandNotificationPermission = async function() {
+      try {
+        if (!('Notification' in window)) return 'unsupported';
+        let perm = Notification.permission;
+        if (perm === 'default') {
+          perm = await Notification.requestPermission();
+        }
+        if (perm === 'granted') {
+          // Register periodic background sync if browser supports it (Android Chrome / Desktop PWA)
+          try {
+            if ('serviceWorker' in navigator) {
+              const reg = await navigator.serviceWorker.ready;
+              if (reg && 'periodicSync' in reg) {
+                try {
+                  await reg.periodicSync.register('elite-grand-bg-check', { minInterval: 15 * 60 * 1000 });
+                } catch (_) {}
+              }
+            }
+          } catch (_) {}
+
+          // Play crisp confirmation sound + sample OS notification so user verifies it immediately
+          window.playEliteGrandAlertSound('opportunity');
+          window.showEliteGrandOsNotification(
+            '✅ تم تفعيل إشعارات إيليت جراند بالصوت',
+            'ستصلك تنبيهات الحالات الجديدة والرسائل والتطورات بالصوت حتى أثناء وجود البرنامج في الخلفية.',
+            'eg-notif-enabled',
+            'general'
+          );
+        }
+        return perm;
+      } catch (e) {
+        return 'denied';
+      }
+    };
+
+    window.showEliteGrandOsNotification = globalThis.showEliteGrandOsNotification = async function(title, body, tag, soundType) {
+      try {
+        if (soundType) {
+          window.playEliteGrandAlertSound(soundType);
+        }
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const options = {
+          body: body || '',
+          icon: 'icons/Icon-192.png',
+          badge: 'icons/Icon-192.png',
+          dir: 'rtl',
+          lang: 'ar',
+          vibrate: [300, 120, 300, 120, 400],
+          renotify: true,
+          requireInteraction: true,
+          silent: false,
+          tag: tag || ('eg-' + Date.now()),
+        };
+        if ('serviceWorker' in navigator) {
+          try {
+            const reg = await navigator.serviceWorker.ready;
+            if (reg && typeof reg.showNotification === 'function') {
+              await reg.showNotification(title || 'إيليت جراند', options);
+              return;
+            }
+          } catch (_) {}
+        }
+        new Notification(title || 'إيليت جراند', options);
+      } catch (err) {
+        console.warn('OS Notification error:', err);
+      }
+    };
+
+    window.syncEliteGrandSwContext = globalThis.syncEliteGrandSwContext = function(role, lastUpdated) {
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({
+            type: 'SYNC_SW_STATE',
+            role: role || 'unknown',
+            lastUpdated: lastUpdated || null,
+          });
+        }
+      } catch (_) {}
+    };
+
+    window.setEliteGrandAppBadge = globalThis.setEliteGrandAppBadge = function(count) {
+      try {
+        if ('setAppBadge' in navigator) {
+          if (count > 0) navigator.setAppBadge(count).catch(() => {});
+          else if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => {});
+        }
+      } catch (_) {}
+    };
   </script>
   <script>
     // PWA Standalone & Install Prompt Handlers

@@ -337,15 +337,34 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
     final isEdit = widget.caregiver != null;
     final provider = context.watch<AppProvider>();
     final activeClientList = provider.activeClients;
+    final isNarrow = MediaQuery.of(context).size.width < 560;
+
+    Widget responsivePair(Widget first, Widget second, {int firstFlex = 1, int secondFlex = 1}) {
+      if (isNarrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [first, const SizedBox(height: 12), second],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: firstFlex, child: first),
+          const SizedBox(width: 12),
+          Expanded(flex: secondFlex, child: second),
+        ],
+      );
+    }
 
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 24, vertical: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Container(
         width: 720,
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.92,
         ),
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isNarrow ? 14 : 24),
         child: Form(
           key: _formKey,
           child: Column(
@@ -405,115 +424,88 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 1. Code & Name Row
-                      Row(
-                        children: [
-                          // Code (تكويد مقدم الخدمة)
-                          Expanded(
-                            flex: 1,
-                            child: TextFormField(
-                              controller: _codeController,
-                              decoration: InputDecoration(
-                                labelText: 'كود مقدم الخدمة *',
-                                prefixIcon: const Icon(Icons.qr_code_2, color: Colors.indigo),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                fillColor: Colors.grey.shade50,
-                              ),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'الكود مطلوب' : null,
-                            ),
+                      responsivePair(
+                        TextFormField(
+                          controller: _codeController,
+                          decoration: InputDecoration(
+                            labelText: 'كود مقدم الخدمة *',
+                            prefixIcon: const Icon(Icons.qr_code_2, color: Colors.indigo),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: Colors.grey.shade50,
                           ),
-                          const SizedBox(width: 12),
-                          // Name (الاسم)
-                          Expanded(
-                            flex: 2,
-                            child: TextFormField(
-                              controller: _nameController,
-                              decoration: InputDecoration(
-                                labelText: 'الاسم الكامل لمقدم الخدمة *',
-                                prefixIcon: const Icon(Icons.person, color: AppTheme.primary),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                fillColor: Colors.grey.shade50,
-                              ),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'يرجى كتابة الاسم' : null,
-                            ),
+                          validator: (val) => val == null || val.trim().isEmpty ? 'الكود مطلوب' : null,
+                        ),
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: InputDecoration(
+                            labelText: 'الاسم الكامل لمقدم الخدمة *',
+                            prefixIcon: const Icon(Icons.person, color: AppTheme.primary),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: Colors.grey.shade50,
                           ),
-                        ],
+                          validator: (val) => val == null || val.trim().isEmpty ? 'يرجى كتابة الاسم' : null,
+                        ),
+                        firstFlex: 1,
+                        secondFlex: 2,
                       ),
                       const SizedBox(height: 14),
 
                       // 2. National ID & Phone
-                      Row(
-                        children: [
-                          // National ID (الرقم القومي)
-                          Expanded(
-                            child: TextFormField(
-                              controller: _nationalIdController,
-                              keyboardType: TextInputType.number,
-                              maxLength: 14,
-                              decoration: InputDecoration(
-                                labelText: 'الرقم القومي (14 رقم)',
-                                prefixIcon: const Icon(Icons.credit_card, color: Colors.teal),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                fillColor: Colors.grey.shade50,
-                                counterText: '',
-                              ),
-                            ),
+                      responsivePair(
+                        TextFormField(
+                          controller: _nationalIdController,
+                          keyboardType: TextInputType.number,
+                          maxLength: 14,
+                          decoration: InputDecoration(
+                            labelText: 'الرقم القومي (14 رقم)',
+                            prefixIcon: const Icon(Icons.credit_card, color: Colors.teal),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: Colors.grey.shade50,
+                            counterText: '',
                           ),
-                          const SizedBox(width: 12),
-                          // Phone (رقم التليفون)
-                          Expanded(
-                            child: TextFormField(
-                              controller: _phoneController,
-                              keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
-                                labelText: 'رقم التليفون للتواصل *',
-                                prefixIcon: const Icon(Icons.phone, color: Colors.green),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                fillColor: Colors.grey.shade50,
-                              ),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'رقم التليفون مطلوب' : null,
-                            ),
+                        ),
+                        TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          decoration: InputDecoration(
+                            labelText: 'رقم التليفون للتواصل *',
+                            prefixIcon: const Icon(Icons.phone, color: Colors.green),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: Colors.grey.shade50,
                           ),
-                        ],
+                          validator: (val) => val == null || val.trim().isEmpty ? 'رقم التليفون مطلوب' : null,
+                        ),
                       ),
                       const SizedBox(height: 14),
 
                       // 3. Qualification & Residence Area
-                      Row(
-                        children: [
-                          // Qualification (المؤهل)
-                          Expanded(
-                            child: TextFormField(
-                              controller: _qualificationController,
-                              decoration: InputDecoration(
-                                labelText: 'المؤهل العلمي / التخصص',
-                                prefixIcon: const Icon(Icons.school, color: Colors.blueAccent),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                fillColor: Colors.grey.shade50,
-                                helperText: 'مثال: بكالوريوس تمريض / معهد تمريض / رعاية مسنين',
-                              ),
-                            ),
+                      responsivePair(
+                        TextFormField(
+                          controller: _qualificationController,
+                          decoration: InputDecoration(
+                            labelText: 'المؤهل العلمي / التخصص',
+                            prefixIcon: const Icon(Icons.school, color: Colors.blueAccent),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: Colors.grey.shade50,
+                            helperText: 'مثال: بكالوريوس تمريض / معهد تمريض / رعاية مسنين',
                           ),
-                          const SizedBox(width: 12),
-                          // Residence Area (مكان السكن)
-                          Expanded(
-                            child: TextFormField(
-                              controller: _residenceAreaController,
-                              decoration: InputDecoration(
-                                labelText: 'مكان السكن / المنطقة والمحافظة',
-                                prefixIcon: const Icon(Icons.location_city, color: Colors.orange),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                fillColor: Colors.grey.shade50,
-                                helperText: 'مثال: مدينة نصر، فيصل، إمبابة، شبرا...',
-                              ),
-                            ),
+                        ),
+                        TextFormField(
+                          controller: _residenceAreaController,
+                          decoration: InputDecoration(
+                            labelText: 'مكان السكن / المنطقة والمحافظة',
+                            prefixIcon: const Icon(Icons.location_city, color: Colors.orange),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: Colors.grey.shade50,
+                            helperText: 'مثال: مدينة نصر، فيصل، إمبابة، شبرا...',
                           ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 14),
 

@@ -40,6 +40,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _dismissedNotifBanner = false;
 
   @override
   Widget build(BuildContext context) {
@@ -137,28 +138,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           )
                         : Image.asset('assets/images/logo.png', fit: BoxFit.contain),
                   ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            provider.companyName,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.edit_outlined, size: 12, color: Color(0xFFC59B6D)),
-                        ],
-                      ),
-                      if (!isMobile)
-                        Text(
-                          provider.companySubtitle,
-                          style: const TextStyle(fontSize: 10, color: Color(0xFFC59B6D), fontFamily: 'Cairo'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                provider.companyName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: isMobile ? 13.5 : 15, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
+                              ),
+                            ),
+                            if (!isMobile) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.edit_outlined, size: 12, color: Color(0xFFC59B6D)),
+                            ],
+                          ],
                         ),
-                    ],
+                        if (!isMobile)
+                          Text(
+                            provider.companySubtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFC59B6D), fontFamily: 'Cairo'),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -176,63 +187,64 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 5),
+                  margin: const EdgeInsets.symmetric(vertical: 11),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.2),
+                    color: Colors.red.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: Colors.redAccent, width: 1.3),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.radar_rounded, size: 16, color: Colors.redAccent),
-                      const SizedBox(width: 5),
+                      const Icon(Icons.radar_rounded, size: 15, color: Colors.redAccent),
+                      const SizedBox(width: 4),
                       Text(
-                        '${provider.activeLeakageAlertsCount} إنذار تسريب!',
+                        isMobile ? '${provider.activeLeakageAlertsCount}' : '${provider.activeLeakageAlertsCount} إنذار تسريب!',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
                       ),
                     ],
                   ),
                 ),
               ),
-            if (provider.activeLeakageAlertsCount > 0) const SizedBox(width: 8),
+            if (provider.activeLeakageAlertsCount > 0) SizedBox(width: isMobile ? 4 : 8),
 
-            // Install App Button
-            InkWell(
-              onTap: () => PwaInstallService.handleInstallClick(context),
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentBright.withOpacity(0.18),
+            // Install App Button (only if not installed yet; desktop pill, compact icon on mobile)
+            if (!PwaInstallService.isStandalone()) ...[
+              if (isMobile)
+                IconButton(
+                  onPressed: () => PwaInstallService.handleInstallClick(context),
+                  icon: const Icon(Icons.install_mobile_rounded, color: AppTheme.accentBright, size: 20),
+                  tooltip: 'تثبيت البرنامج على الهاتف',
+                  visualDensity: VisualDensity.compact,
+                )
+              else
+                InkWell(
+                  onTap: () => PwaInstallService.handleInstallClick(context),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.accentBright, width: 1.3),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.install_mobile_rounded,
-                      size: 16,
-                      color: AppTheme.accentBright,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentBright.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.accentBright, width: 1.3),
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      isMobile ? 'تثبيت' : 'تثبيت البرنامج',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo',
-                        color: Colors.white,
-                      ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.install_mobile_rounded, size: 16, color: AppTheme.accentBright),
+                        SizedBox(width: 5),
+                        Text(
+                          'تثبيت البرنامج',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 8),
+              SizedBox(width: isMobile ? 2 : 8),
+            ],
 
             // Cloud Sync Button & Indicator
             InkWell(
@@ -339,11 +351,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             : null,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     Text(
-                      provider.onlineCaregiversCount > 0
-                          ? '${provider.onlineCaregiversCount} أونلاين 🟢'
-                          : (isMobile ? 'أونلاين' : 'لا يوجد أونلاين'),
+                      isMobile
+                          ? '${provider.onlineCaregiversCount}'
+                          : (provider.onlineCaregiversCount > 0 ? '${provider.onlineCaregiversCount} أونلاين 🟢' : 'لا يوجد أونلاين'),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -437,20 +449,23 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               tooltip: 'الحساب والإعدادات',
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                margin: const EdgeInsets.only(left: 12),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 6),
+                margin: EdgeInsets.only(left: isMobile ? 6 : 12),
                 decoration: BoxDecoration(
-                  color: AppTheme.accent.withOpacity(0.2),
+                  color: AppTheme.accent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.account_circle, color: AppTheme.accentBright, size: 20),
-                    const SizedBox(width: 6),
-                    Text(
-                      currentUser?.displayName ?? 'المستخدم',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
-                    ),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        currentUser?.displayName ?? 'المستخدم',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -564,6 +579,54 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: Column(
                 children: [
+                  if (!_dismissedNotifBanner && SoundService.getNotificationPermission() == 'default')
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFEF3C7),
+                        border: Border(bottom: BorderSide(color: Color(0xFFF59E0B), width: 1)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.notifications_active_rounded, color: Color(0xFFB45309), size: 20),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'فعّل إشعارات الجهاز بالصوت لتصلك تنبيهات الحالات والتمريض حتى والبرنامج في الخلفية 🔔',
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF78350F)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          ElevatedButton(
+                            onPressed: () async {
+                              final perm = await SoundService.requestNotificationPermission();
+                              if (mounted) {
+                                setState(() {
+                                  if (perm == 'granted' || perm == 'denied') {
+                                    _dismissedNotifBanner = true;
+                                  }
+                                });
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFD97706),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: const Size(0, 30),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            child: const Text('تفعيل الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(() => _dismissedNotifBanner = true),
+                            icon: const Icon(Icons.close, size: 16, color: Color(0xFF92400E)),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (provider.showThursdayBanner)
                     _buildThursdaySettlementBanner(context, provider),
                   Expanded(

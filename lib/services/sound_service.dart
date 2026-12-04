@@ -19,4 +19,50 @@ class SoundService {
 
   /// صوت عالي مميز لتقفيل الحساب الأسبوعي يوم الخميس
   static void playWeeklySettlementSound() => playNotificationSound('weekly_settlement');
+
+  /// حالة إذن إشعارات الهاتف/المتصفح ('granted' | 'denied' | 'default' | 'unsupported')
+  static String getNotificationPermission() {
+    try {
+      return sound_impl.getNotificationPermission();
+    } catch (_) {
+      return 'unsupported';
+    }
+  }
+
+  /// طلب تفعيل إشعارات الهاتف بالصوت في الخلفية
+  static Future<String> requestNotificationPermission() async {
+    try {
+      return await sound_impl.requestNotificationPermission();
+    } catch (_) {
+      return 'denied';
+    }
+  }
+
+  /// إرسال إشعار نظام حقيقي على الهاتف (يظهر على شاشة القفل وبالصوت والاهتزاز حتى والتطبيق في الخلفية)
+  static void showOsNotification({
+    required String title,
+    required String body,
+    String tag = 'elite-grand',
+    String soundType = 'general',
+  }) {
+    try {
+      sound_impl.showOsNotification(title, body, tag, soundType);
+    } catch (_) {
+      playNotificationSound(soundType);
+    }
+  }
+
+  /// إبلاغ الـ Service Worker بدور المستخدم وآخر تحديث لدعم الفحص في الخلفية
+  static void syncSwContext({required String role, String? lastUpdated}) {
+    try {
+      sound_impl.syncSwContext(role, lastUpdated);
+    } catch (_) {}
+  }
+
+  /// تحديث رقم الشارة الحمراء على أيقونة التطبيق المثبت على الهاتف
+  static void setAppBadge(int count) {
+    try {
+      sound_impl.setAppBadge(count);
+    } catch (_) {}
+  }
 }

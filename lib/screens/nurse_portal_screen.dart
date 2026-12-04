@@ -10,6 +10,7 @@ import '../models/service_day_model.dart';
 import '../models/nurse_transaction_model.dart';
 import '../models/case_offer_model.dart';
 import '../services/location_service.dart';
+import '../services/sound_service.dart';
 import '../widgets/management_instructions_dialog.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
@@ -28,6 +29,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   late TabController _tabController;
   final TextEditingController _chatTextCtrl = TextEditingController();
   final ScrollController _chatScrollCtrl = ScrollController();
+  bool _dismissedNotifBanner = false;
   Timer? _locationTimer;
   bool _hasRecordedLoginPresence = false;
   late bool _hasGpsAccess;
@@ -882,6 +884,9 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       );
     }
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 640;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -889,43 +894,53 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
         appBar: AppBar(
           backgroundColor: AppTheme.primary,
           elevation: 2,
+          titleSpacing: isMobile ? 10 : 16,
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
+                  color: Colors.white.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.medical_services_rounded, color: AppTheme.accentBright, size: 20),
+                child: const Icon(Icons.medical_services_rounded, color: AppTheme.accentBright, size: 18),
               ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'بوابة التمريض | ${caregiver?.name ?? provider.currentUser?.displayName ?? "مقدم الخدمة"}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
-                  ),
-                  Text(
-                    caregiver?.code.isNotEmpty == true ? 'كود مقدم الخدمة: ${caregiver!.code}' : 'طاقم الرعاية والتمريض المنزلي',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontFamily: 'Cairo'),
-                  ),
-                ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isMobile
+                          ? (caregiver?.name ?? provider.currentUser?.displayName ?? 'مقدم الخدمة')
+                          : 'بوابة التمريض | ${caregiver?.name ?? provider.currentUser?.displayName ?? "مقدم الخدمة"}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
+                    ),
+                    Text(
+                      caregiver?.code.isNotEmpty == true ? 'الكود: ${caregiver!.code}' : 'طاقم التمريض المنزلي',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8), fontFamily: 'Cairo'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           actions: [
             // Admin Impersonation Controls (Quick Return & Live Map)
             if (provider.isImpersonating) ...[
-              if (caregiver != null && caregiver.hasLocation)
+              if (caregiver != null && caregiver.hasLocation && !isMobile)
                 IconButton(
                   icon: const Icon(Icons.location_on, color: Colors.greenAccent),
                   tooltip: 'تحديد موقع مقدم الخدمة على الخريطة',
                   onPressed: () => LocationService.openMapUrl(caregiver.locationMapsUrl!),
                 ),
               Container(
-                margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
                 child: ElevatedButton.icon(
                   onPressed: () async {
                     await provider.exitCaregiverImpersonation();
@@ -940,135 +955,126 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       }
                     }
                   },
-                  icon: const Icon(Icons.admin_panel_settings, size: 16),
+                  icon: const Icon(Icons.admin_panel_settings, size: 15),
                   label: Text(
-                    'العودة للإدارة (${provider.impersonatorAdminUser?.displayName ?? "وهدان"})',
+                    isMobile ? 'الإدارة' : 'العودة للإدارة (${provider.impersonatorAdminUser?.displayName ?? "وهدان"})',
                     style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.amber.shade800,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: 6),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
+                ),
+              ),
+            ],
+
+            // Rating badge
+            if (caregiver != null) ...[
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 13),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 6 : 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.star, color: Colors.amber, size: 13),
+                    const SizedBox(width: 3),
+                    Text(
+                      caregiver.rating.toStringAsFixed(1),
+                      style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo'),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 4),
             ],
 
-            // Rating badge if available
-            if (caregiver != null) ...[
-              Container(
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.star, color: Colors.amber, size: 14),
-                    const SizedBox(width: 4),
-                    Text(
-                      caregiver.rating.toStringAsFixed(1),
-                      style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'),
-                    ),
-                  ],
+            // Video Tutorial Button (compact icon on mobile, pill on desktop)
+            if (isMobile)
+              IconButton(
+                icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.amber, size: 22),
+                tooltip: 'فيديو الشرح 🎥',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
+              )
+            else ...[
+              IconButton(
+                icon: const Icon(Icons.assignment_outlined, color: Colors.white),
+                tooltip: 'لوحة تعليمات وتوجيهات الإدارة 📋',
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => ManagementInstructionsDialog(isCaregiverView: !provider.isAdmin),
+                  );
+                },
+              ),
+              InkWell(
+                onTap: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.amber, width: 1.3),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.play_circle_fill_rounded, size: 16, color: Colors.amber),
+                      SizedBox(width: 4),
+                      Text('فيديو الشرح 🎥', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.amber)),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              if (!PwaInstallService.isStandalone())
+                InkWell(
+                  onTap: () => PwaInstallService.handleInstallClick(context),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentBright.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.accentBright, width: 1.3),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.install_mobile_rounded, size: 16, color: AppTheme.accentBright),
+                        SizedBox(width: 5),
+                        Text('تثبيت التطبيق 📲', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white)),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 6),
             ],
 
-            // Management Instructions Button
-            IconButton(
-              icon: const Icon(Icons.assignment_outlined, color: Colors.white),
-              tooltip: 'لوحة تعليمات وتوجيهات الإدارة 📋',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => ManagementInstructionsDialog(isCaregiverView: !provider.isAdmin),
-                );
-              },
-            ),
-
-            // Video Tutorial Button for Nurses
-            InkWell(
-              onTap: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.amber, width: 1.3),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.play_circle_fill_rounded,
-                      size: 16,
-                      color: Colors.amber,
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      'فيديو الشرح 🎥',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo',
-                        color: Colors.amber,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-
-            // Install App Capsule Button for Nurses
-            InkWell(
-              onTap: () => PwaInstallService.handleInstallClick(context),
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentBright.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.accentBright, width: 1.3),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.install_mobile_rounded,
-                      size: 16,
-                      color: AppTheme.accentBright,
-                    ),
-                    SizedBox(width: 5),
-                    Text(
-                      'تثبيت التطبيق 📲',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo',
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-
-            // User Menu: Change password & Logout
+            // User Menu: Instructions, Install, Video, Password & Logout
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: Colors.white),
               onSelected: (val) async {
-                if (val == 'password') {
+                if (val == 'instructions') {
+                  showDialog(
+                    context: context,
+                    builder: (_) => ManagementInstructionsDialog(isCaregiverView: !provider.isAdmin),
+                  );
+                } else if (val == 'install') {
+                  PwaInstallService.handleInstallClick(context);
+                } else if (val == 'tutorial') {
+                  LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html');
+                } else if (val == 'password') {
                   _showChangePasswordDialog(context, provider);
                 } else if (val == 'logout') {
                   await provider.logout();
@@ -1081,6 +1087,40 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 }
               },
               itemBuilder: (ctx) => [
+                if (isMobile) ...[
+                  const PopupMenuItem(
+                    value: 'instructions',
+                    child: Row(
+                      children: [
+                        Icon(Icons.assignment_outlined, color: Colors.indigo, size: 18),
+                        SizedBox(width: 8),
+                        Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo')),
+                      ],
+                    ),
+                  ),
+                  if (!PwaInstallService.isStandalone())
+                    const PopupMenuItem(
+                      value: 'install',
+                      child: Row(
+                        children: [
+                          Icon(Icons.install_mobile_rounded, color: Color(0xFF0F766E), size: 18),
+                          SizedBox(width: 8),
+                          Text('تثبيت التطبيق على الموبايل 📲', style: TextStyle(fontFamily: 'Cairo')),
+                        ],
+                      ),
+                    ),
+                  const PopupMenuItem(
+                    value: 'tutorial',
+                    child: Row(
+                      children: [
+                        Icon(Icons.play_circle_fill_rounded, color: Color(0xFFD97706), size: 18),
+                        SizedBox(width: 8),
+                        Text('فيديو شرح التطبيق 🎥', style: TextStyle(fontFamily: 'Cairo')),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                ],
                 const PopupMenuItem(
                   value: 'password',
                   child: Row(
@@ -1103,30 +1143,32 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 ),
               ],
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
           ],
           bottom: TabBar(
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
             indicatorColor: AppTheme.accentBright,
             indicatorWeight: 3,
             labelColor: AppTheme.accentBright,
             unselectedLabelColor: Colors.white70,
-            labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13),
+            labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
+            unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
             tabs: [
               Tab(
                 icon: Badge(
                   isLabelVisible: provider.openCaseOffersCount > 0,
                   label: Text('${provider.openCaseOffersCount}'),
-                  child: const Icon(Icons.campaign_outlined, size: 20),
+                  child: const Icon(Icons.campaign_outlined, size: 19),
                 ),
-                text: 'الحالات والفرص المتاحة 📢',
+                text: 'الفرص المتاحة',
               ),
-              const Tab(icon: Icon(Icons.chat_outlined, size: 20), text: 'محادثة الإدارة (شيماء/وهدان) 💬'),
-              const Tab(icon: Icon(Icons.personal_injury_outlined, size: 20), text: 'الحالة والعميل الحالي'),
-              const Tab(icon: Icon(Icons.account_balance_wallet_outlined, size: 20), text: 'كشف حسابي ومستحقاتي'),
-              const Tab(icon: Icon(Icons.badge_outlined, size: 20), text: 'بياناتي الشخصية'),
+              const Tab(icon: Icon(Icons.chat_outlined, size: 19), text: 'محادثة الإدارة'),
+              const Tab(icon: Icon(Icons.personal_injury_outlined, size: 19), text: 'حالتي الحالية'),
+              const Tab(icon: Icon(Icons.account_balance_wallet_outlined, size: 19), text: 'حسابي ومستحقاتي'),
+              const Tab(icon: Icon(Icons.badge_outlined, size: 19), text: 'بياناتي'),
             ],
           ),
         ),
@@ -1248,23 +1290,75 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 ),
               ),
 
-            // In-app Install banner for nurses who haven't installed it as an app yet
-            if (!PwaInstallService.isStandalone())
+            // 1-Tap OS Sound & Lock-Screen Notification Permission Banner
+            if (!_dismissedNotifBanner && SoundService.getNotificationPermission() == 'default')
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEF3C7),
+                  border: Border(bottom: BorderSide(color: Color(0xFFF59E0B), width: 1)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.notifications_active_rounded, color: Color(0xFFB45309), size: 19),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'فعّل إشعارات الهاتف بالصوت لتصلك فرص الحالات الجديدة ورسائل الإدارة حتى والبرنامج في الخلفية 🔔',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF78350F)),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final perm = await SoundService.requestNotificationPermission();
+                        if (mounted) {
+                          setState(() {
+                            if (perm == 'granted' || perm == 'denied') {
+                              _dismissedNotifBanner = true;
+                            }
+                          });
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD97706),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        minimumSize: const Size(0, 28),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('تفعيل الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(() => _dismissedNotifBanner = true),
+                      icon: const Icon(Icons.close, size: 16, color: Color(0xFF92400E)),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    ),
+                  ],
+                ),
+              ),
+
+            // In-app Install banner for mobile nurses who haven't installed it as an app yet
+            if (isMobile && !PwaInstallService.isStandalone())
               InkWell(
                 onTap: () => PwaInstallService.handleInstallClick(context),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: const BoxDecoration(
                     color: Color(0xFF0A2540),
                     border: Border(bottom: BorderSide(color: Color(0xFF1E3A5F))),
                   ),
-                  child: Row(
-                    children: const [
-                      Icon(Icons.download_for_offline_rounded, color: AppTheme.accentBright, size: 18),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.download_for_offline_rounded, color: AppTheme.accentBright, size: 17),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'تثبيت تطبيق إيليت جراند كأيقونة على هاتفك (يعمل بدون متصفح وبدون إنترنت)',
+                          'تثبيت تطبيق إيليت جراند على شاشة موبايلك 📲',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -2844,8 +2938,8 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     final urgentCount = instructions.where((i) => i.priority == 'urgent').length;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: urgentCount > 0
@@ -2858,65 +2952,73 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           width: 1.2,
         ),
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: (urgentCount > 0 ? Colors.red : Colors.indigo).withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              urgentCount > 0 ? Icons.gavel_rounded : Icons.assignment_outlined,
-              color: urgentCount > 0 ? Colors.red.shade800 : Colors.indigo.shade800,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+      child: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final isCompact = constraints.maxWidth < 520;
+          final headerWidget = Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: (urgentCount > 0 ? Colors.red : Colors.indigo).withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  urgentCount > 0 ? Icons.gavel_rounded : Icons.assignment_outlined,
+                  color: urgentCount > 0 ? Colors.red.shade800 : Colors.indigo.shade800,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'لوحة تعليمات وتوجيهات الإدارة 📋',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12.5,
-                        color: Color(0xFF0F172A),
-                      ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          'تعليمات وتوجيهات الإدارة 📋',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12.5,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        if (urgentCount > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade100,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Colors.red.shade300),
+                            ),
+                            child: Text(
+                              '$urgentCount بنود ملزمة',
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                            ),
+                          ),
+                      ],
                     ),
-                    if (urgentCount > 0) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.red.shade100,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.red.shade300),
-                        ),
-                        child: Text(
-                          'يوجد $urgentCount بنود ملزمة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red.shade900),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: 2),
+                    Text(
+                      'أحدث بند: "${instructions.first.title}"',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
-                Text(
-                  'أحدث بند: "${instructions.first.title}" - يرجى الالتزام التام بكافة التوجيهات.',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade700),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton.icon(
+              ),
+            ],
+          );
+
+          final actionBtn = ElevatedButton.icon(
             onPressed: () {
               showDialog(
                 context: context,
@@ -2932,10 +3034,30 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               backgroundColor: const Color(0xFF1E1B4B),
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: const Size(0, 32),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-          ),
-        ],
+          );
+
+          if (isCompact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                headerWidget,
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerLeft, child: actionBtn),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              Expanded(child: headerWidget),
+              const SizedBox(width: 8),
+              actionBtn,
+            ],
+          );
+        },
       ),
     );
   }

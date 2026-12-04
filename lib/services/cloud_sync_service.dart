@@ -118,13 +118,18 @@ class CloudSyncService {
       } catch (_) {}
     }
 
+    int hiddenTickCounter = 0;
     _periodicTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
       if (_isAutoSyncRunning) return;
       if (kIsWeb) {
         try {
           if (web.document.hidden) {
-            // Tab is hidden or phone screen is locked; skip background tick to conserve battery and CPU
-            return;
+            // While app is minimized/in background, check every 16s using lightweight 30-byte timestamp check
+            // so OS notifications & sound alerts still fire for new cases, chat, and admin events!
+            hiddenTickCounter++;
+            if (hiddenTickCounter % 2 != 0) return;
+          } else {
+            hiddenTickCounter = 0;
           }
         } catch (_) {}
       }
