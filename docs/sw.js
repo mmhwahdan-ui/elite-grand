@@ -1,4 +1,4 @@
-const CACHE_NAME = 'elite-grand-v23';
+const CACHE_NAME = 'elite-grand-v24';
 
 // Core assets to pre-cache on install for 100% offline standalone operation
 const PRECACHE_ASSETS = [
@@ -99,7 +99,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 4. Navigation, HTML, and core Flutter app scripts: Network-first with Cache-fallback
-  // Ensures phones ALWAYS receive new app updates immediately when online, while staying 100% offline-ready!
+  // Note: NEVER pass an init object to fetch(event.request) when mode === 'navigate' (throws TypeError in Chrome!)
   if (
     event.request.mode === 'navigate' ||
     url.pathname.endsWith('index.html') ||
@@ -110,7 +110,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('version.json')
   ) {
     event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
+      fetch(event.request)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
@@ -131,7 +131,7 @@ self.addEventListener('fetch', (event) => {
             const byName = await caches.match(filename, { ignoreSearch: true });
             if (byName) return byName;
           }
-          throw new Error('Offline asset missing');
+          return fetch(event.request);
         })
     );
     return;

@@ -294,14 +294,8 @@
       return 'unavailable';
     };
 
-    // Service Worker for 100% Offline Capability + Automatic Seamless Updates
+    // Service Worker for 100% Offline Capability (safe registration without reload loop)
     if ('serviceWorker' in navigator) {
-      let reloadingForSwUpdate = false;
-      navigator.serviceWorker.addEventListener('controllerchange', function() {
-        if (reloadingForSwUpdate) return;
-        reloadingForSwUpdate = true;
-        window.location.reload();
-      });
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('sw.js').then(function(reg) {
           console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
