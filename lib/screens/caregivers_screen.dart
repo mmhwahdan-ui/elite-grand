@@ -8,6 +8,7 @@ import '../widgets/add_edit_caregiver_dialog.dart';
 import '../widgets/caregiver_detail_dialog.dart';
 import '../widgets/nurse_account_dialog.dart';
 import '../widgets/management_instructions_dialog.dart';
+import '../widgets/draggable_floating_button.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
 import '../services/sms_service.dart';
@@ -182,25 +183,20 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
             ],
           ],
         ),
-        floatingActionButton: canManage && !isZezo
-            ? FloatingActionButton.extended(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => const AddEditCaregiverDialog(),
-                  );
-                },
-                backgroundColor: AppTheme.primary,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.add),
-                label: const Text(
-                  'إضافة مقدم خدمة جديد',
-                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                ),
-              )
-            : null,
-        body: Column(
-          children: [
+        body: DraggableFabOverlay(
+          showButton: canManage && !isZezo,
+          storageKey: 'caregivers',
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (_) => const AddEditCaregiverDialog(),
+            );
+          },
+          backgroundColor: AppTheme.primary,
+          icon: Icons.add,
+          label: 'إضافة مقدم خدمة جديد',
+          child: Column(
+            children: [
             // Zezo View-Only Notice Banner
             if (isZezo) ...[
               Container(
@@ -1110,6 +1106,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     ),
             ),
           ],
+        ),
         ),
       ),
     );

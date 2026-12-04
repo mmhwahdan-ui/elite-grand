@@ -5,6 +5,7 @@ import '../models/expense_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/expense_dialog.dart';
+import '../widgets/draggable_floating_button.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -29,8 +30,20 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: Column(
-          children: [
+        body: DraggableFabOverlay(
+          showButton: provider.canRecordExpense,
+          storageKey: 'expenses',
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (_) => const ExpenseDialog(),
+            );
+          },
+          backgroundColor: Colors.deepOrange,
+          icon: Icons.add,
+          label: 'تسجيل مصروف جديد',
+          child: Column(
+            children: [
             // Top Summary Banner
             Container(
               padding: const EdgeInsets.all(16),
@@ -129,20 +142,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             ),
           ],
         ),
-        floatingActionButton: provider.canRecordExpense
-            ? FloatingActionButton.extended(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => const ExpenseDialog(),
-                  );
-                },
-                backgroundColor: Colors.deepOrange,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.add),
-                label: const Text('تسجيل مصروف جديد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-              )
-            : null,
+        ),
       ),
     );
   }

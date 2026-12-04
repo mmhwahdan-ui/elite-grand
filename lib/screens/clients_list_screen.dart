@@ -15,6 +15,7 @@ import '../widgets/payment_dialog.dart';
 import '../widgets/add_service_day_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
 import '../widgets/morning_cockpit_widget.dart';
+import '../widgets/draggable_floating_button.dart';
 import '../services/whatsapp_service.dart';
 import 'client_detail_screen.dart';
 import 'financial_reports_screen.dart';
@@ -63,7 +64,19 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: Column(
+        body: DraggableFabOverlay(
+          showButton: provider.canAddClient,
+          storageKey: 'clients_list',
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (_) => const AddEditClientDialog(),
+            );
+          },
+          backgroundColor: AppTheme.accent,
+          icon: Icons.person_add_alt_1,
+          label: 'تسجيل حالة جديدة',
+          child: Column(
           children: [
             // Search and filter area
             Container(
@@ -132,20 +145,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
             ),
           ],
         ),
-        floatingActionButton: provider.canAddClient
-            ? FloatingActionButton.extended(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => const AddEditClientDialog(),
-                  );
-                },
-                backgroundColor: AppTheme.accent,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.person_add_alt_1),
-                label: const Text('تسجيل حالة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-              )
-            : null,
+        ),
       ),
     );
   }

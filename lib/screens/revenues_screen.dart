@@ -5,6 +5,7 @@ import '../models/payment_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/payment_dialog.dart';
+import '../widgets/draggable_floating_button.dart';
 import '../services/export_service.dart';
 import 'financial_reports_screen.dart';
 
@@ -135,7 +136,19 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: Column(
+        body: DraggableFabOverlay(
+          showButton: provider.canRecordPayment,
+          storageKey: 'revenues',
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (_) => const PaymentDialog(),
+            );
+          },
+          backgroundColor: AppTheme.accent,
+          icon: Icons.add,
+          label: 'تسجيل إيراد / تحصيل جديد',
+          child: Column(
           children: [
             // Top Section: Header & Treasury Accounts Dashboard
             Container(
@@ -356,20 +369,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
             ),
           ],
         ),
-        floatingActionButton: provider.canRecordPayment
-            ? FloatingActionButton.extended(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => const PaymentDialog(),
-                  );
-                },
-                backgroundColor: AppTheme.accent,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.add),
-                label: const Text('تسجيل إيراد / تحصيل جديد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-              )
-            : null,
+        ),
       ),
     );
   }

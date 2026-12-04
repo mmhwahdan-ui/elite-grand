@@ -8,6 +8,7 @@ import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_edit_case_offer_dialog.dart';
 import '../widgets/finalize_case_dialog.dart';
+import '../widgets/draggable_floating_button.dart';
 import 'team_chat_screen.dart';
 
 class CaseOffersScreen extends StatefulWidget {
@@ -137,16 +138,15 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
             const SizedBox(width: 8),
           ],
         ),
-        floatingActionButton: (isShimaa || isManager)
-            ? FloatingActionButton.extended(
-                onPressed: () => _showAddEditDialog(),
-                backgroundColor: AppTheme.primary,
-                icon: const Icon(Icons.add, color: Colors.white),
-                label: const Text('نشر حالة جديدة 📢', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.white)),
-              )
-            : null,
-        body: Column(
-          children: [
+        body: DraggableFabOverlay(
+          showButton: isShimaa || isManager,
+          storageKey: 'case_offers',
+          onPressed: () => _showAddEditDialog(),
+          backgroundColor: AppTheme.primary,
+          icon: Icons.add,
+          label: 'نشر حالة جديدة 📢',
+          child: Column(
+            children: [
             // Top KPI Summary Cards
             Container(
               color: Colors.white,
@@ -239,6 +239,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                     ),
             ),
           ],
+        ),
         ),
       ),
     );
