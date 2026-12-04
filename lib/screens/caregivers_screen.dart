@@ -25,6 +25,7 @@ class CaregiversScreen extends StatefulWidget {
 class _CaregiversScreenState extends State<CaregiversScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedFilter = 'all'; // all, working, available, blocked, 12h, 24h
+  bool? _compactViewOverride; // null = auto (compact on mobile, detailed on desktop)
 
   @override
   void dispose() {
@@ -195,182 +196,230 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
           backgroundColor: AppTheme.primary,
           icon: Icons.add,
           label: 'إضافة مقدم خدمة جديد',
-          child: Column(
-            children: [
-            // Zezo View-Only Notice Banner
-            if (isZezo) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                color: Colors.amber.shade100,
-                child: const Row(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
                   children: [
-                    Icon(Icons.visibility, color: Color(0xFFB45309), size: 20),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'وضع الاطلاع فقط: مرحباً أ/ زيزو، مصرح لك بالاطلاع الكامل والبحث في سجلات مقدمي الخدمة. التعديل والإضافة متاح لمدير الشركة وهدان ومديرة المتابعة شيماء.',
-                        style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            if (provider.uncodedNurseNames.isNotEmpty) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
-                  border: Border(bottom: BorderSide(color: Colors.amber.shade300)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.badge_outlined, color: Colors.amber.shade900, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'يوجد ' + provider.uncodedNurseNames.length.toString() + ' مقدمين خدمة مسجلين بالحالات ولم يتم تكويدهم بعد: ' + provider.uncodedNurseNames.join('، '),
-                        style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Colors.amber.shade900, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        final first = provider.uncodedNurseNames.first;
-                        showDialog(
-                          context: context,
-                          builder: (_) => AddEditCaregiverDialog(
-                            initialName: first,
-                            initialClientName: provider.getCaregiverCurrentCase(first),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add, size: 14),
-                      label: const Text('تكويد الآن ✍️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.amber.shade800,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        minimumSize: const Size(0, 32),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            // Top Quick Statistics Bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: Colors.white,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildStatCard(
-                      title: 'إجمالي مقدمي الخدمة',
-                      count: totalCount,
-                      icon: Icons.people_alt,
-                      color: AppTheme.primary,
-                      isSelected: _selectedFilter == 'all',
-                      onTap: () => setState(() => _selectedFilter = 'all'),
-                    ),
-                    const SizedBox(width: 10),
-                    _buildStatCard(
-                      title: 'يعملون بحالات الآن',
-                      count: workingCount,
-                      icon: Icons.check_circle_outline,
-                      color: Colors.green,
-                      isSelected: _selectedFilter == 'working',
-                      onTap: () => setState(() => _selectedFilter = 'working'),
-                    ),
-                    const SizedBox(width: 10),
-                    _buildStatCard(
-                      title: 'متاحين للتشغيل',
-                      count: availableCount,
-                      icon: Icons.event_available,
-                      color: Colors.blue,
-                      isSelected: _selectedFilter == 'available',
-                      onTap: () => setState(() => _selectedFilter = 'available'),
-                    ),
-                    const SizedBox(width: 10),
-                    _buildStatCard(
-                      title: 'محظورين بمشاكل',
-                      count: blockedCount,
-                      icon: Icons.block,
-                      color: Colors.red,
-                      isSelected: _selectedFilter == 'blocked',
-                      onTap: () => setState(() => _selectedFilter = 'blocked'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Search and Filter Bar
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              color: Colors.white,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          decoration: InputDecoration(
-                            hintText: 'بحث بالاسم، الكود، التليفون، الرقم القومي، المحافظة، أو الحالة القائمة...',
-                            hintStyle: const TextStyle(fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                            prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                            suffixIcon: _searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () => setState(() => _searchController.clear()),
-                                  )
-                                : null,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            filled: true,
-                            fillColor: Colors.grey.shade50,
-                          ),
-                          onChanged: (_) => setState(() {}),
+                    // Zezo View-Only Notice Banner
+                    if (isZezo) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        color: Colors.amber.shade100,
+                        child: const Row(
+                          children: [
+                            Icon(Icons.visibility, color: Color(0xFFB45309), size: 20),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'وضع الاطلاع فقط: مرحباً أ/ زيزو، مصرح لك بالاطلاع الكامل والبحث في سجلات مقدمي الخدمة. التعديل والإضافة متاح لمدير الشركة وهدان ومديرة المتابعة شيماء.',
+                                style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 10),
-                  // Filter Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip('الكل ($totalCount)', 'all'),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('متاحين ($availableCount)', 'available', icon: Icons.event_available, activeColor: Colors.blue),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('تسجيل ذاتي ($selfRegCount)', 'self_reg', icon: Icons.how_to_reg_rounded, activeColor: const Color(0xFF0F766E)),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('محظورين ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('ورديات 12 ساعة', '12h', icon: Icons.schedule),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('إقامة 24 ساعة', '24h', icon: Icons.hotel),
-                      ],
+
+                    if (provider.uncodedNurseNames.isNotEmpty) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade50,
+                          border: Border(bottom: BorderSide(color: Colors.amber.shade300)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.badge_outlined, color: Colors.amber.shade900, size: 19),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'يوجد ${provider.uncodedNurseNames.length} مقدمين خدمة مسجلين بالحالات ولم يتم تكويدهم بعد: ${provider.uncodedNurseNames.join('، ')}',
+                                style: TextStyle(fontSize: 11.5, fontFamily: 'Cairo', color: Colors.amber.shade900, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                final first = provider.uncodedNurseNames.first;
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => AddEditCaregiverDialog(
+                                    initialName: first,
+                                    initialClientName: provider.getCaregiverCurrentCase(first),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.add, size: 14),
+                              label: const Text('تكويد الآن ✍️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.amber.shade800,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                minimumSize: const Size(0, 32),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Top Quick Statistics Bar (scrolls away smoothly as you browse!)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      color: Colors.white,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildStatCard(
+                              title: 'إجمالي مقدمي الخدمة',
+                              count: totalCount,
+                              icon: Icons.people_alt,
+                              color: AppTheme.primary,
+                              isSelected: _selectedFilter == 'all',
+                              onTap: () => setState(() => _selectedFilter = 'all'),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildStatCard(
+                              title: 'يعملون بحالات الآن',
+                              count: workingCount,
+                              icon: Icons.check_circle_outline,
+                              color: Colors.green,
+                              isSelected: _selectedFilter == 'working',
+                              onTap: () => setState(() => _selectedFilter = 'working'),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildStatCard(
+                              title: 'متاحين للتشغيل',
+                              count: availableCount,
+                              icon: Icons.event_available,
+                              color: Colors.blue,
+                              isSelected: _selectedFilter == 'available',
+                              onTap: () => setState(() => _selectedFilter = 'available'),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildStatCard(
+                              title: 'محظورين بمشاكل',
+                              count: blockedCount,
+                              icon: Icons.block,
+                              color: Colors.red,
+                              isSelected: _selectedFilter == 'blocked',
+                              onTap: () => setState(() => _selectedFilter = 'blocked'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+
+                    // Search, View Toggle (Compact vs Detailed), and Filter Bar
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                      color: Colors.white,
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchController,
+                                  decoration: InputDecoration(
+                                    hintText: 'بحث بالاسم، الكود، التليفون، المنطقة...',
+                                    hintStyle: const TextStyle(fontSize: 12.5, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                    prefixIcon: const Icon(Icons.search, color: Color(0xFF334155)),
+                                    suffixIcon: _searchController.text.isNotEmpty
+                                        ? IconButton(
+                                            icon: const Icon(Icons.clear, size: 18),
+                                            onPressed: () => setState(() => _searchController.clear()),
+                                          )
+                                        : null,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    filled: true,
+                                    fillColor: Colors.grey.shade50,
+                                  ),
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Quick Toggle: Compact List (see many caregivers at once) vs Detailed Cards
+                              InkWell(
+                                onTap: () {
+                                  final currentCompact = _compactViewOverride ?? isMobile;
+                                  setState(() => _compactViewOverride = !currentCompact);
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: (_compactViewOverride ?? isMobile) ? AppTheme.primary : Colors.teal.shade50,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: (_compactViewOverride ?? isMobile) ? AppTheme.primary : Colors.teal,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        (_compactViewOverride ?? isMobile) ? Icons.view_agenda_outlined : Icons.view_list_rounded,
+                                        size: 18,
+                                        color: (_compactViewOverride ?? isMobile) ? Colors.white : Colors.teal.shade900,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        (_compactViewOverride ?? isMobile) ? 'تفصيلي' : 'مختصر',
+                                        style: TextStyle(
+                                          fontFamily: 'Cairo',
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: (_compactViewOverride ?? isMobile) ? Colors.white : Colors.teal.shade900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          // Filter Chips
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildFilterChip('الكل ($totalCount)', 'all'),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('متاحين ($availableCount)', 'available', icon: Icons.event_available, activeColor: Colors.blue),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('تسجيل ذاتي ($selfRegCount)', 'self_reg', icon: Icons.how_to_reg_rounded, activeColor: const Color(0xFF0F766E)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('محظورين ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('ورديات 12 ساعة', '12h', icon: Icons.schedule),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('إقامة 24 ساعة', '24h', icon: Icons.hotel),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: Color(0xFFCBD5E1)),
+                  ],
+                ),
               ),
-            ),
 
-            const Divider(height: 1, color: Color(0xFFE2E8F0)),
-
-            // Main Content: List of Caregivers
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
+              // Main Content: Full-Height Scrollable List of Caregivers
+              if (filtered.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -397,14 +446,31 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                             ),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 96),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
                         final caregiver = provider.getEffectiveCaregiver(filtered[index]);
                         final currentCase = provider.getCaregiverCurrentCase(caregiver.name);
                         final isWorking = caregiver.isCurrentlyWorking || currentCase != null;
+                        final useCompact = _compactViewOverride ?? isMobile;
+
+                        if (useCompact) {
+                          return _buildCompactCaregiverTile(
+                            context: context,
+                            provider: provider,
+                            caregiver: caregiver,
+                            currentCase: currentCase,
+                            isWorking: isWorking,
+                            canManage: canManage,
+                            isZezo: isZezo,
+                          );
+                        }
 
                         return Card(
                           margin: const EdgeInsets.only(bottom: 14),
@@ -1103,10 +1169,147 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                           ),
                         );
                       },
+                      childCount: filtered.length,
                     ),
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /// بطاقة مختصرة ومجمّعة لمقدم الخدمة تتيح رؤية 6-7 كوادر معاً في شاشة واحدة مع فتح التفاصيل بضغطة واحدة
+  Widget _buildCompactCaregiverTile({
+    required BuildContext context,
+    required AppProvider provider,
+    required CaregiverModel caregiver,
+    required String? currentCase,
+    required bool isWorking,
+    required bool canManage,
+    required bool isZezo,
+  }) {
+    final caseTitle = currentCase ?? caregiver.currentClientName;
+    final statusColor = caregiver.isBlocked
+        ? Colors.red.shade700
+        : (isWorking ? Colors.green.shade700 : Colors.blue.shade700);
+    final statusText = caregiver.isBlocked
+        ? 'محظور ⛔'
+        : (isWorking
+            ? (caseTitle != null && caseTitle.isNotEmpty ? 'شغال: $caseTitle' : 'شغال حالياً')
+            : (caregiver.createdBy == 'self_registration' && caregiver.dailyPrice <= 0 ? 'تسجيل جديد 🆕' : 'متاح للتشغيل'));
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: caregiver.isBlocked
+              ? Colors.red.shade300
+              : (isWorking ? Colors.green.shade300 : const Color(0xFFCBD5E1)),
+          width: 1.2,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          showDialog(
+            context: context,
+            builder: (_) => CaregiverDetailDialog(caregiver: caregiver),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              // Code Pill
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      caregiver.code.isNotEmpty ? caregiver.code : '—',
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.primary),
+                    ),
+                    if (caregiver.isOnline)
+                      const Text('أونلاين 🟢', style: TextStyle(fontFamily: 'Cairo', fontSize: 8.5, fontWeight: FontWeight.bold, color: Color(0xFF059669))),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              // Name + Status + Price/Area
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      caregiver.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+                    ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            statusText,
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: statusColor),
+                          ),
+                        ),
+                        if (caregiver.dailyPrice > 0)
+                          Text(
+                            '${caregiver.dailyPrice.toStringAsFixed(0)} ج/يوم',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                          ),
+                        if (caregiver.residenceArea.isNotEmpty)
+                          Text(
+                            '• ${caregiver.residenceArea}',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Quick WhatsApp + Details Icon
+              if (caregiver.phone.trim().isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.chat_rounded, color: Color(0xFF16A34A), size: 20),
+                  tooltip: 'واتساب',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _showCaregiverWhatsAppSheet(context, provider, caregiver),
+                ),
+              if (canManage && !isZezo)
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, color: AppTheme.primary, size: 19),
+                  tooltip: 'تعديل',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => AddEditCaregiverDialog(caregiver: caregiver),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -42,8 +42,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           backgroundColor: Colors.deepOrange,
           icon: Icons.add,
           label: 'تسجيل مصروف جديد',
-          child: Column(
-            children: [
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
             // Top Summary Banner
             Container(
               padding: const EdgeInsets.all(16),
@@ -114,34 +117,41 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               ),
             ),
             const Divider(height: 1),
-
-            // Expense List
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade400),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'لا توجد مصروفات مسجلة في هذا البند',
-                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: filtered.length,
-                      itemBuilder: (ctx, index) {
+                  ],
+                ),
+              ),
+              if (filtered.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade400),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'لا توجد مصروفات مسجلة في هذا البند',
+                          style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (ctx, index) {
                         final expense = filtered[index];
                         return _buildExpenseCard(context, provider, expense, dateFormat);
                       },
+                      childCount: filtered.length,
                     ),
-            ),
-          ],
-        ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -148,9 +148,12 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
           backgroundColor: AppTheme.accent,
           icon: Icons.add,
           label: 'تسجيل إيراد / تحصيل جديد',
-          child: Column(
-          children: [
-            // Top Section: Header & Treasury Accounts Dashboard
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    // Top Section: Header & Treasury Accounts Dashboard
             Container(
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -341,34 +344,43 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
               ),
             ),
             const Divider(height: 1),
+                  ],
+                ),
+              ),
 
-            // Revenues List
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.payments_outlined, size: 56, color: Colors.grey.shade400),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'لا توجد إيرادات مسجلة مطابقة للبحث',
-                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold),
-                          ),
-                        ],
+            // Full-height Scrollable Revenues List
+            if (filtered.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.payments_outlined, size: 56, color: Colors.grey.shade400),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'لا توجد إيرادات مسجلة مطابقة للبحث',
+                        style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold),
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: filtered.length,
-                      itemBuilder: (ctx, index) {
-                        final payment = filtered[index];
-                        return _buildPaymentCard(context, provider, payment, dateFormat);
-                      },
-                    ),
-            ),
-          ],
-        ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (ctx, index) {
+                      final payment = filtered[index];
+                      return _buildPaymentCard(context, provider, payment, dateFormat);
+                    },
+                    childCount: filtered.length,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

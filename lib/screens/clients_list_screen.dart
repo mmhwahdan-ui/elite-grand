@@ -76,75 +76,85 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
           backgroundColor: AppTheme.accent,
           icon: Icons.person_add_alt_1,
           label: 'تسجيل حالة جديدة',
-          child: Column(
-          children: [
-            // Search and filter area
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Column(
-                children: [
-                  TextField(
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                    decoration: InputDecoration(
-                      hintText: 'بحث باسم العميل، الهاتف، العنوان، أو الحالة...',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () => setState(() => _searchQuery = ''),
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  // Filter Chips Carousel
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip('all', 'الكل (${provider.clients.length})'),
-                        _buildFilterChip('active', 'قيد الخدمة (${provider.activeClients.length})', color: AppTheme.blueActive),
-                        _buildFilterChip('pending_pricing', 'بانتظار التسعير (${provider.pendingPricingClients.length})', color: AppTheme.amberPending),
-                        _buildFilterChip('ready_to_start', 'جاهز للبدء (${provider.readyToStartClients.length})', color: AppTheme.accent),
-                        _buildFilterChip('stopped', 'متوقفة لتعثر (${provider.stoppedClients.length})', color: AppTheme.redDebt),
-                        _buildFilterChip('completed', 'منتهية (${provider.completedClients.length})', color: AppTheme.grayCompleted),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-
-            // Clients List
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    // Search and filter area (scrolls away smoothly as you browse!)
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.person_search_outlined, size: 64, color: Colors.grey.shade400),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'لا توجد حالات مسجلة حالياً',
-                            style: TextStyle(fontSize: 16, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                          TextField(
+                            onChanged: (val) => setState(() => _searchQuery = val),
+                            decoration: InputDecoration(
+                              hintText: 'بحث باسم العميل، الهاتف، العنوان، أو الحالة...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear),
+                                      onPressed: () => setState(() => _searchQuery = ''),
+                                    )
+                                  : null,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildFilterChip('all', 'الكل (${provider.clients.length})'),
+                                _buildFilterChip('active', 'قيد الخدمة (${provider.activeClients.length})', color: AppTheme.blueActive),
+                                _buildFilterChip('pending_pricing', 'بانتظار التسعير (${provider.pendingPricingClients.length})', color: AppTheme.amberPending),
+                                _buildFilterChip('ready_to_start', 'جاهز للبدء (${provider.readyToStartClients.length})', color: AppTheme.accent),
+                                _buildFilterChip('stopped', 'متوقفة لتعثر (${provider.stoppedClients.length})', color: AppTheme.redDebt),
+                                _buildFilterChip('completed', 'منتهية (${provider.completedClients.length})', color: AppTheme.grayCompleted),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: filtered.length,
-                      itemBuilder: (ctx, index) {
+                    ),
+                    const Divider(height: 1),
+                  ],
+                ),
+              ),
+
+              if (filtered.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.person_search_outlined, size: 64, color: Colors.grey.shade400),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'لا توجد حالات مسجلة حالياً',
+                          style: TextStyle(fontSize: 16, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (ctx, index) {
                         final client = filtered[index];
                         return _buildClientCard(context, provider, client);
                       },
+                      childCount: filtered.length,
                     ),
-            ),
-          ],
-        ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

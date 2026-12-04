@@ -145,73 +145,79 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
           backgroundColor: AppTheme.primary,
           icon: Icons.add,
           label: 'نشر حالة جديدة 📢',
-          child: Column(
-            children: [
-            // Top KPI Summary Cards
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _buildKpiCard('حالات متاحة للتقديم', '$openCount', Colors.teal, Icons.campaign),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildKpiCard('طلبات متقدمي التمريض', '$totalApplicants', Colors.blue, Icons.people),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildKpiCard('تم تسكينها بنجاح', '$assignedCount', Colors.green, Icons.check_circle_outline),
-                  ),
-                ],
-              ),
-            ),
-
-            // Search and Status Filter Bar
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Column(
-                children: [
-                  // Search
-                  TextField(
-                    decoration: InputDecoration(
-                      hintText: 'بحث بكود الحالة، المنطقة، الوصف، اسم العميل...',
-                      hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      filled: true,
-                      fillColor: const Color(0xFFF1F5F9),
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    // Top KPI Summary Cards
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _buildKpiCard('حالات متاحة للتقديم', '$openCount', Colors.teal, Icons.campaign),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _buildKpiCard('طلبات متقدمي التمريض', '$totalApplicants', Colors.blue, Icons.people),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _buildKpiCard('تم تسكينها بنجاح', '$assignedCount', Colors.green, Icons.check_circle_outline),
+                          ),
+                        ],
+                      ),
                     ),
-                    onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                  ),
-                  const SizedBox(height: 8),
 
-                  // Filter Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip('الكل (${allOffers.length})', 'all'),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('متاح للتقديم ($openCount)', 'open'),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('تم التسكين ($assignedCount)', 'assigned'),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('مغلق', 'closed'),
-                      ],
+                    // Search and Status Filter Bar
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                      child: Column(
+                        children: [
+                          TextField(
+                            decoration: InputDecoration(
+                              hintText: 'بحث بكود الحالة، المنطقة، الوصف، اسم العميل...',
+                              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                              prefixIcon: const Icon(Icons.search, size: 20),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              filled: true,
+                              fillColor: const Color(0xFFF1F5F9),
+                            ),
+                            onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                          ),
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildFilterChip('الكل (${allOffers.length})', 'all'),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('متاح للتقديم ($openCount)', 'open'),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('تم التسكين ($assignedCount)', 'assigned'),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('مغلق', 'closed'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            // List of Cases
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
+              // Full-height scrollable list of Cases
+              if (filtered.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -228,18 +234,24 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                             ),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, idx) {
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, idx) {
                         final offer = filtered[idx];
                         return _buildCaseCard(context, offer, isManager, isShimaa, isZezo);
                       },
+                      childCount: filtered.length,
                     ),
-            ),
-          ],
-        ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
