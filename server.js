@@ -88,7 +88,7 @@ function pushToFirebase(jsonStr) {
   } catch (_) {}
 }
 
-// Pull latest changes from Firebase Cloud
+// Pull latest changes from Firebase Cloud into local backup file (Read-Only poll; never overwrites Firebase!)
 function syncWithFirebase() {
   https.get(FIREBASE_URL, (res) => {
     const chunks = [];
@@ -110,6 +110,9 @@ function syncWithFirebase() {
               partnerSettlements: [],
               users: [],
               caregivers: [],
+              chatMessages: [],
+              caseOffers: [],
+              managementInstructions: [],
               notifications: [],
               deletedIds: [],
               openingBalances: { bank: 0, wallet: 0, cash: 0 }
@@ -123,8 +126,11 @@ function syncWithFirebase() {
             ]));
             const deletedSet = new Set(allDeleted);
 
+            const mergedUsers = smartMerge(local.users, remote.users, deletedSet, 'id')
+              .filter(u => u && (!u.caregiverId || !deletedSet.has(u.caregiverId)));
+
             const merged = {
-              lastUpdated: new Date().toISOString(),
+              lastUpdated: remote.lastUpdated || local.lastUpdated || new Date().toISOString(),
               deletedIds: allDeleted,
               openingBalances: remote.openingBalances || local.openingBalances || { bank: 0, wallet: 0, cash: 0 },
               clients: smartMerge(local.clients, remote.clients, deletedSet, 'updatedAt'),
@@ -134,7 +140,7 @@ function syncWithFirebase() {
               nurseTransactions: smartMerge(local.nurseTransactions, remote.nurseTransactions, deletedSet, 'createdAt'),
               partnerLoans: smartMerge(local.partnerLoans, remote.partnerLoans, deletedSet, 'createdAt'),
               partnerSettlements: smartMerge(local.partnerSettlements, remote.partnerSettlements, deletedSet, 'createdAt'),
-              users: smartMerge(local.users, remote.users, new Set(), 'id'),
+              users: mergedUsers,
               caregivers: smartMerge(local.caregivers, remote.caregivers, deletedSet, 'updatedAt'),
               chatMessages: smartMerge(local.chatMessages, remote.chatMessages, new Set(), 'timestamp').slice(-300),
               caseOffers: smartMerge(local.caseOffers, remote.caseOffers, deletedSet, 'createdAt'),
@@ -143,7 +149,6 @@ function syncWithFirebase() {
             };
             const mergedStr = JSON.stringify(merged, null, 2);
             fs.writeFile(DATA_FILE, mergedStr, 'utf8', () => {});
-            pushToFirebase(mergedStr);
           });
         } catch (_) {}
       }

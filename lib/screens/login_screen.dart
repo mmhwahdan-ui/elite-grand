@@ -72,12 +72,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final success = await provider.login(
       _usernameController.text,
       _passwordController.text,
+      autoNotify: false,
     );
 
     if (mounted) {
       if (success) {
         if (provider.isNurse) {
-          // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة
+          // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة (مع بقاء شاشة الدخول ظاهرة حتى إتمام الفحص)
           final loc = await LocationService.getCurrentLocation();
           final hasValidGps = loc != null && loc.hasValidCoordinates;
 
@@ -94,13 +95,15 @@ class _LoginScreenState extends State<LoginScreen> {
             }
             if (mounted) {
               setState(() => _isLoading = false);
+              provider.notifyLoginComplete();
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const NursePortalScreen(hasInitialGps: true)),
               );
             }
           } else {
-            // تنبيه وحجب الدخول إذا لم يتم تفعيل الـ GPS
+            // إلغاء الجلسة مؤقتاً وحجب الدخول إذا لم يتم تفعيل الـ GPS حتى لا تتجاوز الشاشة الحظر
+            await provider.logout();
             if (mounted) {
               setState(() => _isLoading = false);
               _showGpsRequiredDialog(context, provider);
@@ -108,6 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         } else {
           setState(() => _isLoading = false);
+          provider.notifyLoginComplete();
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (_) => const HomeScreen()),

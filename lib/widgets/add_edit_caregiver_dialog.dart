@@ -152,8 +152,31 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
     final provider = context.read<AppProvider>();
 
     try {
-      final code = _codeController.text.trim();
+      final code = _codeController.text.trim().toUpperCase();
       final name = _nameController.text.trim();
+
+      // منع تكرار الكود بين اثنين من مقدمي الخدمة
+      if (code.isNotEmpty) {
+        final duplicateCodeCg = provider.caregivers.where((cg) {
+          if (widget.caregiver != null && cg.id == widget.caregiver!.id) return false;
+          return cg.code.trim().toUpperCase() == code;
+        }).firstOrNull;
+        if (duplicateCodeCg != null) {
+          if (mounted) {
+            setState(() => _isSaving = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'الكود ($code) مستخدم بالفعل لمقدم الخدمة: ${duplicateCodeCg.name}. يرجى اختيار كود آخر غير مكرر.',
+                  style: const TextStyle(fontFamily: 'Cairo'),
+                ),
+                backgroundColor: Colors.redAccent,
+              ),
+            );
+          }
+          return;
+        }
+      }
       final nationalId = _nationalIdController.text.trim();
       final phone = _phoneController.text.trim();
       final qualification = _qualificationController.text.trim();

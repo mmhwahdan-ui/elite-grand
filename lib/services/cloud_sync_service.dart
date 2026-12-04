@@ -182,11 +182,17 @@ class CloudSyncService {
       List<ManagementInstructionModel> mergedInstructions = List.from(managementInstructions);
       List<String> combinedDeletedIds = List.from(deletedIds);
 
-      // Fetch remote first to prevent an old device with partial data from wiping cloud records
+      // Fetch remote first to prevent an old device with partial data from wiping cloud records.
+      // CRITICAL: Never execute PUT if the pre-merge GET fails, otherwise a slow 4G connection
+      // on a new device could overwrite the entire cloud database with empty/partial local state!
+      bool remoteFetchOk = false;
       try {
         final uri = Uri.parse(endpoint);
-        final checkRes = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 4));
-        if (checkRes.statusCode >= 200 && checkRes.statusCode < 300 && checkRes.body.isNotEmpty && checkRes.body != 'null') {
+        final checkRes = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
+        if (checkRes.statusCode >= 200 && checkRes.statusCode < 300) {
+          remoteFetchOk = true;
+        }
+        if (remoteFetchOk && checkRes.body.isNotEmpty && checkRes.body != 'null') {
           final Map<String, dynamic> remote = jsonDecode(utf8.decode(checkRes.bodyBytes));
           final delSet = deletedIds.toSet();
           if (remote['deletedIds'] is List) {
@@ -206,7 +212,12 @@ class CloudSyncService {
                 .toList();
             final cgMap = {for (var c in remoteCgs) c.id: c};
             for (var c in caregivers) {
-              if (!delSet.contains(c.id)) cgMap[c.id] = c;
+              if (!delSet.contains(c.id)) {
+                final existing = cgMap[c.id];
+                if (existing == null || !existing.updatedAt.isAfter(c.updatedAt)) {
+                  cgMap[c.id] = c;
+                }
+              }
             }
             mergedCaregivers = cgMap.values.toList();
           }
@@ -218,7 +229,12 @@ class CloudSyncService {
                 .toList();
             final clMap = {for (var c in remoteCls) c.id: c};
             for (var c in clients) {
-              if (!delSet.contains(c.id)) clMap[c.id] = c;
+              if (!delSet.contains(c.id)) {
+                final existing = clMap[c.id];
+                if (existing == null || !existing.updatedAt.isAfter(c.updatedAt)) {
+                  clMap[c.id] = c;
+                }
+              }
             }
             mergedClients = clMap.values.toList();
           }
@@ -226,10 +242,13 @@ class CloudSyncService {
           if (remote['users'] is List) {
             final remoteUsrs = (remote['users'] as List)
                 .map((e) => UserModel.fromMap(Map<String, dynamic>.from(e)))
+                .where((u) => !delSet.contains(u.id) && (u.caregiverId == null || !delSet.contains(u.caregiverId!)))
                 .toList();
             final uMap = {for (var u in remoteUsrs) u.id: u};
             for (var u in users) {
-              uMap[u.id] = u;
+              if (!delSet.contains(u.id) && (u.caregiverId == null || !delSet.contains(u.caregiverId!))) {
+                uMap[u.id] = u;
+              }
             }
             mergedUsers = uMap.values.toList();
           }
@@ -342,8 +361,25 @@ class CloudSyncService {
             }
             mergedInstructions = insMap.values.toList();
           }
+
+          if (remote['notifications'] is List) {
+            final remoteNotifs = (remote['notifications'] as List)
+                .map((e) => AppNotificationModel.fromMap(Map<String, dynamic>.from(e)))
+                .toList();
+            final nMap = {for (var n in remoteNotifs) n.id: n};
+            for (var n in notifications) {
+              nMap[n.id] = n;
+            }
+            final sortedN = nMap.values.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+            mergedNotifications = sortedN.take(150).toList();
+          }
         }
       } catch (_) {}
+
+      if (!remoteFetchOk) {
+        status = SyncStatus.offline;
+        return false;
+      }
 
       final nowIso = DateTime.now().toIso8601String();
       final payload = {
@@ -378,7 +414,7 @@ class CloudSyncService {
             },
             body: utf8.encode(jsonEncode(payload)),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         status = SyncStatus.success;
@@ -409,7 +445,7 @@ class CloudSyncService {
           final tsRes = await http.get(
             Uri.parse(tsUrl),
             headers: {'Accept': 'application/json'},
-          ).timeout(const Duration(seconds: 4));
+          ).timeout(const Duration(seconds: 6));
 
           if (tsRes.statusCode >= 200 && tsRes.statusCode < 300 && tsRes.body.isNotEmpty && tsRes.body != 'null') {
             final remoteTs = tsRes.body.trim().replaceAll('"', '');
@@ -432,7 +468,7 @@ class CloudSyncService {
       final response = await http.get(
         uri,
         headers: {'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 6));
+      ).timeout(const Duration(seconds: 12));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         if (response.body.isEmpty || response.body == 'null') {

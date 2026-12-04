@@ -1092,27 +1092,16 @@ class AppProvider extends ChangeNotifier {
 
   String? loginError;
 
-  Future<bool> login(String username, String password) async {
-    loginError = null;
-    final cleanInput = username.trim();
-    final cleanPass = password.trim();
-
-    if (cleanInput.isEmpty) {
-      loginError = 'يرجى إدخال كود مقدم الخدمة أو اسم المستخدم';
-      notifyListeners();
-      return false;
-    }
-
-    final cleanUser = cleanInput.toLowerCase();
-    final cleanAlphaNum = cleanUser.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ''); // e.g. "cg014" or "14"
-    final cleanDigits = cleanUser.replaceAll(RegExp(r'[^0-9]'), '');
-    final inputNum = int.tryParse(cleanDigits);
-
+  Future<UserModel?> _resolveLoginUser({
+    required String cleanUser,
+    required String cleanAlphaNum,
+    required int? inputNum,
+  }) async {
     UserModel? foundUser;
 
     // 1. Direct username check (case-insensitive & alpha-num normalized)
     for (var u in _users) {
-      final uName = u.username.toLowerCase();
+      final uName = _toWesternDigits(u.username).toLowerCase();
       final uNorm = uName.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
       if (uName == cleanUser || (cleanAlphaNum.isNotEmpty && uNorm == cleanAlphaNum)) {
         foundUser = u;
@@ -1126,7 +1115,6 @@ class AppProvider extends ChangeNotifier {
         final uName = u.username.toLowerCase();
         final dName = u.displayName.toLowerCase();
 
-        // Check Arabic variants
         if ((cleanUser == 'وهدان' || cleanUser.contains('وهدان')) && uName == 'wahdan') {
           foundUser = u;
           break;
@@ -1148,7 +1136,6 @@ class AppProvider extends ChangeNotifier {
           break;
         }
 
-        // Check display name contains (for staff)
         if (u.roleType != 'nurse' && dName.contains(cleanUser)) {
           foundUser = u;
           break;
@@ -1171,16 +1158,14 @@ class AppProvider extends ChangeNotifier {
           }
 
           if (cg != null) {
-            final cgCodeNorm = cg.code.toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), ''); // e.g. "cg014"
-            final cgDigits = cg.code.replaceAll(RegExp(r'[^0-9]'), '');
+            final cgCodeNorm = _toWesternDigits(cg.code).toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+            final cgDigits = _toWesternDigits(cg.code).replaceAll(RegExp(r'[^0-9]'), '');
             final cgNum = int.tryParse(cgDigits);
 
-            // Match "cg014" == "cg014" or "cg14"
             if (cleanAlphaNum.isNotEmpty && (cleanAlphaNum == cgCodeNorm || cleanAlphaNum == 'cg$cgDigits' || (cgNum != null && cleanAlphaNum == 'cg$cgNum'))) {
               foundUser = u;
               break;
             }
-            // Match pure number: "14" or "014"
             if (inputNum != null && cgNum != null && inputNum == cgNum) {
               foundUser = u;
               break;
@@ -1190,12 +1175,12 @@ class AppProvider extends ChangeNotifier {
       }
     }
 
-    // 4. Also check directly in _caregivers if a user doesn't exist yet in _users
+    // 4. Check directly in _caregivers if a user record doesn't exist yet in _users
     if (foundUser == null) {
       CaregiverModel? matchedCg;
       for (var cg in _caregivers) {
-        final cgCodeNorm = cg.code.toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-        final cgDigits = cg.code.replaceAll(RegExp(r'[^0-9]'), '');
+        final cgCodeNorm = _toWesternDigits(cg.code).toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+        final cgDigits = _toWesternDigits(cg.code).replaceAll(RegExp(r'[^0-9]'), '');
         final cgNum = int.tryParse(cgDigits);
 
         if (cleanAlphaNum.isNotEmpty && (cleanAlphaNum == cgCodeNorm || cleanAlphaNum == 'cg$cgDigits' || (cgNum != null && cleanAlphaNum == 'cg$cgNum'))) {
@@ -1231,12 +1216,54 @@ class AppProvider extends ChangeNotifier {
       }
     }
 
+    return foundUser;
+  }
+
+  bool _verifyUserPassword(UserModel user, String cleanPass) {
+    final userPass = _toWesternDigits(user.password).trim();
+    final isDefault = userPass == '123' || userPass == '123456' || userPass.isEmpty;
+    return cleanPass == userPass ||
+        (isDefault && (cleanPass == '123' || cleanPass == '123456')) ||
+        (cleanPass == '506472' && (user.username.toUpperCase().contains('014') || user.displayName.contains('سميه')));
+  }
+
+  void notifyLoginComplete() {
+    notifyListeners();
+  }
+
+  Future<bool> login(String username, String password, {bool autoNotify = true}) async {
+    loginError = null;
+    final cleanInput = _toWesternDigits(username).trim();
+    final cleanPass = _toWesternDigits(password).trim();
+
+    if (cleanInput.isEmpty) {
+      loginError = 'يرجى إدخال كود مقدم الخدمة أو اسم المستخدم';
+      notifyListeners();
+      return false;
+    }
+
+    final cleanUser = cleanInput.toLowerCase();
+    final cleanAlphaNum = cleanUser.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ''); // e.g. "cg014" or "14"
+    final cleanDigits = cleanUser.replaceAll(RegExp(r'[^0-9]'), '');
+    final inputNum = int.tryParse(cleanDigits);
+
+    UserModel? foundUser = await _resolveLoginUser(
+      cleanUser: cleanUser,
+      cleanAlphaNum: cleanAlphaNum,
+      inputNum: inputNum,
+    );
+
     // 5. If user tried to log in with a phone number (10+ digits starting with 01), guide them to use their code
     if (foundUser == null && cleanDigits.length >= 10) {
+      // Pull from cloud first if local caregivers list is empty so phone guidance works on new phones too
+      if (_caregivers.isEmpty) {
+        try {
+          await syncWithCloud(silent: true, force: true);
+        } catch (_) {}
+      }
       CaregiverModel? phoneCg;
       for (var cg in _caregivers) {
-        final cgPhoneDigits = cg.phone.replaceAll(RegExp(r'[^0-9]'), '');
-        if (cgPhoneDigits.isNotEmpty && (cgPhoneDigits == cleanDigits || cgPhoneDigits.endsWith(cleanDigits) || cleanDigits.endsWith(cgPhoneDigits))) {
+        if (cg.phone.trim().isNotEmpty && _isPhoneMatch(cg.phone, cleanDigits)) {
           phoneCg = cg;
           break;
         }
@@ -1249,38 +1276,16 @@ class AppProvider extends ChangeNotifier {
     }
 
     // 6. If user not found in local memory (e.g. mobile opening for first time), force-pull from Cloud Sync
+    bool pulledCloud = false;
     if (foundUser == null) {
+      pulledCloud = true;
       try {
         await syncWithCloud(silent: true, force: true);
-        for (var u in _users) {
-          final uName = u.username.toLowerCase();
-          final uNorm = uName.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-          if (uName == cleanUser || (cleanAlphaNum.isNotEmpty && uNorm == cleanAlphaNum)) {
-            foundUser = u;
-            break;
-          }
-        }
-        if (foundUser == null) {
-          for (var u in _users) {
-            if (u.roleType == 'nurse') {
-              final cgMatch = _caregivers.where((c) => c.id == u.caregiverId || isNurseNameMatch(c.name, u.displayName)).toList();
-              if (cgMatch.isNotEmpty) {
-                final cg = cgMatch.first;
-                final cgCodeNorm = cg.code.toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-                final cgDigits = cg.code.replaceAll(RegExp(r'[^0-9]'), '');
-                final cgNum = int.tryParse(cgDigits);
-                if (cleanAlphaNum.isNotEmpty && (cleanAlphaNum == cgCodeNorm || cleanAlphaNum == 'cg$cgDigits' || (cgNum != null && cleanAlphaNum == 'cg$cgNum'))) {
-                  foundUser = u;
-                  break;
-                }
-                if (inputNum != null && cgNum != null && inputNum == cgNum) {
-                  foundUser = u;
-                  break;
-                }
-              }
-            }
-          }
-        }
+        foundUser = await _resolveLoginUser(
+          cleanUser: cleanUser,
+          cleanAlphaNum: cleanAlphaNum,
+          inputNum: inputNum,
+        );
       } catch (_) {}
     }
 
@@ -1290,12 +1295,22 @@ class AppProvider extends ChangeNotifier {
       return false;
     }
 
-    // Check password: match actual password, or standard defaults 123/123456, or Somaya's WhatsApp password
-    final userPass = foundUser.password.trim();
-    final isDefault = userPass == '123' || userPass == '123456' || userPass.isEmpty;
-    final isPasswordCorrect = cleanPass == userPass ||
-        (isDefault && (cleanPass == '123' || cleanPass == '123456')) ||
-        (cleanPass == '506472' && (foundUser.username.toUpperCase().contains('014') || foundUser.displayName.contains('سميه')));
+    // 7. Check password; if mismatch and we haven't pulled fresh cloud data yet, sync once in case password was updated
+    bool isPasswordCorrect = _verifyUserPassword(foundUser, cleanPass);
+    if (!isPasswordCorrect && !pulledCloud) {
+      try {
+        await syncWithCloud(silent: true, force: true);
+        final refreshed = await _resolveLoginUser(
+          cleanUser: cleanUser,
+          cleanAlphaNum: cleanAlphaNum,
+          inputNum: inputNum,
+        );
+        if (refreshed != null) {
+          foundUser = refreshed;
+          isPasswordCorrect = _verifyUserPassword(foundUser, cleanPass);
+        }
+      } catch (_) {}
+    }
 
     if (!isPasswordCorrect) {
       loginError = 'كلمة المرور غير صحيحة، يرجى كتابة كلمة المرور المعتمدة لحسابك';
@@ -1303,12 +1318,25 @@ class AppProvider extends ChangeNotifier {
       return false;
     }
 
-    _currentUser = foundUser;
-    await storageService.setCurrentUserId(foundUser.id);
+    // Check if caregiver is blocked by management
+    final authenticatedUser = foundUser!;
+    if (authenticatedUser.roleType == 'nurse') {
+      final cgMatch = _caregivers.where((c) => c.id == authenticatedUser.caregiverId || isNurseNameMatch(c.name, authenticatedUser.displayName)).toList();
+      if (cgMatch.isNotEmpty && cgMatch.first.isBlocked) {
+        loginError = 'عذراً، هذا الحساب موقوف حالياً من قِبل الإدارة${cgMatch.first.blockReason != null && cgMatch.first.blockReason!.isNotEmpty ? ' (${cgMatch.first.blockReason})' : ''}. يرجى التواصل مع الإدارة.';
+        notifyListeners();
+        return false;
+      }
+    }
+
+    _currentUser = authenticatedUser;
+    await storageService.setCurrentUserId(authenticatedUser.id);
     if (isAdmin || isManager || isFollowup || isAccountant) {
       checkThursdayWeeklySettlementAlert();
     }
-    notifyListeners();
+    if (autoNotify) {
+      notifyListeners();
+    }
     return true;
   }
 
@@ -1706,9 +1734,9 @@ class AppProvider extends ChangeNotifier {
             updatedAt: DateTime.now(),
           );
         } else {
-          final newCode = 'CG-' + (_caregivers.length + 1).toString().padLeft(3, '0');
+          final newCode = generateNextCaregiverCode();
           final newCg = CaregiverModel(
-            id: 'cg_' + DateTime.now().millisecondsSinceEpoch.toString(),
+            id: 'cg_${DateTime.now().millisecondsSinceEpoch}',
             name: nurse.trim(),
             code: newCode,
             phone: '',
@@ -2214,9 +2242,9 @@ class AppProvider extends ChangeNotifier {
           openingBalance: newCgBalance,
         );
       } else {
-        final newCode = 'CG-' + (_caregivers.length + 1).toString().padLeft(3, '0');
+        final newCode = generateNextCaregiverCode();
         final newCg = CaregiverModel(
-          id: 'cg_' + DateTime.now().millisecondsSinceEpoch.toString(),
+          id: 'cg_${DateTime.now().millisecondsSinceEpoch}',
           name: cleanNurse,
           code: newCode,
           phone: '',
@@ -2615,18 +2643,20 @@ class AppProvider extends ChangeNotifier {
   }
 
   bool _isSyncRunning = false;
-  Future<void>? _activeSyncFuture;
+  Future<bool>? _activeSyncFuture;
 
-  Future<void> syncWithCloud({bool silent = false, bool force = false}) async {
+  Future<bool> syncWithCloud({bool silent = false, bool force = false}) async {
     if (_isSyncRunning) {
+      bool prevSuccess = false;
       if (_activeSyncFuture != null) {
-        await _activeSyncFuture;
+        prevSuccess = await _activeSyncFuture!;
       }
-      if (!force) return;
+      if (!force) return prevSuccess;
     }
     _isSyncRunning = true;
-    final completer = Completer<void>();
+    final completer = Completer<bool>();
     _activeSyncFuture = completer.future;
+    bool pullSucceeded = false;
 
     if (!silent) {
       _isLoading = true;
@@ -2667,6 +2697,7 @@ class AppProvider extends ChangeNotifier {
       // 1. Pull remote data first with lightweight timestamp check
       final result = await cloudSyncService.pullData(force: force || !silent);
       if (result.success) {
+        pullSucceeded = true;
         if (!result.hasChanges) {
           // Cloud has NOT changed at all! Skip writing to storage and skip rebuilding widgets!
           if (!silent) {
@@ -2674,7 +2705,7 @@ class AppProvider extends ChangeNotifier {
                 ? 'وضع محلي (توجد تعديلات معلقة للرفع السحابي)'
                 : 'البيانات السحابية محدثة بالفعل';
           }
-          return;
+          return true;
         }
 
         shouldNotify = true;
@@ -2896,23 +2927,7 @@ class AppProvider extends ChangeNotifier {
         }
         _statusMessage = 'تمت المزامنة بنجاح';
       } else {
-        // If pull was empty or newly initialized endpoint, push local data up
-        await cloudSyncService.pushData(
-          clients: _clients,
-          payments: _payments,
-          expenses: _expenses,
-          serviceDays: _serviceDays,
-          nurseTransactions: _nurseTransactions,
-          partnerLoans: _partnerLoans,
-          partnerSettlements: _partnerSettlements,
-          users: _users,
-          caregivers: _caregivers,
-          chatMessages: _chatMessages,
-          caseOffers: _caseOffers,
-          notifications: _notifications,
-          deletedIds: _deletedIds,
-          openingBalances: _openingBalances,
-        );
+        // NEVER push empty/partial local state when remote pull failed due to network error!
         _statusMessage = result.message;
       }
     } catch (e) {
@@ -2920,7 +2935,7 @@ class AppProvider extends ChangeNotifier {
     } finally {
       _isSyncRunning = false;
       if (!completer.isCompleted) {
-        completer.complete();
+        completer.complete(pullSucceeded);
       }
       _activeSyncFuture = null;
       if (!silent) {
@@ -2930,6 +2945,7 @@ class AppProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+    return pullSucceeded;
   }
 
   Future<void> _persistAndSync() async {
@@ -3346,9 +3362,9 @@ class AppProvider extends ChangeNotifier {
         updatedAt: DateTime.now(),
       );
     } else {
-      final newCode = 'CG-' + (_caregivers.length + 1).toString().padLeft(3, '0');
+      final newCode = generateNextCaregiverCode();
       final newCg = CaregiverModel(
-        id: 'cg_' + DateTime.now().millisecondsSinceEpoch.toString(),
+        id: 'cg_${DateTime.now().millisecondsSinceEpoch}',
         name: cleanNurse,
         code: newCode,
         phone: '',
@@ -4908,13 +4924,26 @@ class AppProvider extends ChangeNotifier {
   // --- Caregivers & Staff Database (قاعدة بيانات وسجل مقدمي الخدمة) ---
 
   /// توليد كود تلقائي لمقدم الخدمة (e.g. CG-001, CG-002...)
+  /// يفحص كل من سجل مقدمي الخدمة وحسابات التمريض لمنع أي تكرار للأكواد
   String generateNextCaregiverCode() {
     int maxNum = 0;
     for (var c in _caregivers) {
-      final digits = c.code.replaceAll(RegExp(r'[^0-9]'), '');
+      final digits = _toWesternDigits(c.code).replaceAll(RegExp(r'[^0-9]'), '');
       final n = int.tryParse(digits);
       if (n != null && n > maxNum) {
         maxNum = n;
+      }
+    }
+    for (var u in _users) {
+      if (u.roleType == 'nurse') {
+        final uUpper = _toWesternDigits(u.username).toUpperCase();
+        if (uUpper.startsWith('CG')) {
+          final digits = uUpper.replaceAll(RegExp(r'[^0-9]'), '');
+          final n = int.tryParse(digits);
+          if (n != null && n > maxNum) {
+            maxNum = n;
+          }
+        }
       }
     }
     final nextNum = maxNum + 1;
@@ -5122,9 +5151,22 @@ class AppProvider extends ChangeNotifier {
     }
 
     // 1. سحب أحدث قاعدة بيانات من السحابة قبل الفحص والتكويد لمنع التكرار وتضارب الأكواد
-    try {
-      await syncWithCloud(silent: true, force: true);
-    } catch (_) {}
+    // مهم جداً: لا يُسمح بإصدار كود بدون اتصال حي بالسحابة حتى نضمن عدم تكرار الكود وظهور المسجل فوراً لدى الإدارة
+    bool cloudConnected = false;
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try {
+        cloudConnected = await syncWithCloud(silent: true, force: true);
+        if (cloudConnected) break;
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 600));
+    }
+
+    if (!cloudConnected) {
+      return const CaregiverRegistrationResult(
+        success: false,
+        message: 'تعذر الاتصال بالخادم السحابي لإتمام التسجيل والتكويد.\nيرجى التأكد من اتصال الإنترنت في هاتفك والمحاولة مرة أخرى.',
+      );
+    }
 
     // 2. فحص صارم لمنع إعادة تسجيل مقدمي الخدمة المتكودين بالفعل
     for (final existing in _caregivers) {
@@ -5213,9 +5255,6 @@ class AppProvider extends ChangeNotifier {
     _caregivers.add(newCaregiver);
     _users.add(newUser);
 
-    await storageService.saveCaregivers(_caregivers);
-    await storageService.saveUsers(_users);
-
     await _logAction(
       title: '🆕 تسجيل مقدم خدمة جديد بنفسه ($newCode)',
       description: 'سجّل $cleanName ($cleanQualification - $cleanArea) بياناته ذاتياً وحصل على الكود $newCode • بانتظار تحديد اليومية من الإدارة.',
@@ -5229,7 +5268,67 @@ class AppProvider extends ChangeNotifier {
       },
     );
 
-    await _persistAndSync();
+    // 4. رفع فوري مؤكد إلى السحابة (مع محاولة إعادة في حال بطء الشبكة) + تأكيد وجود السجل فعلياً على الخادم
+    bool pushedToCloud = false;
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try {
+        pushedToCloud = await cloudSyncService.pushData(
+          clients: _clients,
+          payments: _payments,
+          expenses: _expenses,
+          serviceDays: _serviceDays,
+          nurseTransactions: _nurseTransactions,
+          partnerLoans: _partnerLoans,
+          partnerSettlements: _partnerSettlements,
+          users: _users,
+          caregivers: _caregivers,
+          chatMessages: _chatMessages,
+          caseOffers: _caseOffers,
+          notifications: _notifications,
+          managementInstructions: _managementInstructions,
+          deletedIds: _deletedIds,
+          openingBalances: _openingBalances,
+        );
+        if (pushedToCloud) break;
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 700));
+    }
+
+    // التحقق الفعلي من وصول الكود والحساب لقاعدة البيانات السحابية حتى يظهر حتماً لدى الإدارة
+    bool verifiedInCloud = false;
+    if (pushedToCloud) {
+      try {
+        final verifyRes = await cloudSyncService.pullData(force: true);
+        if (verifyRes.success) {
+          final hasCg = (verifyRes.caregivers ?? []).any((c) => c.id == newId);
+          final hasUsr = (verifyRes.users ?? []).any((u) => u.id == newUser.id);
+          verifiedInCloud = hasCg && hasUsr;
+        }
+      } catch (_) {}
+    }
+
+    if (!pushedToCloud || !verifiedInCloud) {
+      // التراجع النظيف عن الإضافة المحلية حتى لا يظهر لمقدم الخدمة كود وهمي لم يصل للإدارة
+      _caregivers.removeWhere((c) => c.id == newId);
+      _users.removeWhere((u) => u.id == newUser.id);
+      if (_notifications.isNotEmpty && _notifications.first.metadata?['caregiverId'] == newId) {
+        _notifications.removeAt(0);
+      }
+      await storageService.saveCaregivers(_caregivers);
+      await storageService.saveUsers(_users);
+      await storageService.saveNotifications(_notifications);
+      notifyListeners();
+
+      return const CaregiverRegistrationResult(
+        success: false,
+        message: 'لم يتم تأكيد حفظ تسجيلك على السحابة بسبب ضعف أو انقطاع الإنترنت.\nيرجى التأكد من الشبكة والمحاولة مرة أخرى لضمان ظهور كودك لدى الإدارة فوراً.',
+      );
+    }
+
+    await storageService.saveCaregivers(_caregivers);
+    await storageService.saveUsers(_users);
+    _hasPendingOfflineSync = false;
+    await storageService.savePendingOfflineSync(false);
     notifyListeners();
 
     return CaregiverRegistrationResult(
@@ -5281,14 +5380,27 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
-  /// حذف مقدم خدمة
+  /// حذف مقدم خدمة (مع حذف حساب الدخول المرتبط به لمنع بقاء حسابات معلقة)
   Future<void> deleteCaregiver(String caregiverId) async {
     final idx = _caregivers.indexWhere((c) => c.id == caregiverId);
     if (idx != -1) {
       final removed = _caregivers[idx];
       _caregivers.removeAt(idx);
-      _deletedIds.add(caregiverId);
+      if (!_deletedIds.contains(caregiverId)) {
+        _deletedIds.add(caregiverId);
+      }
+
+      // حذف حسابات الدخول المرتبطة بهذا الكادر التمريضي
+      final linkedUsers = _users.where((u) => u.roleType == 'nurse' && u.caregiverId == caregiverId).toList();
+      for (final lu in linkedUsers) {
+        if (!_deletedIds.contains(lu.id)) {
+          _deletedIds.add(lu.id);
+        }
+      }
+      _users.removeWhere((u) => u.roleType == 'nurse' && u.caregiverId == caregiverId);
+      await storageService.saveUsers(_users);
       await storageService.saveDeletedIds(_deletedIds);
+
       await _logAction(
         title: 'حذف مقدم خدمة',
         description: '${_currentUser?.displayName ?? 'المستخدم'} قام بحذف: ${removed.name} (كود: ${removed.code})',
