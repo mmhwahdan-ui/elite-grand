@@ -136,10 +136,13 @@ class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         labelStyle: const TextStyle(
           fontFamily: 'Cairo',
           fontWeight: FontWeight.w700,
           color: textPrimary,
+          height: 1.4,
         ),
         side: const BorderSide(color: Color(0xFF94A3B8), width: 1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

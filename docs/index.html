@@ -294,11 +294,18 @@
       return 'unavailable';
     };
 
-    // Service Worker for 100% Offline Capability
+    // Service Worker for 100% Offline Capability + Automatic Seamless Updates
     if ('serviceWorker' in navigator) {
+      let reloadingForSwUpdate = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function() {
+        if (reloadingForSwUpdate) return;
+        reloadingForSwUpdate = true;
+        window.location.reload();
+      });
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('sw.js').then(function(reg) {
           console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
+          try { reg.update(); } catch (_) {}
         }).catch(function(err) {
           console.warn('[PWA] ServiceWorker registration failed:', err);
         });

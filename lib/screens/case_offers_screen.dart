@@ -230,7 +230,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
                       itemCount: filtered.length,
                       itemBuilder: (context, idx) {
                         final offer = filtered[idx];
@@ -522,40 +522,47 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
               const SizedBox(height: 10),
             ],
 
-            // Footer Actions
-            Row(
+            // Footer Actions (Responsive on mobile without clipping)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'نشرت بواسطة: ${offer.postedByUserName} • ${DateFormat('yyyy/MM/dd').format(offer.createdAt)}',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'نشرت بواسطة: ${offer.postedByUserName} • ${DateFormat('yyyy/MM/dd').format(offer.createdAt)}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (isManager || isShimaa) ...[
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined, size: 19, color: Colors.blueGrey),
+                        tooltip: 'تعديل',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _showAddEditDialog(offer),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, size: 19, color: Colors.redAccent),
+                        tooltip: 'حذف',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _confirmDelete(context, offer),
+                      ),
+                    ],
+                  ],
                 ),
-                const Spacer(),
-
-                // Finalize Button (for Zezo, Wahdan, Shimaa)
-                if (!offer.isAssigned)
+                if (!offer.isAssigned) ...[
+                  const SizedBox(height: 6),
                   ElevatedButton.icon(
                     onPressed: () => _showFinalizeDialog(offer),
                     icon: const Icon(Icons.phone_in_talk, size: 16),
-                    label: const Text('إتمام الحالة وتسكين الممرض (زيزو) 📞', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: const Text('إتمام الحالة وتسكين الممرض 📞', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green.shade700,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                  ),
-
-                if (isManager || isShimaa) ...[
-                  const SizedBox(width: 6),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 18, color: Colors.blueGrey),
-                    tooltip: 'تعديل',
-                    onPressed: () => _showAddEditDialog(offer),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                    tooltip: 'حذف',
-                    onPressed: () => _confirmDelete(context, offer),
                   ),
                 ],
               ],

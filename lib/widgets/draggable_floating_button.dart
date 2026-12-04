@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// غلاف يتيح وضع زر عائم قابل للسحب والنقل باللمس أو الماوس إلى أي مكان على الشاشة
+/// غلاف يتيح وضع زر عائم قابل للسحب والنقل الفوري باللمس أو الماوس إلى أي مكان على الشاشة
 /// مع حفظ آخر موضع اختاره المستخدم تلقائياً على جهازه
 class DraggableFabOverlay extends StatefulWidget {
   final Widget child;
@@ -35,7 +35,9 @@ class _DraggableFabOverlayState extends State<DraggableFabOverlay> {
   double? _relX;
   double? _relY;
   bool _isDragging = false;
-  double _fabWidth = 190;
+  bool _movedBeyondTap = false;
+  double _totalMoveDist = 0.0;
+  double _fabWidth = 195;
   double _fabHeight = 48;
 
   @override
@@ -87,7 +89,6 @@ class _DraggableFabOverlayState extends State<DraggableFabOverlay> {
         final double availW = (maxW - _fabWidth - margin * 2).clamp(1.0, double.infinity);
         final double availH = (maxH - _fabHeight - margin * 2).clamp(1.0, double.infinity);
 
-        // Default position: bottom-left in RTL (clean standard spot)
         final double currentRelX = _relX ?? 0.0;
         final double currentRelY = _relY ?? 1.0;
 
@@ -112,38 +113,53 @@ class _DraggableFabOverlayState extends State<DraggableFabOverlay> {
               top: topPos,
               child: MouseRegion(
                 cursor: _isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                child: GestureDetector(
+                child: Listener(
                   behavior: HitTestBehavior.opaque,
-                  onPanStart: (_) {
+                  onPointerDown: (_) {
                     _measureFab();
-                    setState(() => _isDragging = true);
+                    _totalMoveDist = 0.0;
+                    _movedBeyondTap = false;
                   },
-                  onPanUpdate: (details) {
-                    final newLeft = (leftPos + details.delta.dx).clamp(margin, (maxW - _fabWidth - margin).clamp(margin, maxW));
-                    final newTop = (topPos + details.delta.dy).clamp(margin, (maxH - _fabHeight - margin).clamp(margin, maxH));
-                    setState(() {
-                      _relX = ((newLeft - margin) / availW).clamp(0.0, 1.0);
-                      _relY = ((newTop - margin) / availH).clamp(0.0, 1.0);
-                    });
-                  },
-                  onPanEnd: (_) {
-                    setState(() => _isDragging = false);
-                    if (_relX != null && _relY != null) {
-                      _savePosition(_relX!, _relY!);
+                  onPointerMove: (event) {
+                    _totalMoveDist += event.delta.distance;
+                    if (_totalMoveDist >= 6.0) {
+                      final newLeft = (leftPos + event.delta.dx).clamp(margin, (maxW - _fabWidth - margin).clamp(margin, maxW));
+                      final newTop = (topPos + event.delta.dy).clamp(margin, (maxH - _fabHeight - margin).clamp(margin, maxH));
+                      setState(() {
+                        _isDragging = true;
+                        _movedBeyondTap = true;
+                        _relX = ((newLeft - margin) / availW).clamp(0.0, 1.0);
+                        _relY = ((newTop - margin) / availH).clamp(0.0, 1.0);
+                      });
                     }
                   },
-                  onTap: () {
-                    if (!_isDragging) {
+                  onPointerUp: (_) {
+                    final wasDrag = _movedBeyondTap;
+                    setState(() {
+                      _isDragging = false;
+                      _movedBeyondTap = false;
+                    });
+                    if (wasDrag) {
+                      if (_relX != null && _relY != null) {
+                        _savePosition(_relX!, _relY!);
+                      }
+                    } else {
                       widget.onPressed();
                     }
                   },
+                  onPointerCancel: (_) {
+                    setState(() {
+                      _isDragging = false;
+                      _movedBeyondTap = false;
+                    });
+                  },
                   child: AnimatedScale(
-                    scale: _isDragging ? 1.05 : 1.0,
-                    duration: const Duration(milliseconds: 120),
+                    scale: _isDragging ? 1.06 : 1.0,
+                    duration: const Duration(milliseconds: 100),
                     child: Material(
                       key: _fabKey,
                       color: widget.backgroundColor,
-                      elevation: _isDragging ? 12 : 6,
+                      elevation: _isDragging ? 14 : 6,
                       shadowColor: Colors.black.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(28),
                       child: Container(
@@ -151,20 +167,17 @@ class _DraggableFabOverlayState extends State<DraggableFabOverlay> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(28),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: _isDragging ? 0.85 : 0.25),
-                            width: _isDragging ? 2 : 1,
+                            color: Colors.white.withValues(alpha: _isDragging ? 0.9 : 0.3),
+                            width: _isDragging ? 2 : 1.2,
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Tooltip(
-                              message: 'اسحب لنقل الزر لأي مكان على الشاشة',
-                              child: Icon(
-                                Icons.drag_indicator_rounded,
-                                color: widget.foregroundColor.withValues(alpha: 0.75),
-                                size: 18,
-                              ),
+                            Icon(
+                              Icons.drag_indicator_rounded,
+                              color: widget.foregroundColor.withValues(alpha: 0.85),
+                              size: 18,
                             ),
                             const SizedBox(width: 4),
                             Icon(widget.icon, color: widget.foregroundColor, size: 19),

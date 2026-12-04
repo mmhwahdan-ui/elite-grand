@@ -1,4 +1,4 @@
-const CACHE_NAME = 'elite-grand-v22';
+const CACHE_NAME = 'elite-grand-v23';
 
 // Core assets to pre-cache on install for 100% offline standalone operation
 const PRECACHE_ASSETS = [
@@ -98,14 +98,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Navigation & HTML: Network-first with Cache-fallback (with ignoreSearch: true)
+  // 4. Navigation, HTML, and core Flutter app scripts: Network-first with Cache-fallback
+  // Ensures phones ALWAYS receive new app updates immediately when online, while staying 100% offline-ready!
   if (
     event.request.mode === 'navigate' ||
     url.pathname.endsWith('index.html') ||
-    url.pathname.endsWith('/')
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('main.dart.js') ||
+    url.pathname.endsWith('flutter_bootstrap.js') ||
+    url.pathname.endsWith('flutter.js') ||
+    url.pathname.endsWith('version.json')
   ) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
@@ -116,9 +121,17 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cachedResponse = await caches.match(event.request, { ignoreSearch: true });
           if (cachedResponse) return cachedResponse;
-          const fallback = await caches.match('index.html', { ignoreSearch: true });
-          if (fallback) return fallback;
-          return caches.match('./', { ignoreSearch: true });
+          if (event.request.mode === 'navigate') {
+            const fallback = await caches.match('index.html', { ignoreSearch: true });
+            if (fallback) return fallback;
+            return caches.match('./', { ignoreSearch: true });
+          }
+          const filename = url.pathname.split('/').pop();
+          if (filename) {
+            const byName = await caches.match(filename, { ignoreSearch: true });
+            if (byName) return byName;
+          }
+          throw new Error('Offline asset missing');
         })
     );
     return;
