@@ -192,7 +192,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                           fontSize: 10,
                           color: (isWahdan && isNurseChannel) ? Colors.amber.shade200 : const Color(0xFFE2E8F0),
                           fontFamily: 'Cairo',
-                          fontWeight: (isWahdan && isNurseChannel) ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: (isWahdan && isNurseChannel) ? FontWeight.bold : FontWeight.bold,
                         ),
                       ),
                     ],
@@ -245,7 +245,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                 const PopupMenuDivider(),
                 const PopupMenuItem(
                   enabled: false,
-                  child: Text('--- محادثات أفراد الإدارة ---', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey)),
+                  child: Text('--- محادثات أفراد الإدارة ---', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                 ),
                 ...users.where((u) => u.id != currentUser?.id && !u.isNurse).map((u) {
                   final isSelected = _currentChannel == u.id || _currentChannel == u.username;
@@ -258,8 +258,8 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(u.displayName, style: TextStyle(fontFamily: 'Cairo', fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                            Text(u.roleTitle, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155))),
+                            Text(u.displayName, style: TextStyle(fontFamily: 'Cairo', fontWeight: isSelected ? FontWeight.bold : FontWeight.bold)),
+                            Text(u.roleTitle, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ],
@@ -289,8 +289,8 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('$nname ${ncode.isNotEmpty ? "($ncode)" : ""}', style: TextStyle(fontFamily: 'Cairo', fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                              Text(isWahdan ? 'محادثة شيماء مع الممرض 👁️' : 'شات خاص مباشر', style: const TextStyle(fontFamily: 'Cairo', fontSize: 9, color: Color(0xFF334155))),
+                              Text('$nname ${ncode.isNotEmpty ? "($ncode)" : ""}', style: TextStyle(fontFamily: 'Cairo', fontWeight: isSelected ? FontWeight.bold : FontWeight.bold)),
+                              Text(isWahdan ? 'محادثة شيماء مع الممرض 👁️' : 'شات خاص مباشر', style: const TextStyle(fontFamily: 'Cairo', fontSize: 9, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                             ],
                           ),
                         ],
@@ -448,7 +448,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                           const SizedBox(height: 6),
                           const Text(
                             'المحادثات مشفرة وتتم مزامنتها لحظياً 24/7 مع الشركاء',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -538,7 +538,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                                       fontSize: 10,
                                       fontFamily: 'Cairo',
                                       color: _selectedClientName != null ? Colors.blue.shade900 : Colors.grey.shade700,
-                                      fontWeight: _selectedClientName != null ? FontWeight.bold : FontWeight.normal,
+                                      fontWeight: _selectedClientName != null ? FontWeight.bold : FontWeight.bold,
                                     ),
                                   ),
                                   if (_selectedClientName != null) ...[
@@ -554,7 +554,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                             itemBuilder: (ctx) => activeClients.map((c) {
                               return PopupMenuItem(
                                 value: c.name,
-                                child: Text(c.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                child: Text(c.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                               );
                             }).toList(),
                             onSelected: (clName) {
@@ -589,7 +589,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                                       : (_currentChannel == 'cases_group'
                                           ? 'اكتب إعلاناً في جروب الحالات والفرص...'
                                           : 'اكتب رسالة خاصة إلى $targetDisplayName...')),
-                              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF334155)),
+                              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(20),
                                 borderSide: BorderSide(
@@ -658,7 +658,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
               style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                 color: isSelected ? color : const Color(0xFF1E293B),
               ),
             ),
@@ -668,7 +668,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                 fontFamily: 'Cairo',
                 fontSize: 9,
                 color: isSelected ? color.withOpacity(0.8) : Colors.grey,
-              ),
+               fontWeight: FontWeight.bold,),
             ),
           ],
         ),
@@ -697,7 +697,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
           style: TextStyle(
             fontSize: 11,
             fontFamily: 'Cairo',
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
             color: isSelected ? Colors.white : color,
           ),
         ),
@@ -846,7 +846,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                     ),
                     child: Text(
                       msg.senderRole,
-                      style: const TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                      style: const TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -928,7 +928,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                     fontSize: 10,
                     color: isMe ? Colors.white.withOpacity(0.7) : Colors.grey.shade500,
                     fontFamily: 'Cairo',
-                  ),
+                   fontWeight: FontWeight.bold,),
                 ),
                 if (isMe) ...[
                   const SizedBox(width: 4),

@@ -74,7 +74,7 @@ class NotificationsDialog extends StatelessWidget {
                               color: Color(0xFFE2E8F0),
                               fontSize: 11,
                               fontFamily: 'Cairo',
-                            ),
+                             fontWeight: FontWeight.bold,),
                           ),
                         ],
                       ),
@@ -111,7 +111,7 @@ class NotificationsDialog extends StatelessWidget {
                           const SnackBar(
                             content: Text(
                               'تم تشغيل نغمة الإشعار الصوتية بنجاح 🔔',
-                              style: TextStyle(fontFamily: 'Cairo'),
+                              style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                             duration: Duration(seconds: 2),
                             backgroundColor: AppTheme.accent,
@@ -130,7 +130,7 @@ class NotificationsDialog extends StatelessWidget {
                         icon: const Icon(Icons.done_all, size: 16),
                         label: const Text(
                           'تحديد كمقروء',
-                          style: TextStyle(fontSize: 12, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 12, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         onPressed: () {
                           provider.markNotificationsAsRead();
@@ -157,7 +157,7 @@ class NotificationsDialog extends StatelessWidget {
                                 fontFamily: 'Cairo',
                                 color: Color(0xFF334155),
                                 fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -167,7 +167,7 @@ class NotificationsDialog extends StatelessWidget {
                                 fontFamily: 'Cairo',
                                 color: Color(0xFF334155),
                                 fontSize: 11,
-                              ),
+                               fontWeight: FontWeight.bold,),
                             ),
                           ],
                         ),
@@ -195,7 +195,7 @@ class NotificationsDialog extends StatelessWidget {
                         fontFamily: 'Cairo',
                         fontSize: 12,
                         color: Color(0xFF334155),
-                      ),
+                       fontWeight: FontWeight.bold,),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
@@ -301,7 +301,7 @@ class NotificationsDialog extends StatelessWidget {
                       fontFamily: 'Cairo',
                       fontSize: 10,
                       color: Color(0xFF334155),
-                    ),
+                     fontWeight: FontWeight.bold,),
                   ),
                 ],
                 const SizedBox(height: 6),
@@ -314,7 +314,7 @@ class NotificationsDialog extends StatelessWidget {
                     fontSize: 12,
                     color: Color(0xFF334155),
                     height: 1.4,
-                  ),
+                   fontWeight: FontWeight.bold,),
                 ),
                 const SizedBox(height: 6),
 
@@ -329,7 +329,7 @@ class NotificationsDialog extends StatelessWidget {
                         fontFamily: 'Cairo',
                         fontSize: 10,
                         color: Color(0xFF334155),
-                      ),
+                       fontWeight: FontWeight.bold,),
                     ),
                   ],
                 ),

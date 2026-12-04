@@ -145,7 +145,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                               fontSize: 12,
                               fontFamily: 'Cairo',
                               color: Color(0xFF334155),
-                            ),
+                             fontWeight: FontWeight.bold,),
                           ),
                         ],
                       ),
@@ -190,7 +190,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                               children: [
                                 const Icon(Icons.calendar_month, color: AppTheme.primary, size: 20),
                                 const SizedBox(width: 10),
-                                const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600)),
+                                const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 const Spacer(),
                                 Text(
                                   dateFormat.format(_date),
@@ -231,7 +231,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                               const SizedBox(width: 4),
                               Text(
                                 'تبديل سريع للممرض:',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -251,7 +251,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontFamily: 'Cairo',
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                                     color: cg != null && cg.isBlocked ? Colors.red : null,
                                   ),
                                 ),
@@ -333,7 +333,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                   const SizedBox(height: 6),
                                   Text(
                                     'السعر المعتمد للممرض: ${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج.م / يوم (${matchedCaregiver.shiftPreferenceArabic})',
-                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo'),
+                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                   ),
                                   const SizedBox(height: 8),
                                   if (double.tryParse(_nursePriceController.text.trim()) == matchedCaregiver.dailyPrice) ...[
@@ -358,7 +358,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                   ] else ...[
                                     Text(
                                       'هل تريد تسجيل الوردية بنفس الحسابات والأسعار المسجلة له (${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج)؟',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0F172A), fontFamily: 'Cairo'),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontFamily: 'Cairo'),
                                     ),
                                     const SizedBox(height: 6),
                                     Row(
@@ -386,7 +386,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                           onPressed: () {},
                                           child: Text(
                                             'لا، استخدام سعر مخصص (${_nursePriceController.text} ج)',
-                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                       ],
@@ -451,7 +451,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                           _endTime = null;
                                         });
                                       },
-                                      child: const Text('مسح الأوقات', style: TextStyle(fontSize: 11, color: Colors.red)),
+                                      child: const Text('مسح الأوقات', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold)),
                                     ),
                                 ],
                               ),
@@ -487,7 +487,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                               children: [
                                                 Icon(Icons.login, size: 14, color: Colors.teal),
                                                 SizedBox(width: 4),
-                                                Text('وقت الاستلام (حضور)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                                Text('وقت الاستلام (حضور)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                               ],
                                             ),
                                             const SizedBox(height: 3),
@@ -534,7 +534,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                               children: [
                                                 Icon(Icons.logout, size: 14, color: Colors.deepOrange),
                                                 SizedBox(width: 4),
-                                                Text('وقت الإنهاء (تسليم)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                                Text('وقت الإنهاء (تسليم)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                               ],
                                             ),
                                             const SizedBox(height: 3),
@@ -705,7 +705,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                     SnackBar(
                                       content: Text(
                                         'تم تحديث وردية الممرض "${updated.nurseName}" وحسابات الخدمة بنجاح',
-                                        style: const TextStyle(fontFamily: 'Cairo'),
+                                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                       ),
                                       backgroundColor: AppTheme.accent,
                                       duration: const Duration(seconds: 2),

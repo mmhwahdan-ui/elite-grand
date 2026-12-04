@@ -88,7 +88,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                           ),
                           Text(
                             'بقرار مدير الحسابات (زيزو) أو المدير العام',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -114,7 +114,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                       const SizedBox(height: 4),
                       Text(
                         'إجمالي مدة الخدمة: ${widget.client.servedDays} يوم | تكلفة الخدمة: ${widget.client.totalServiceCost.toStringAsFixed(0)} ج.م',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
                       if (balance < 0)
@@ -166,7 +166,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                         Expanded(
                           child: Text(
                             'تاريخ انتهاء الخدمة: ${dateFormat.format(_endDate)}',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Cairo'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                           ),
                         ),
                         const Icon(Icons.arrow_drop_down, color: Colors.grey),
@@ -186,7 +186,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                     contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   ),
                   items: _commonReasons
-                      .map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13))))
+                      .map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold))))
                       .toList(),
                   onChanged: (val) {
                     if (val != null) {
@@ -223,7 +223,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                     ),
                     subtitle: const Text(
                       'لحماية حقوق الشركة ومنع الممرض من الاتفاق المباشر مع الحالة من وراء الشركة',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFFB45309)),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFFB45309), fontWeight: FontWeight.bold),
                     ),
                     dense: true,
                     contentPadding: EdgeInsets.zero,
@@ -240,7 +240,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                        child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -271,7 +271,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم إنهاء الخدمة وتفعيل رقابة الرادار ضد التسريب 🛡️', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم إنهاء الخدمة وتفعيل رقابة الرادار ضد التسريب 🛡️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: AppTheme.redDebt,
                               ),
                             );

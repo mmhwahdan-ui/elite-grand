@@ -61,14 +61,14 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
 
     if (username.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى كتابة اسم المستخدم للدخول', style: TextStyle(fontFamily: 'Cairo'))),
+        const SnackBar(content: Text('يرجى كتابة اسم المستخدم للدخول', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
       );
       return;
     }
 
     if (password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى كتابة كلمة المرور', style: TextStyle(fontFamily: 'Cairo'))),
+        const SnackBar(content: Text('يرجى كتابة كلمة المرور', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
       );
       return;
     }
@@ -94,7 +94,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                 _sendSmsNow
                     ? 'تم حفظ الحساب وإرسال رسالة SMS للممرض بنجاح'
                     : 'تم تفعيل وتحديث حساب الممرض بنجاح',
-                style: const TextStyle(fontFamily: 'Cairo'),
+                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
               ),
               backgroundColor: Colors.teal,
             ),
@@ -106,7 +106,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString(), style: const TextStyle(fontFamily: 'Cairo')),
+            content: Text(e.toString(), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             backgroundColor: Colors.red,
           ),
         );
@@ -128,7 +128,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
               result.openedNativeSms
                   ? 'تم تجهيز رسالة SMS وفتح تطبيق الرسائل بنجاح'
                   : 'تم إرسال بيانات الدخول عبر SMS',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.teal,
           ),
@@ -139,7 +139,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo')),
+            content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             backgroundColor: Colors.red,
           ),
         );
@@ -196,7 +196,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('تم حفظ بيانات الدخول ونسخ الرسالة إلى الحافظة بنجاح 📋', style: TextStyle(fontFamily: 'Cairo')),
+          content: Text('تم حفظ بيانات الدخول ونسخ الرسالة إلى الحافظة بنجاح 📋', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: Colors.teal,
         ),
       );
@@ -262,7 +262,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         ),
                         Text(
                           'الممرض: ${widget.caregiver.name} (كود: ${widget.caregiver.code})',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -328,7 +328,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                                   if (lastSms != null)
                                     Text(
                                       'آخر رسالة تم إرسالها: ${DateFormat('yyyy/MM/dd - hh:mm a').format(lastSms)}',
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                     ),
                                 ],
                               ),
@@ -347,7 +347,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                           prefixIcon: const Icon(Icons.badge_outlined),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           helperText: 'يتم تسجيل الدخول بواسطة الكود فقط (وليس برقم الهاتف)',
-                          helperStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.teal),
+                          helperStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.teal, fontWeight: FontWeight.bold),
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
@@ -382,7 +382,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                               });
                             },
                             icon: const Icon(Icons.refresh, size: 16),
-                            label: const Text('توليد تلقائي', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            label: const Text('توليد تلقائي', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blueGrey.shade700,
                               foregroundColor: Colors.white,
@@ -405,7 +405,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         ),
                         subtitle: const Text(
                           'يقوم النظام بتجهيز الرسالة وإرسالها للهاتف مع رابط الدخول وبيانات الحساب',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                       ),
@@ -435,7 +435,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                                 TextButton.icon(
                                   onPressed: _handleCopyCredentials,
                                   icon: const Icon(Icons.copy, size: 14),
-                                  label: const Text('نسخ النص', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                  label: const Text('نسخ النص', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
                                 ),
                               ],
@@ -451,7 +451,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                               ),
                               child: Text(
                                 smsPreviewText,
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5, color: Color(0xFF334155)),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
@@ -466,7 +466,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                             child: OutlinedButton.icon(
                               onPressed: widget.caregiver.phone.trim().isNotEmpty ? _handleSendWhatsApp : null,
                               icon: const Icon(Icons.send_rounded, size: 16, color: Colors.green),
-                              label: const Text('إرسال عبر واتساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green)),
+                              label: const Text('إرسال عبر واتساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: Colors.green),
                                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -479,7 +479,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                             child: OutlinedButton.icon(
                               onPressed: _handleCopyCredentials,
                               icon: const Icon(Icons.content_copy, size: 16, color: AppTheme.primary),
-                              label: const Text('نسخ بيانات الدخول', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppTheme.primary)),
+                              label: const Text('نسخ بيانات الدخول', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppTheme.primary, fontWeight: FontWeight.bold)),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: AppTheme.primary),
                                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -510,7 +510,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                           OutlinedButton.icon(
                             onPressed: _handleOpenTutorial,
                             icon: const Icon(Icons.open_in_new_rounded, size: 15, color: Colors.indigo),
-                            label: const Text('معاينة الفيديو 👀', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.indigo)),
+                            label: const Text('معاينة الفيديو 👀', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.indigo, fontWeight: FontWeight.bold)),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Colors.indigo),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -531,7 +531,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                 children: [
                   TextButton(
                     onPressed: _isLoading ? null : () => Navigator.pop(context),
-                    child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                    child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                   ),
                   Row(
                     children: [
@@ -539,7 +539,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         OutlinedButton.icon(
                           onPressed: _isLoading ? null : _handleResendSms,
                           icon: const Icon(Icons.sms, size: 16),
-                          label: const Text('إعادة إرسال SMS', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('إعادة إرسال SMS', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.teal,
                             side: const BorderSide(color: Colors.teal),

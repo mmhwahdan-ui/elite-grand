@@ -77,7 +77,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                               fontFamily: 'Cairo',
                               fontSize: 12,
                               color: AppTheme.textSecondary,
-                            ),
+                             fontWeight: FontWeight.bold,),
                           ),
                         ],
                       ),
@@ -121,7 +121,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                             ),
                             const Text(
                               'احفظ نسخة احتياطية من الأرصدة والمدفوعات والمصروفات الحالية للرجوع إليها في أي وقت.',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.textSecondary),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -250,7 +250,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                         ),
                         subtitle: const Text(
                           'لتتمكن من إدخال أرصدة افتتاحية جديدة للعملاء بدقة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
@@ -267,7 +267,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                         ),
                         subtitle: const Text(
                           'تصفير تاريخ البدء والأيام المحسوبة لتسجيل تاريخ بداية جديد عند استئناف الخدمة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
@@ -284,7 +284,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                         ),
                         subtitle: const Text(
                           'تصفير مستحقات التمريض والورديات المنفذة للبدء من الصفر بالكامل',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
@@ -338,7 +338,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                   children: [
                     TextButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
@@ -385,7 +385,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
                 fontFamily: 'Cairo',
                 fontSize: 11,
                 color: isDanger ? Colors.red.shade900 : Colors.green.shade900,
-              ),
+               fontWeight: FontWeight.bold,),
             ),
           ),
         ],
@@ -435,7 +435,7 @@ class _FinancialResetDialogState extends State<FinancialResetDialog> {
           const SnackBar(
             content: Text(
               'تم تصفير الأرصدة المالية بنجاح مع الحفاظ التام على بيانات العملاء ومقدمي الخدمة 🛡️',
-              style: TextStyle(fontFamily: 'Cairo'),
+              style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.teal,
             duration: Duration(seconds: 4),

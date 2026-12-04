@@ -69,7 +69,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                         ),
                         Text(
                           'خاص بالمدير العام (أ/ وهدان) - استعراض ونسخ وتعديل كلمات المرور لجميع الحسابات',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.textSecondary),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -89,7 +89,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                     child: TextField(
                       decoration: InputDecoration(
                         hintText: 'بحث باسم المستخدم أو الحساب أو الدور...',
-                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                         prefixIcon: const Icon(Icons.search, size: 20),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -109,7 +109,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                       Clipboard.setData(ClipboardData(text: buffer.toString()));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('تم نسخ بيانات الدخول لكافة المستخدمين إلى الحافظة بنجاح 📋', style: TextStyle(fontFamily: 'Cairo')),
+                          content: Text('تم نسخ بيانات الدخول لكافة المستخدمين إلى الحافظة بنجاح 📋', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           backgroundColor: Colors.teal,
                         ),
                       );
@@ -131,7 +131,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
               Expanded(
                 child: filteredUsers.isEmpty
                     ? const Center(
-                        child: Text('لا يوجد مستخدمين مطابقين للبحث', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                        child: Text('لا يوجد مستخدمين مطابقين للبحث', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                       )
                     : ListView.separated(
                         itemCount: filteredUsers.length,
@@ -198,7 +198,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                                       ),
                                       Text(
                                         user.roleTitle,
-                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                       ),
                                     ],
                                   ),
@@ -240,7 +240,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                                           Clipboard.setData(ClipboardData(text: user.password));
                                           ScaffoldMessenger.of(context).showSnackBar(
                                             SnackBar(
-                                              content: Text('تم نسخ كلمة مرور @${user.username} بنجاح (${user.password})', style: const TextStyle(fontFamily: 'Cairo')),
+                                              content: Text('تم نسخ كلمة مرور @${user.username} بنجاح (${user.password})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                               duration: const Duration(seconds: 2),
                                             ),
                                           );
@@ -282,7 +282,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                     Expanded(
                       child: Text(
                         'ملاحظة أمان: هذا الكشف مخصص للمدير العام فقط لتزويد الموظفين ببيانات الدخول عند نسيانها.',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
@@ -335,7 +335,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
               ElevatedButton.icon(
                 onPressed: () async {
                   final newPass = passController.text.trim();
@@ -345,7 +345,7 @@ class _AllUsersPasswordsDialogState extends State<AllUsersPasswordsDialog> {
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('تم تحديث كلمة المرور لحساب @${user.username} بنجاح ومزامنتها سحابياً', style: const TextStyle(fontFamily: 'Cairo')),
+                          content: Text('تم تحديث كلمة المرور لحساب @${user.username} بنجاح ومزامنتها سحابياً', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           backgroundColor: Colors.teal,
                         ),
                       );

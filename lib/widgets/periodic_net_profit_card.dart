@@ -82,7 +82,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                         fontSize: 12,
                         color: Color(0xFF334155),
                         fontFamily: 'Cairo',
-                      ),
+                       fontWeight: FontWeight.bold,),
                     ),
                   ],
                 ),
@@ -272,14 +272,14 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                             style: TextStyle(
                               fontFamily: 'Cairo',
                               fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.bold,
                               color: monthlySummary.daysRemainingUntil23 == 0 ? Colors.green.shade800 : Colors.indigo.shade700,
                             ),
                           )
                         else
                           Text(
                             _monthlyCycleOffset < 0 ? 'دورة منتهية سابقة' : 'دورة قادمة',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                           ),
                       ],
                     ),
@@ -293,7 +293,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                     TextButton(
                       onPressed: () => setState(() => _monthlyCycleOffset = 0),
                       style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                      child: const Text('الدورة الحالية', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                      child: const Text('الدورة الحالية', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                 ],
               ),
@@ -331,7 +331,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                         TextButton(
                           onPressed: () => setState(() => _selectedDailyDate = DateTime.now()),
                           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                          child: const Text('اليوم الحالي', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                          child: const Text('اليوم الحالي', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         ),
                       OutlinedButton.icon(
                         onPressed: () async {
@@ -346,7 +346,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                           }
                         },
                         icon: const Icon(Icons.calendar_today, size: 14),
-                        label: const Text('تغيير اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                        label: const Text('تغيير اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         style: OutlinedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                           foregroundColor: const Color(0xFF059669),
@@ -489,7 +489,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                     fontFamily: 'Cairo',
                     fontSize: 10,
                     color: Color(0xFF1E293B),
-                  ),
+                   fontWeight: FontWeight.bold,),
                 ),
                 Text(
                   'مصروف: ${summary.expenses.toStringAsFixed(0)} ج.م',
@@ -497,7 +497,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                     fontFamily: 'Cairo',
                     fontSize: 10,
                     color: Colors.red.shade600,
-                  ),
+                   fontWeight: FontWeight.bold,),
                 ),
               ],
             ),
@@ -546,7 +546,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
               style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                 color: isSelected ? color : Colors.grey.shade700,
               ),
             ),
@@ -701,7 +701,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                   const SizedBox(width: 4),
                   Text(
                     'الحالات المخدومة: ${summary.activeClientsCount} حالة',
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -711,7 +711,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                   const SizedBox(width: 4),
                   Text(
                     'إجمالي الورديات / الأيام: ${summary.shiftsCount} وردية',
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -739,7 +739,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
               fontFamily: 'Cairo',
               fontSize: 10,
               color: Color(0xFF1E293B),
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 2),
@@ -794,7 +794,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                   );
                 },
                 icon: const Icon(Icons.open_in_new, size: 14),
-                label: const Text('شاشة التصفية والسلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                label: const Text('شاشة التصفية والسلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF4338CA),
                   foregroundColor: Colors.white,
@@ -891,7 +891,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                 Expanded(
                   child: Text(
                     'قواعد الخزينة: الاحتياطي غير القابل للتوزيع (29,000 ج) وأمانات الدفعات المقدمة محتجزة بالخزينة لضمان الأمان المالي.',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey.shade800),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey.shade800, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],

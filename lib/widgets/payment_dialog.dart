@@ -95,7 +95,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                             ),
                             Text(
                               'تحديد مكان التحصيل (محفظة إلكترونية أم بنك أم كاش)',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -117,7 +117,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                           value: c,
                           child: Text(
                             '${c.name} (${c.phone})',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                         );
                       }).toList(),
@@ -239,7 +239,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                                 Icon(Icons.phone_android, color: _paymentChannel == 'wallet' ? Colors.deepPurple : Colors.grey, size: 22),
                                 const SizedBox(height: 4),
                                 const Text('محفظة إلكترونية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-                                const Text('فودافون كاش / إنستاباي', style: TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                const Text('فودافون كاش / إنستاباي', style: TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               ],
                             ),
                           ),
@@ -266,7 +266,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                                 Icon(Icons.account_balance, color: _paymentChannel == 'bank' ? Colors.blue.shade800 : Colors.grey, size: 22),
                                 const SizedBox(height: 4),
                                 const Text('الحساب البنكي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-                                const Text('تحويل / إيداع بنكي', style: TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                const Text('تحويل / إيداع بنكي', style: TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               ],
                             ),
                           ),
@@ -293,7 +293,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                                 Icon(Icons.money, color: _paymentChannel == 'cash' ? Colors.green.shade800 : Colors.grey, size: 22),
                                 const SizedBox(height: 4),
                                 const Text('خزينة نقدية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-                                const Text('كاش مع المندوب', style: TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                const Text('كاش مع المندوب', style: TextStyle(fontSize: 9, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               ],
                             ),
                           ),
@@ -320,7 +320,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                               : (_paymentChannel == 'bank'
                                   ? 'رصيد البنك الحالي: ${provider.currentBankBalance.toStringAsFixed(0)} ج.م'
                                   : 'رصيد الخزينة الحالي: ${provider.currentCashBalance.toStringAsFixed(0)} ج.م'),
-                          style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade800, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         if (enteredAmount > 0)
                           Text(
@@ -362,7 +362,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                           Expanded(
                             child: Text(
                               'تاريخ الدفعة: ${dateFormat.format(_paymentDate)}',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Cairo', fontSize: 13),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13),
                             ),
                           ),
                           const Icon(Icons.arrow_drop_down, color: Colors.grey),
@@ -393,7 +393,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -416,7 +416,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                                   SnackBar(
                                     content: Text(
                                       'تم تسجيل تحصيل $amount ج.م وإيداعها في ${_paymentChannel == 'wallet' ? 'المحفظة الإلكترونية' : (_paymentChannel == 'bank' ? 'حساب البنك' : 'الخزينة النقدية')}',
-                                      style: const TextStyle(fontFamily: 'Cairo'),
+                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                     ),
                                     backgroundColor: AppTheme.accent,
                                     duration: const Duration(seconds: 8),

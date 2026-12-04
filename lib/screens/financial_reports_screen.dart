@@ -36,7 +36,7 @@ class FinancialReportsScreen extends StatelessWidget {
               children: [
                 const Text(
                   'أدخل الرصيد الافتتاحي (أول المدة) لكل حساب ليتم بناء الأرصدة الفعلية عليه تلقائياً مع كل تحصيل أو صرف:',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -74,7 +74,7 @@ class FinancialReportsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -86,7 +86,7 @@ class FinancialReportsScreen extends StatelessWidget {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('تم تحديث أرصدة أول المدة ومزامنتها بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                      content: Text('تم تحديث أرصدة أول المدة ومزامنتها بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       backgroundColor: AppTheme.accent,
                     ),
                   );
@@ -129,8 +129,11 @@ class FinancialReportsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Header title with opening balance settings button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 10,
                 children: [
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,7 +144,7 @@ class FinancialReportsScreen extends StatelessWidget {
                       ),
                       Text(
                         'متابعة حية لأرصدة البنك والمحفظة، فروق أسعار التمريض، وصافي الأرباح',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -153,7 +156,7 @@ class FinancialReportsScreen extends StatelessWidget {
                         ElevatedButton.icon(
                           onPressed: () => _showOpeningBalancesDialog(context, provider),
                           icon: const Icon(Icons.tune, size: 16),
-                          label: const Text('أرصدة أول المدة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('أرصدة أول المدة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.primary,
                             foregroundColor: Colors.white,
@@ -169,7 +172,7 @@ class FinancialReportsScreen extends StatelessWidget {
                               );
                             },
                             icon: const Icon(Icons.warning_amber_rounded, size: 16),
-                            label: const Text('تصفير الحسابات ⚠️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                            label: const Text('تصفير الحسابات ⚠️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red.shade700,
                               foregroundColor: Colors.white,
@@ -253,25 +256,31 @@ class FinancialReportsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         const Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.account_balance, color: Colors.amber, size: 22),
                             SizedBox(width: 8),
-                            Text(
-                              'أرصدة الحسابات ومصادر السيولة المتاحة',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Cairo'),
+                            Flexible(
+                              child: Text(
+                                'أرصدة الحسابات ومصادر السيولة المتاحة',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14, fontFamily: 'Cairo'),
+                              ),
                             ),
                           ],
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.amber.withOpacity(0.2),
+                            color: Colors.amber.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.amber.withOpacity(0.5)),
+                            border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
                           ),
                           child: Text(
                             'إجمالي السيولة: ${provider.totalTreasuryBalance.toStringAsFixed(0)} ج.م',
@@ -281,50 +290,56 @@ class FinancialReportsScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    // 3 Account Cards Grid
+                    // 3 Account Cards Grid (responsive on mobile!)
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final isWide = constraints.maxWidth > 500;
+                        final isWide = constraints.maxWidth > 540;
+                        final walletBox = _buildAccountBox(
+                          title: '📱 المحفظة الإلكترونية',
+                          subtitle: 'فودافون كاش / إنستاباي',
+                          opening: provider.walletOpeningBalance,
+                          inFlow: provider.walletCollections,
+                          outFlow: provider.walletExpenses,
+                          current: provider.currentWalletBalance,
+                          color: Colors.deepPurple.shade300,
+                        );
+                        final bankBox = _buildAccountBox(
+                          title: '🏦 الحساب البنكي',
+                          subtitle: 'تحويلات وإيداعات',
+                          opening: provider.bankOpeningBalance,
+                          inFlow: provider.bankCollections,
+                          outFlow: provider.bankExpenses,
+                          current: provider.currentBankBalance,
+                          color: Colors.lightBlue.shade300,
+                        );
+                        final cashBox = _buildAccountBox(
+                          title: '💵 الخزينة النقدية',
+                          subtitle: 'كاش المقر والمندوبين',
+                          opening: provider.cashOpeningBalance,
+                          inFlow: provider.cashCollections,
+                          outFlow: provider.cashExpenses,
+                          current: provider.currentCashBalance,
+                          color: const Color(0xFF6EE7B7),
+                        );
+                        if (!isWide) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              walletBox,
+                              const SizedBox(height: 8),
+                              bankBox,
+                              const SizedBox(height: 8),
+                              cashBox,
+                            ],
+                          );
+                        }
                         return Row(
                           children: [
-                            // E-Wallet
-                            Expanded(
-                              child: _buildAccountBox(
-                                title: '📱 المحفظة الإلكترونية',
-                                subtitle: 'فودافون كاش / إنستاباي',
-                                opening: provider.walletOpeningBalance,
-                                inFlow: provider.walletCollections,
-                                outFlow: provider.walletExpenses,
-                                current: provider.currentWalletBalance,
-                                color: Colors.deepPurple.shade300,
-                              ),
-                            ),
+                            Expanded(child: walletBox),
                             const SizedBox(width: 8),
-                            // Bank
-                            Expanded(
-                              child: _buildAccountBox(
-                                title: '🏦 الحساب البنكي',
-                                subtitle: 'تحويلات وإيداعات',
-                                opening: provider.bankOpeningBalance,
-                                inFlow: provider.bankCollections,
-                                outFlow: provider.bankExpenses,
-                                current: provider.currentBankBalance,
-                                color: Colors.lightBlue.shade300,
-                              ),
-                            ),
+                            Expanded(child: bankBox),
                             const SizedBox(width: 8),
-                            // Cash
-                            Expanded(
-                              child: _buildAccountBox(
-                                title: '💵 الخزينة النقدية',
-                                subtitle: 'كاش المقر والمندوبين',
-                                opening: provider.cashOpeningBalance,
-                                inFlow: provider.cashCollections,
-                                outFlow: provider.cashExpenses,
-                                current: provider.currentCashBalance,
-                                color: const Color(0xFF6EE7B7),
-                              ),
-                            ),
+                            Expanded(child: cashBox),
                           ],
                         );
                       },
@@ -345,22 +360,28 @@ class FinancialReportsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         const Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.workspace_premium, color: Color(0xFF047857), size: 24),
+                            Icon(Icons.workspace_premium, color: Color(0xFF047857), size: 22),
                             SizedBox(width: 8),
-                            Text(
-                              'تصفية أرباح الحالات وفروق الأسعار (العميل vs التمريض)',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF047857), fontFamily: 'Cairo'),
+                            Flexible(
+                              child: Text(
+                                'تصفية أرباح الحالات وفروق الأسعار (العميل vs التمريض)',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Color(0xFF047857), fontFamily: 'Cairo'),
+                              ),
                             ),
                           ],
                         ),
                         Text(
                           '${totalCompanyGrossProfit.toStringAsFixed(0)} ج.م',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF047857), fontFamily: 'Cairo'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19, color: Color(0xFF047857), fontFamily: 'Cairo'),
                         ),
                       ],
                     ),
@@ -436,13 +457,13 @@ class FinancialReportsScreen extends StatelessWidget {
                             ExportService.exportClientsToExcel(provider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم تنزيل كشف الحالات والعملاء وفروق الأسعار بصيغة Excel', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم تنزيل كشف الحالات والعملاء وفروق الأسعار بصيغة Excel', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: Color(0xFF107C41),
                               ),
                             );
                           },
                           icon: const Icon(Icons.people_outline, size: 16),
-                          label: const Text('كشف العملاء والتمريض (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('كشف العملاء والتمريض (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF107C41),
                             foregroundColor: Colors.white,
@@ -454,13 +475,13 @@ class FinancialReportsScreen extends StatelessWidget {
                             ExportService.exportPaymentsToExcel(provider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم تنزيل سجل المقبوضات والتحصيلات بصيغة Excel', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم تنزيل سجل المقبوضات والتحصيلات بصيغة Excel', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: AppTheme.accent,
                               ),
                             );
                           },
                           icon: const Icon(Icons.payments_outlined, size: 16),
-                          label: const Text('سجل المقبوضات ومكان الإيداع (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('سجل المقبوضات ومكان الإيداع (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.accent,
                             foregroundColor: Colors.white,
@@ -472,13 +493,13 @@ class FinancialReportsScreen extends StatelessWidget {
                             ExportService.exportExpensesToExcel(provider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم تنزيل سجل المصروفات بصيغة Excel', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم تنزيل سجل المصروفات بصيغة Excel', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: Colors.deepOrange,
                               ),
                             );
                           },
                           icon: const Icon(Icons.receipt_long, size: 16),
-                          label: const Text('سجل المصروفات (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('سجل المصروفات (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.deepOrange,
                             foregroundColor: Colors.white,
@@ -490,13 +511,13 @@ class FinancialReportsScreen extends StatelessWidget {
                             ExportService.exportFinancialReportToExcel(provider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم تنزيل التقرير المالي الشامل وأرصدة البنوك بصيغة Excel', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم تنزيل التقرير المالي الشامل وأرصدة البنوك بصيغة Excel', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: AppTheme.primary,
                               ),
                             );
                           },
                           icon: const Icon(Icons.analytics, size: 16),
-                          label: const Text('التقرير المالي والأرصدة (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('التقرير المالي والأرصدة (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.primary,
                             foregroundColor: Colors.white,
@@ -508,13 +529,13 @@ class FinancialReportsScreen extends StatelessWidget {
                             ExportService.exportServiceDaysToExcel(provider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم تنزيل سجل الورديات وأيام الخدمة بصيغة Excel', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم تنزيل سجل الورديات وأيام الخدمة بصيغة Excel', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: Colors.teal,
                               ),
                             );
                           },
                           icon: const Icon(Icons.event_note, size: 16),
-                          label: const Text('سجل أيام الخدمة والشفتات (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('سجل أيام الخدمة والشفتات (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.teal,
                             foregroundColor: Colors.white,
@@ -526,13 +547,13 @@ class FinancialReportsScreen extends StatelessWidget {
                             ExportService.exportNursesReportToExcel(provider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم تنزيل كشف أيام ومستحقات التمريض بصيغة Excel', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم تنزيل كشف أيام ومستحقات التمريض بصيغة Excel', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: Color(0xFF0F766E),
                               ),
                             );
                           },
                           icon: const Icon(Icons.badge, size: 16),
-                          label: const Text('كشف حساب ومستحقات التمريض (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('كشف حساب ومستحقات التمريض (Excel)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF0F766E),
                             foregroundColor: Colors.white,
@@ -627,7 +648,7 @@ class FinancialReportsScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           const Text(
                             'تشمل مديونيات سابقة وحسابات خدمة مستحقة',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF991B1B), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 11, color: Color(0xFF991B1B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -666,7 +687,7 @@ class FinancialReportsScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           const Text(
                             'تشمل أرصدة افتتاحية ودفعات مقدمة',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF166534), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 11, color: Color(0xFF166534), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -706,7 +727,7 @@ class FinancialReportsScreen extends StatelessWidget {
                               );
                             },
                             icon: const Icon(Icons.manage_accounts, size: 16),
-                            label: const Text('كشف الحسابات والسلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            label: const Text('كشف الحسابات والسلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.teal.shade700,
                               foregroundColor: Colors.white,
@@ -728,7 +749,7 @@ class FinancialReportsScreen extends StatelessWidget {
                             child: Text(
                               'لم يتم تسجيل ورديات مخصصة للتمريض بعد.\nعند تسجيل أيام الخدمة من بطاقة العميل سيتم تجميع أيام كل ممرض ومستحقاته تلقائياً هنا.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.blueGrey, fontFamily: 'Cairo', fontSize: 12, height: 1.5),
+                              style: TextStyle(color: Colors.blueGrey, fontFamily: 'Cairo', fontSize: 12, height: 1.5, fontWeight: FontWeight.bold),
                             ),
                           ),
                         )
@@ -767,7 +788,7 @@ class FinancialReportsScreen extends StatelessWidget {
                                       if (clientNames.isNotEmpty)
                                         Text(
                                           'الحالات: $clientNames',
-                                          style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                                          style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                         ),
                                     ],
                                   ),
@@ -822,7 +843,7 @@ class FinancialReportsScreen extends StatelessWidget {
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Center(
-                            child: Text('لا توجد مصروفات مسجلة حتى الآن', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo')),
+                            child: Text('لا توجد مصروفات مسجلة حتى الآن', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           ),
                         )
                       else
@@ -836,7 +857,7 @@ class FinancialReportsScreen extends StatelessWidget {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Cairo', fontSize: 13)),
+                                    Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13)),
                                     Text(
                                       '${entry.value.toStringAsFixed(0)} ج.م (${percentage.toStringAsFixed(1)}%)',
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13),
@@ -888,11 +909,11 @@ class FinancialReportsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 9, fontFamily: 'Cairo')),
+          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           const Divider(height: 12, color: Colors.white12),
-          Text('أول المدة: ${opening.toStringAsFixed(0)} ج.م', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo')),
-          Text('وارد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo')),
-          Text('منصرف: -${outFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.redAccent, fontSize: 9, fontFamily: 'Cairo')),
+          Text('أول المدة: ${opening.toStringAsFixed(0)} ج.م', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          Text('وارد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          Text('منصرف: -${outFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.redAccent, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -928,7 +949,7 @@ class FinancialReportsScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 10, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

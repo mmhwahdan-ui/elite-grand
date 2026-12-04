@@ -176,7 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             provider.companySubtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 10, color: Color(0xFFC59B6D), fontFamily: 'Cairo'),
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFC59B6D), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                       ],
                     ),
@@ -287,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 6),
                       Text(
                         _getSyncTitle(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
-                        style: const TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Colors.white),
+                        style: const TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ],
@@ -305,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('تم تحديث البيانات من السحابة فوراً', style: TextStyle(fontFamily: 'Cairo')),
+                        content: Text('تم تحديث البيانات من السحابة فوراً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         duration: Duration(seconds: 1),
                         backgroundColor: AppTheme.accent,
                       ),
@@ -491,7 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         currentUser?.roleTitle ?? '',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -533,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Icon(Icons.lock_reset, color: AppTheme.primary, size: 20),
                       SizedBox(width: 8),
-                      Text('تغيير كلمة المرور', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                      Text('تغيير كلمة المرور', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -554,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Icon(Icons.cloud_sync, color: AppTheme.accent, size: 20),
                       SizedBox(width: 8),
-                      Text('إعدادات السحابة والمزامنة', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                      Text('إعدادات السحابة والمزامنة', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -564,7 +564,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Icon(Icons.swap_horiz, color: AppTheme.primary, size: 20),
                       SizedBox(width: 8),
-                      Text('تسجيل خروج / تبديل الحساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                      Text('تسجيل خروج / تبديل الحساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -713,7 +713,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontFamily: 'Cairo',
                             fontSize: 10,
                             color: Color(0xFFC59B6D),
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.bold,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -765,7 +765,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Text(
                             currentUser?.roleTitle ?? '',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 9, color: Colors.white60),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFE2E8F0)),
                           ),
                         ],
                       ),
@@ -973,11 +973,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 6),
                           Text(
                             _getSyncTitle(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
-                      const Text('v8.2', style: TextStyle(fontFamily: 'Cairo', fontSize: 9, color: Colors.white38)),
+                      const Text('v8.2', style: TextStyle(fontFamily: 'Cairo', fontSize: 9, color: Colors.white38, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -1013,16 +1013,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildCategoryHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontFamily: 'Cairo',
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF334155),
-          letterSpacing: 0.5,
-        ),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 14,
+            decoration: BoxDecoration(
+              color: AppTheme.accentBright,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1064,9 +1080,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   title,
                   style: TextStyle(
                     fontFamily: 'Cairo',
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color: isSelected ? Colors.white : const Color(0xFFCBD5E1),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -1119,7 +1135,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.bold,
                     color: color.withOpacity(0.95),
                   ),
                 ),
@@ -1236,7 +1252,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text(
               'عفواً، لا تملك الصلاحية الكافية للوصول إلى هذا القسم.\nيرجى مراجعة إدارة النظام لتعديل صلاحياتك.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -1274,7 +1290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 Text(
                   'موعد انتهاء الخدمة الأسبوعية وتقفيل حسابات الورديات ومستحقات مقدمي الخدمة والعملاء.',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F)),
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -1401,7 +1417,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Text(
                         user.displayName,
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -1417,7 +1433,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     obscureText: obscureCurrent,
                     decoration: InputDecoration(
                       labelText: 'كلمة المرور الحالية',
-                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(obscureCurrent ? Icons.visibility_off : Icons.visibility, size: 20),
@@ -1433,7 +1449,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     obscureText: obscureNew,
                     decoration: InputDecoration(
                       labelText: 'كلمة المرور الجديدة',
-                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.key, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(obscureNew ? Icons.visibility_off : Icons.visibility, size: 20),
@@ -1449,7 +1465,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     obscureText: obscureConfirm,
                     decoration: InputDecoration(
                       labelText: 'تأكيد كلمة المرور الجديدة',
-                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.key_outlined, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(obscureConfirm ? Icons.visibility_off : Icons.visibility, size: 20),
@@ -1474,7 +1490,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Expanded(
                           child: Text(
                             'سيتم تطبيق كلمة المرور ومزامنتها سحابياً فوراً مع باقي الأجهزة.',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -1486,7 +1502,7 @@ class _HomeScreenState extends State<HomeScreen> {
             actions: [
               TextButton(
                 onPressed: isSaving ? null : () => Navigator.pop(ctx),
-                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
               ),
               ElevatedButton.icon(
                 onPressed: isSaving
@@ -1498,7 +1514,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                         if (newPass.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('يرجى إدخال كلمة المرور الجديدة', style: TextStyle(fontFamily: 'Cairo'))),
+                            const SnackBar(content: Text('يرجى إدخال كلمة المرور الجديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                           );
                           return;
                         }
@@ -1508,7 +1524,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (!isCurrentValid) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('كلمة المرور الحالية غير صحيحة!', style: TextStyle(fontFamily: 'Cairo')),
+                              content: Text('كلمة المرور الحالية غير صحيحة!', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               backgroundColor: Colors.redAccent,
                             ),
                           );
@@ -1518,7 +1534,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (newPass != confirmPass) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('كلمتا المرور غير متطابقتين!', style: TextStyle(fontFamily: 'Cairo')),
+                              content: Text('كلمتا المرور غير متطابقتين!', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               backgroundColor: Colors.redAccent,
                             ),
                           );
@@ -1531,7 +1547,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('تم تغيير كلمة المرور بنجاح وحفظها سحابياً', style: TextStyle(fontFamily: 'Cairo')),
+                              content: Text('تم تغيير كلمة المرور بنجاح وحفظها سحابياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               backgroundColor: Colors.green,
                             ),
                           );

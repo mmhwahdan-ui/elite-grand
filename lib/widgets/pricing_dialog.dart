@@ -85,7 +85,7 @@ class _PricingDialogState extends State<PricingDialog> {
                             ),
                             Text(
                               'حساب فرق السعر ومكسب الشركة من الحالة',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -134,13 +134,13 @@ class _PricingDialogState extends State<PricingDialog> {
                         const SizedBox(height: 4),
                         Text(
                           'الحالة الصحية: ${widget.client.healthCondition}',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         if (widget.client.nurseAssigned != null && widget.client.nurseAssigned!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
                             'الممرض المسند: ${widget.client.nurseAssigned}',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.primary, fontFamily: 'Cairo', fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontSize: 12, color: AppTheme.primary, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                         const SizedBox(height: 6),
@@ -188,7 +188,7 @@ class _PricingDialogState extends State<PricingDialog> {
                                 Icon(Icons.wb_sunny_outlined, color: _selectedServiceType == 'hours12' ? AppTheme.primary : Colors.grey),
                                 const SizedBox(height: 4),
                                 const Text('وردية 12 ساعة', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13)),
-                                const Text('صباحي أو مسائي', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                const Text('صباحي أو مسائي', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               ],
                             ),
                           ),
@@ -214,7 +214,7 @@ class _PricingDialogState extends State<PricingDialog> {
                                 Icon(Icons.nightlight_outlined, color: _selectedServiceType == 'hours24' ? AppTheme.accent : Colors.grey),
                                 const SizedBox(height: 4),
                                 const Text('إقامة 24 ساعة', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13)),
-                                const Text('ممرض مقيم على مدار اليوم', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                const Text('ممرض مقيم على مدار اليوم', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               ],
                             ),
                           ),
@@ -305,7 +305,7 @@ class _PricingDialogState extends State<PricingDialog> {
                         const SizedBox(height: 4),
 Text(
                           'الحسبة اليومية: ($clientPrice ج.م سعر العميل) - ($nursePrice ج.م يومية الممرض) = $dailyProfit ج.م صافي ربح الشركة يومياً.',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         if (widget.client.daysPerWeek < 7) ...[
                           const SizedBox(height: 4),
@@ -329,7 +329,7 @@ Text(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -349,7 +349,7 @@ Text(
                                 Navigator.pop(context);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('تم اعتماد التسعير ويومية الممرض وحساب فرق السعر بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                                    content: Text('تم اعتماد التسعير ويومية الممرض وحساب فرق السعر بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                     backgroundColor: AppTheme.accent,
                                   ),
                                 );

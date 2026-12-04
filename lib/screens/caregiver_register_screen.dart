@@ -124,7 +124,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result.message, style: const TextStyle(fontFamily: 'Cairo')),
+          content: Text(result.message, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: AppTheme.redDebt,
         ),
       );
@@ -156,12 +156,12 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
           ),
           content: Text(
             message,
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6),
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6, fontWeight: FontWeight.bold),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
             ),
             ElevatedButton.icon(
               onPressed: () {
@@ -211,12 +211,12 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
           ),
           content: const Text(
             'هل ترغب في تحميل وتثبيت تطبيق إيليت جراند ليظهر كأيقونة على شاشة هاتفك الرئيسية، وتتابع فرص الحالات الجديدة ومستحقاتك بلمسة واحدة في أي وقت؟',
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6),
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6, fontWeight: FontWeight.bold),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('ليس الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+              child: const Text('ليس الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
             ),
             ElevatedButton.icon(
               onPressed: () async {
@@ -250,7 +250,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('تم نسخ كود الدخول وكلمة المرور بنجاح 📋', style: TextStyle(fontFamily: 'Cairo')),
+        content: Text('تم نسخ كود الدخول وكلمة المرور بنجاح 📋', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
         backgroundColor: Color(0xFF0F766E),
       ),
     );
@@ -345,7 +345,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                   fontSize: 12,
                   color: Color(0xFFE6FFFA),
                   height: 1.5,
-                ),
+                 fontWeight: FontWeight.bold,),
               ),
             ],
           ),
@@ -375,7 +375,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'مقدمو الخدمة المتكودون مسبقاً لا يمكنهم إعادة التسجيل.',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
 
@@ -443,7 +443,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                     items: _qualificationOptions
                         .map((q) => DropdownMenuItem(
                               value: q,
-                              child: Text(q, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                              child: Text(q, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                             ))
                         .toList(),
                     onChanged: (val) {
@@ -590,7 +590,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                         Expanded(
                           child: Text(
                             'يتم تحديد قيمة اليومية بالاتفاق مع الإدارة حسب كل حالة ومؤهلك العلمي. وبمجرد التسجيل سيظهر لك كودك فوراً.',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF166534), height: 1.4),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF166534), height: 1.4, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -630,7 +630,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
           icon: const Icon(Icons.arrow_forward_rounded, color: Colors.white70, size: 18),
           label: const Text(
             'لدي كود بالفعل — العودة لتسجيل الدخول',
-            style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13),
+            style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(height: 16),
@@ -646,7 +646,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
         style: TextStyle(
           fontFamily: 'Cairo',
           fontSize: 12,
-          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+          fontWeight: selected ? FontWeight.bold : FontWeight.bold,
           color: selected ? Colors.white : AppTheme.primary,
         ),
       ),
@@ -695,7 +695,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
             Text(
               'مرحباً بك د/ ${res.caregiver?.name ?? ''} في عائلة إيليت جراند.\nتم حفظ ملفك وتفعيل حسابك فوراً، وهذه بيانات دخولك الرسمية:',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF1E293B), height: 1.5),
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF1E293B), height: 1.5, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 18),
 
@@ -710,7 +710,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                 children: [
                   const Text(
                     'كود مقدم الخدمة (اسم المستخدم)',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFFE2E8F0)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   SelectableText(
@@ -729,7 +729,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                     children: [
                       const Text(
                         'كلمة المرور: ',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                       SelectableText(
                         res.password ?? '',
@@ -792,7 +792,7 @@ class _CaregiverRegisterScreenState extends State<CaregiverRegisterScreen> {
                     const SizedBox(height: 6),
                     const Text(
                       'ثبّت تطبيق إيليت جراند الآن ليظهر كأيقونة على شاشة هاتفك وتتابع فرص الحالات الجديدة وحساباتك بسهولة في أي وقت.',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF164E63), height: 1.5),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF164E63), height: 1.5, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(

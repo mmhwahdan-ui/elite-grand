@@ -115,7 +115,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                           ),
                           Text(
                             'الحالة: ${widget.client.name} • الممرض الحالي: $oldNurse',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -148,7 +148,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                       ),
                       TextButton.icon(
                         icon: const Icon(Icons.edit_calendar, size: 16),
-                        label: const Text('تغيير التاريخ', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                        label: const Text('تغيير التاريخ', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
@@ -203,8 +203,8 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('أجر الأيام المنقضية: ${oldNurseElapsedEarned.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.blueGrey)),
-                          Text('المنصرف له (سلف ودفعات): ${oldNurseTotalReceived.toStringAsFixed(0)} ج.م', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.amber.shade900)),
+                          Text('أجر الأيام المنقضية: ${oldNurseElapsedEarned.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+                          Text('المنصرف له (سلف ودفعات): ${oldNurseTotalReceived.toStringAsFixed(0)} ج.م', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.amber.shade900, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       const Divider(height: 12),
@@ -248,14 +248,14 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                       border: OutlineInputBorder(),
                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
-                    hint: const Text('اختر مقدم الخدمة الجديد', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                    hint: const Text('اختر مقدم الخدمة الجديد', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                     items: nurseList.map((name) {
                       final cg = provider.findCaregiverByName(name);
                       return DropdownMenuItem(
                         value: name,
                         child: Text(
                           '$name ${cg != null ? "(" + cg.code + ")" : ""}',
-                          style: const TextStyle(fontFamily: 'Cairo'),
+                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       );
                     }).toList(),
@@ -327,7 +327,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                   children: [
                     TextButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
@@ -359,7 +359,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     final newNurse = _newNurseNameCtrl.text.trim();
     if (newNurse.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى اختيار أو إدخال اسم مقدم الخدمة الجديد البديل', style: TextStyle(fontFamily: 'Cairo'))),
+        const SnackBar(content: Text('يرجى اختيار أو إدخال اسم مقدم الخدمة الجديد البديل', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
       );
       return;
     }
@@ -385,7 +385,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
           SnackBar(
             content: Text(
               'تم تبديل مقدم الخدمة بنجاح إلى $newNurse وتحويل $transferredCount ورديات متبقية 🔄',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.amber.shade900,
             duration: const Duration(seconds: 4),
@@ -396,7 +396,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo'))),
+          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
         );
       }
     }

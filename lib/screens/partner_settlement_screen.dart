@@ -60,15 +60,15 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('اختر الشريك المستلف:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('اختر الشريك المستلف:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: selectedPartner,
                     decoration: const InputDecoration(border: OutlineInputBorder()),
                     items: const [
-                      DropdownMenuItem(value: 'wahdan', child: Text('أ/ وهدان (المدير العام - 40%)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'shimaa', child: Text('أ/ شيماء (المتابعة والتشغيل - 40%)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'zezo', child: Text('أ/ زيزو (الحسابات والمالية - 20%)', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'wahdan', child: Text('أ/ وهدان (المدير العام - 40%)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'shimaa', child: Text('أ/ شيماء (المتابعة والتشغيل - 40%)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'zezo', child: Text('أ/ زيزو (الحسابات والمالية - 20%)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (v) => setDialogState(() => selectedPartner = v ?? 'wahdan'),
                   ),
@@ -88,13 +88,13 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   const SizedBox(height: 12),
 
                   // Repayment Type
-                  const Text('نظام سداد واسترداد السلفة من الأرباح:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('نظام سداد واسترداد السلفة من الأرباح:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('دفعة واحدة من التصفية', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                          label: const Text('دفعة واحدة من التصفية', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           selected: repaymentType == 'single',
                           selectedColor: Colors.indigo.shade100,
                           onSelected: (val) {
@@ -110,7 +110,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('مقسمة على عدة أشهر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                          label: const Text('مقسمة على عدة أشهر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           selected: repaymentType == 'installments',
                           selectedColor: Colors.teal.shade100,
                           onSelected: (val) {
@@ -142,15 +142,15 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   ],
 
                   // Payment channel
-                  const Text('مصدر الصرف من الخزينة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('مصدر الصرف من الخزينة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: paymentChannel,
                     decoration: const InputDecoration(border: OutlineInputBorder()),
                     items: const [
-                      DropdownMenuItem(value: 'bank', child: Text('🏦 حساب بنكي (تحويل)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'wallet', child: Text('📱 محفظة إلكترونية (فودافون كاش / إنستاباي)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'cash', child: Text('💵 خزينة نقدية (كاش المقر)', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'bank', child: Text('🏦 حساب بنكي (تحويل)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'wallet', child: Text('📱 محفظة إلكترونية (فودافون كاش / إنستاباي)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'cash', child: Text('💵 خزينة نقدية (كاش المقر)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (v) => setDialogState(() => paymentChannel = v ?? 'bank'),
                   ),
@@ -169,7 +169,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
               ElevatedButton(
                 onPressed: () async {
                   final amount = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
@@ -177,7 +177,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
 
                   if (amount <= 0) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يرجى إدخال مبلغ سلفة صحيح', style: TextStyle(fontFamily: 'Cairo'))),
+                      const SnackBar(content: Text('يرجى إدخال مبلغ سلفة صحيح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     );
                     return;
                   }
@@ -200,7 +200,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('تم تسجيل سلفة الشريك بنجاح', style: TextStyle(fontFamily: 'Cairo')), backgroundColor: AppTheme.accent),
+                      const SnackBar(content: Text('تم تسجيل سلفة الشريك بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)), backgroundColor: AppTheme.accent),
                     );
                   }
                 },
@@ -243,7 +243,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                 children: [
                   const Text(
                     'سيتم تنفيذ تصفية أرباح هذه الدورة واستقطاع أقساط السلف المستحقة وصرف الصافي لكل شريك من الخزينة:',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                    style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
 
@@ -268,7 +268,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             alignment: Alignment.centerRight,
                             child: Text(
                               '• أمانات مستحقات التمريض: ${(calc['nurseAdvanceEscrow'] as num? ?? 0).toStringAsFixed(0)} ج.م | مكاسب خدمات مؤجلة: ${(calc['companyAdvanceMargin'] as num? ?? 0).toStringAsFixed(0)} ج.م',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B)),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
@@ -307,7 +307,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                           Expanded(
                             child: Text(
                               'تنبيه محاسبي: المنصرف للشركاء يتجاوز السيولة المتاحة بعد حجز الاحتياطي والأمانات بمقدار ${(totalDisbursed - (calc['safeTreasuryCash'] as double)).toStringAsFixed(0)} ج.م.',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.brown.shade800),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.brown.shade800, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -323,15 +323,15 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   const SizedBox(height: 14),
 
                   // Payment Channel
-                  const Text('قناة صرف الأرباح من الخزينة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('قناة صرف الأرباح من الخزينة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: paymentChannel,
                     decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
                     items: const [
-                      DropdownMenuItem(value: 'bank', child: Text('🏦 الحساب البنكي (تحويل)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'wallet', child: Text('📱 المحفظة الإلكترونية (فودافون كاش / إنستاباي)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'cash', child: Text('💵 الخزينة النقدية (كاش المقر)', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'bank', child: Text('🏦 الحساب البنكي (تحويل)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'wallet', child: Text('📱 المحفظة الإلكترونية (فودافون كاش / إنستاباي)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'cash', child: Text('💵 الخزينة النقدية (كاش المقر)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (v) => setDialogState(() => paymentChannel = v ?? 'bank'),
                   ),
@@ -348,7 +348,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
               ElevatedButton(
                 onPressed: () async {
                   await provider.executePartnerSettlement(
@@ -362,7 +362,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('تم تأكيد صرف الأرباح وتحديث الخزينة وسداد أقساط السلف بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                        content: Text('تم تأكيد صرف الأرباح وتحديث الخزينة وسداد أقساط السلف بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         backgroundColor: AppTheme.accent,
                       ),
                     );
@@ -382,7 +382,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.w500, fontFamily: 'Cairo')),
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: isBold ? FontWeight.bold : FontWeight.bold, fontFamily: 'Cairo')),
         Text(val, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo')),
       ],
     );
@@ -394,11 +394,11 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(name, style: const TextStyle(fontSize: 12, fontFamily: 'Cairo')),
+          Text(name, style: const TextStyle(fontSize: 12, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           Row(
             children: [
               if (loanDeduction > 0)
-                Text('(خصم سلفة: -${loanDeduction.toStringAsFixed(0)})  ', style: const TextStyle(fontSize: 11, color: Colors.amber, fontFamily: 'Cairo')),
+                Text('(خصم سلفة: -${loanDeduction.toStringAsFixed(0)})  ', style: const TextStyle(fontSize: 11, color: Colors.amber, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               Text('${net.toStringAsFixed(0)} ج.م', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal, fontFamily: 'Cairo')),
             ],
           ),
@@ -475,7 +475,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             ),
                             Text(
                               'الفترة المحاسبية: من ${dateFormat.format(calc['startDate'] as DateTime)} إلى ${dateFormat.format(calc['endDate'] as DateTime)}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -495,7 +495,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                           }
                         },
                         icon: const Icon(Icons.edit_calendar, size: 16),
-                        label: const Text('تغيير الشهر', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                        label: const Text('تغيير الشهر', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -522,7 +522,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('صافي أرباح الخدمات المنفذة فعلياً (أساس الاستحقاق):', style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo')),
+                        const Text('صافي أرباح الخدمات المنفذة فعلياً (أساس الاستحقاق):', style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         Row(
                           children: [
                             Text(
@@ -551,12 +551,12 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                       TextField(
                         controller: _customProfitCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(color: Colors.white, fontFamily: 'Cairo'),
+                        style: const TextStyle(color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         decoration: InputDecoration(
                           labelText: 'تحديد صافي أرباح مخصص لهذه التصفية',
-                          labelStyle: const TextStyle(color: Colors.white, fontFamily: 'Cairo', fontSize: 12),
+                          labelStyle: const TextStyle(color: Colors.white, fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                           suffixText: 'ج.م',
-                          suffixStyle: const TextStyle(color: Colors.white),
+                          suffixStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                           filled: true,
                           fillColor: Colors.white.withOpacity(0.1),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -676,7 +676,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                           Expanded(
                             child: Text(
                               'توزيع الأرباح معتمد حصرياً على الخدمات والورديات المنفذة فعلياً (${((calc['grossProfit'] ?? 0.0) as num).toStringAsFixed(0)} ج.م إيراد خدمات - ${((calc['totalExpenses'] ?? 0.0) as num).toStringAsFixed(0)} ج.م مصاريف) • مديونيات العملاء القائمة (${((calc['totalClientDebts'] ?? 0.0) as num).toStringAsFixed(0)} ج.م) بند تحصيل منفصل لا يعطل التوزيع.',
-                              style: const TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo'),
+                              style: const TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -786,7 +786,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                       OutlinedButton.icon(
                         onPressed: () => ExportService.exportPartnerLoansToExcel(provider),
                         icon: const Icon(Icons.download, size: 16, color: Colors.green),
-                        label: const Text('تصدير السلف لإكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green)),
+                        label: const Text('تصدير السلف لإكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(width: 8),
                       ElevatedButton.icon(
@@ -810,7 +810,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                         child: Center(
                           child: Text(
                             'لا توجد سلف مسجلة للشركاء حالياً',
-                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 13),
+                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                         ),
                       )
@@ -851,7 +851,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             ),
                             subtitle: Text(
                               'التاريخ: ${dateFormat.format(loan.date)} • ${loan.repaymentTypeArabic} (${loan.channelArabic}) ${loan.notes.isNotEmpty ? " • " + loan.notes : ""}',
-                              style: const TextStyle(fontSize: 11, fontFamily: 'Cairo'),
+                              style: const TextStyle(fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -860,7 +860,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text('إجمالي السلفة: ${loan.totalAmount.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                    Text('إجمالي السلفة: ${loan.totalAmount.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                     Text(
                                       'المتبقي: ${loan.remainingAmount.toStringAsFixed(0)} ج.م',
                                       style: TextStyle(
@@ -880,11 +880,11 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                                       builder: (c) => Directionality(
                                         textDirection: TextDirection.rtl,
                                         child: AlertDialog(
-                                          title: const Text('تأكيد حذف السلفة', style: TextStyle(fontFamily: 'Cairo')),
-                                          content: const Text('هل أنت متأكد من حذف سلفة هذا الشريك نهائياً؟', style: TextStyle(fontFamily: 'Cairo')),
+                                          title: const Text('تأكيد حذف السلفة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                          content: const Text('هل أنت متأكد من حذف سلفة هذا الشريك نهائياً؟', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                           actions: [
-                                            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
-                                            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف', style: TextStyle(color: Colors.red, fontFamily: 'Cairo'))),
+                                            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف', style: TextStyle(color: Colors.red, fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                           ],
                                         ),
                                       ),
@@ -923,7 +923,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
           Text(val, style: TextStyle(color: valColor, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
           if (subtext != null) ...[
             const SizedBox(height: 2),
-            Text(subtext, style: const TextStyle(color: Colors.white54, fontSize: 9, fontFamily: 'Cairo')),
+            Text(subtext, style: const TextStyle(color: Colors.white54, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ],
         ],
       ),
@@ -967,7 +967,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14, fontFamily: 'Cairo')),
-                      Text(roleTitle, style: const TextStyle(color: Colors.white, fontSize: 10, fontFamily: 'Cairo')),
+                      Text(roleTitle, style: const TextStyle(color: Colors.white, fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -1003,7 +1003,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text('تم رفع النصيب إلى 6000 ج.م كحد أدنى مضمون', style: TextStyle(fontSize: 9, color: Colors.purple, fontFamily: 'Cairo')),
+                  const Text('تم رفع النصيب إلى 6000 ج.م كحد أدنى مضمون', style: TextStyle(fontSize: 9, color: Colors.purple, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ],
 
                 // Admin deduction from other partners to support Shimaa
@@ -1038,7 +1038,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   ),
                 ] else ...[
                   const SizedBox(height: 6),
-                  const Text('لا توجد سلف مستقطعة هذا الشهر', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                  const Text('لا توجد سلف مستقطعة هذا الشهر', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ],
 
                 const Divider(height: 16),
@@ -1066,7 +1066,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
+        Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
         Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo')),
       ],
     );

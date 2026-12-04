@@ -86,7 +86,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                             ),
                             Text(
                               'تحديد بند الصرف وقناة الدفع (محفظة / بنك / كاش)',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -115,12 +115,12 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                       prefixIcon: Icon(Icons.category_outlined),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'nurse_salary', child: Text('رواتب ويوميات تمريض', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'transportation', child: Text('انتقالات ومواصلات', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'medical_supplies', child: Text('مستلزمات وأدوات طبية', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'advances', child: Text('سلف وعُهد تمريض', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'admin', child: Text('مصاريف إدارية ومقر', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'other', child: Text('مصروفات أخرى', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'nurse_salary', child: Text('رواتب ويوميات تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'transportation', child: Text('انتقالات ومواصلات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'medical_supplies', child: Text('مستلزمات وأدوات طبية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'advances', child: Text('سلف وعُهد تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'admin', child: Text('مصاريف إدارية ومقر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'other', child: Text('مصروفات أخرى', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (val) {
                       if (val != null) setState(() => _category = val);
@@ -242,11 +242,11 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                     items: [
                       const DropdownMenuItem(
                         value: null,
-                        child: Text('مصروف عام للشركة (غير مرتبط بعميل محدد)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                        child: Text('مصروف عام للشركة (غير مرتبط بعميل محدد)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                       ),
                       ...provider.clients.map((c) => DropdownMenuItem(
                             value: c,
-                            child: Text('${c.name} (${c.phone})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                            child: Text('${c.name} (${c.phone})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           )),
                     ],
                     onChanged: (val) {
@@ -285,7 +285,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                           Expanded(
                             child: Text(
                               'تاريخ الصرف: ${dateFormat.format(_expenseDate)}',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Cairo', fontSize: 13),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13),
                             ),
                           ),
                           const Icon(Icons.arrow_drop_down, color: Colors.grey),
@@ -314,7 +314,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -336,7 +336,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                                 Navigator.pop(context);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('تم تسجيل مصروف بقيمة $amount ج.م وخصمها من ${_paymentChannel == 'cash' ? 'الخزينة النقدية' : (_paymentChannel == 'wallet' ? 'المحفظة' : 'البنك')}', style: const TextStyle(fontFamily: 'Cairo')),
+                                    content: Text('تم تسجيل مصروف بقيمة $amount ج.م وخصمها من ${_paymentChannel == 'cash' ? 'الخزينة النقدية' : (_paymentChannel == 'wallet' ? 'المحفظة' : 'البنك')}', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                     backgroundColor: Colors.deepOrange,
                                   ),
                                 );

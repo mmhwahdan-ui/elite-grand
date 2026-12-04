@@ -109,7 +109,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                         ),
                         Text(
                           todayFormatted,
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -233,7 +233,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                           const SizedBox(width: 6),
                           Text(
                             '• التمريض: ${(c.nurseAssigned?.isNotEmpty == true) ? c.nurseAssigned : "غير محدد"}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155)),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                           ),
                           const Spacer(),
                           Text(
@@ -248,7 +248,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           '... وعدد ${pendingClients.length - 4} حالات أخرى',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ),
                     const SizedBox(height: 10),
@@ -363,7 +363,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
             children: [
               Text(
                 'هل أنت متأكد من تسجيل وتأكيد وردية اليوم ($todayFormatted) لعدد (${pendingClients.length}) حالات؟',
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
               Container(
@@ -382,7 +382,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                     final c = pendingClients[idx];
                     return Text(
                       '${idx + 1}. ${c.name} - تمريض: ${(c.nurseAssigned?.isNotEmpty == true) ? c.nurseAssigned : "مقدم خدمة"} (${c.dailyPrice.toStringAsFixed(0)} ج)',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                     );
                   },
                 ),
@@ -390,14 +390,14 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
               const SizedBox(height: 10),
               const Text(
                 'سيتم احتساب الإيراد ومستحق التمريض وتحديث الحسابات فوراً.',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -419,7 +419,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('تم تسجيل وتأكيد $count ورديات لليوم بنجاح ✓', style: const TextStyle(fontFamily: 'Cairo')),
+                      content: Text('تم تسجيل وتأكيد $count ورديات لليوم بنجاح ✓', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       backgroundColor: const Color(0xFF0D9488),
                     ),
                   );

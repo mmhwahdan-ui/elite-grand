@@ -61,7 +61,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                   ),
                   Text(
                     'تغيير اللوجو والاسم الظاهر في النظام والتقارير',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -125,7 +125,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                                   fontFamily: 'Cairo',
                                   fontSize: 11,
                                   color: Color(0xFFC59B6D),
-                                ),
+                                 fontWeight: FontWeight.bold,),
                               ),
                             ],
                           ),
@@ -140,12 +140,12 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                     controller: _nameController,
                     decoration: InputDecoration(
                       labelText: 'اسم الشركة / المؤسسة *',
-                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.corporate_fare_rounded, size: 20),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
                         return 'يرجى إدخال اسم الشركة';
@@ -161,12 +161,12 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                     controller: _subtitleController,
                     decoration: InputDecoration(
                       labelText: 'الوصف أو الشعار (مثال: تمريض منزلي ورعاية متكاملة)',
-                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.subtitles_outlined, size: 20),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 12),
@@ -176,7 +176,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                     controller: _logoUrlController,
                     decoration: InputDecoration(
                       labelText: 'رابط اللوجو المخصص (URL) أو اتركه فارغاً للوجو الرسمي',
-                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.image_outlined, size: 20),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -190,7 +190,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                             )
                           : null,
                     ),
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 8),
@@ -207,7 +207,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                         icon: const Icon(Icons.restore_rounded, size: 16),
                         label: const Text(
                           'استعادة الاسم واللوجو الرسمي',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -221,7 +221,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
           ),
           ElevatedButton.icon(
             onPressed: () async {
@@ -236,7 +236,7 @@ class _EditCompanyDialogState extends State<EditCompanyDialog> {
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('تم حفظ وتحديث هوية واسم الشركة بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                      content: Text('تم حفظ وتحديث هوية واسم الشركة بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       backgroundColor: AppTheme.accent,
                     ),
                   );

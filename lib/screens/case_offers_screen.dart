@@ -48,11 +48,11 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
         child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('حذف الحالة من الجروب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          content: Text('هل أنت متأكد من حذف حالة: ${offer.title} (${offer.code})؟', style: const TextStyle(fontFamily: 'Cairo')),
+          content: Text('هل أنت متأكد من حذف حالة: ${offer.title} (${offer.code})؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -60,12 +60,12 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                 await context.read<AppProvider>().deleteCaseOffer(offer.id);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('تم حذف الحالة بنجاح', style: TextStyle(fontFamily: 'Cairo')), backgroundColor: Colors.red),
+                    const SnackBar(content: Text('تم حذف الحالة بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)), backgroundColor: Colors.red),
                   );
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+              child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -121,7 +121,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('جروب الحالات والفرص الجديدة 📢', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold)),
-                  Text('عرض الحالات ومتابعة تقديم التمريض وإتمام زيزو', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0))),
+                  Text('عرض الحالات ومتابعة تقديم التمريض وإتمام زيزو', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
                 ],
               ),
             ],
@@ -178,7 +178,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                   TextField(
                     decoration: InputDecoration(
                       hintText: 'بحث بكود الحالة، المنطقة، الوصف، اسم العميل...',
-                      hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       prefixIcon: const Icon(Icons.search, size: 20),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -217,13 +217,13 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                         children: [
                           Icon(Icons.campaign_outlined, size: 64, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
-                          const Text('لا توجد حالات مسجلة حالياً تطابق البحث', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Color(0xFF334155))),
+                          const Text('لا توجد حالات مسجلة حالياً تطابق البحث', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                           const SizedBox(height: 12),
                           if (isShimaa || isManager)
                             ElevatedButton.icon(
                               onPressed: () => _showAddEditDialog(),
                               icon: const Icon(Icons.add),
-                              label: const Text('نشر أول حالة للتمريض الآن 📢', style: TextStyle(fontFamily: 'Cairo')),
+                              label: const Text('نشر أول حالة للتمريض الآن 📢', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: Colors.white),
                             ),
                         ],
@@ -262,7 +262,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(value, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B)), maxLines: 1),
+                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B), fontWeight: FontWeight.bold), maxLines: 1),
               ],
             ),
           ),
@@ -274,10 +274,10 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
   Widget _buildFilterChip(String label, String value) {
     final isSelected = _filterStatus == value;
     return ChoiceChip(
-      label: Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+      label: Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.bold)),
       selected: isSelected,
       selectedColor: AppTheme.primary.withOpacity(0.15),
-      labelStyle: TextStyle(color: isSelected ? AppTheme.primary : Colors.black87),
+      labelStyle: TextStyle(color: isSelected ? AppTheme.primary : Colors.black87, fontWeight: FontWeight.bold),
       onSelected: (_) => setState(() => _filterStatus = value),
     );
   }
@@ -356,7 +356,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                         Expanded(
                           child: Text(
                             '${offer.city} - ${offer.area}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -370,7 +370,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                     decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
                     child: Text(
                       offer.shiftTypeArabic,
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade800),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade800, fontWeight: FontWeight.bold),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -397,13 +397,13 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
             // Patient Medical Description
             Text(
               '📋 تفاصيل الحالة: ${offer.patientDescription}',
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey.shade800),
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey.shade800, fontWeight: FontWeight.bold),
             ),
             if (offer.requirements.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
                 '⚡ المتطلبات: ${offer.requirements}',
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.orange),
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.orange, fontWeight: FontWeight.bold),
               ),
             ],
             const SizedBox(height: 10),
@@ -431,7 +431,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                         if (offer.clientDailyPrice > 0)
                           Text(
                             'سعر العميل: ${offer.clientDailyPrice.toStringAsFixed(0)} ج | هامش الربح اليومي المتوقع: ${(offer.clientDailyPrice - offer.nurseDailyPrice).toStringAsFixed(0)} ج',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.brown.shade700),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.brown.shade700, fontWeight: FontWeight.bold),
                           ),
                       ],
                     ),
@@ -476,7 +476,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                       children: offer.applicants.map((app) {
                         return ActionChip(
                           avatar: const Icon(Icons.person, size: 14, color: Colors.teal),
-                          label: Text('${app.caregiverName} ${app.caregiverCode.isNotEmpty ? "(${app.caregiverCode})" : ""}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                          label: Text('${app.caregiverName} ${app.caregiverCode.isNotEmpty ? "(${app.caregiverCode})" : ""}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           backgroundColor: Colors.white,
                           side: BorderSide(color: Colors.teal.shade200),
                           tooltip: 'فتح شات خاص مع الممرض',
@@ -531,7 +531,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                     Expanded(
                       child: Text(
                         'نشرت بواسطة: ${offer.postedByUserName} • ${DateFormat('yyyy/MM/dd').format(offer.createdAt)}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

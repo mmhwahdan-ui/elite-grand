@@ -151,7 +151,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     children: [
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('صرف أجر / مستحقات', style: TextStyle(fontFamily: 'Cairo')),
+                          label: const Text('صرف أجر / مستحقات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           selected: transType == 'payout',
                           selectedColor: Colors.teal.shade200,
                           onSelected: (val) {
@@ -162,7 +162,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                       const SizedBox(width: 8),
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('سلفة تمريض', style: TextStyle(fontFamily: 'Cairo')),
+                          label: const Text('سلفة تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           selected: transType == 'advance',
                           selectedColor: Colors.amber.shade200,
                           onSelected: (val) {
@@ -185,12 +185,12 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('عام / غير محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                        child: Text('عام / غير محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                       ),
                       ...provider.clients.map((cl) {
                         return DropdownMenuItem<String?>(
                           value: cl.id,
-                          child: Text('${cl.name} (${cl.serviceTypeArabic})', style: const TextStyle(fontFamily: 'Cairo')),
+                          child: Text('${cl.name} (${cl.serviceTypeArabic})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         );
                       }),
                     ],
@@ -230,9 +230,9 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                       prefixIcon: Icon(Icons.account_balance_wallet_outlined),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'bank', child: Text('الحساب البنكي 🏦', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'wallet', child: Text('محفظة فودافون كاش / إنستاباي 📱', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'cash', child: Text('الخزينة كاش 💵', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'bank', child: Text('الحساب البنكي 🏦', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'wallet', child: Text('محفظة فودافون كاش / إنستاباي 📱', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'cash', child: Text('الخزينة كاش 💵', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (val) {
                       if (val != null) setDlgState(() => paymentChannel = val);
@@ -255,14 +255,14 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               ),
               ElevatedButton(
                 onPressed: () async {
                   final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
                   if (amt <= 0) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يرجى إدخال مبلغ صحيح', style: TextStyle(fontFamily: 'Cairo'))),
+                      const SnackBar(content: Text('يرجى إدخال مبلغ صحيح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     );
                     return;
                   }
@@ -288,7 +288,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                           transType == 'payout'
                               ? 'تم تسجيل صرف مبلغ ${amt.toStringAsFixed(0)} ج.م للممرض $nurseName بنجاح'
                               : 'تم تسجيل سلفة $nurseName بنجاح',
-                          style: const TextStyle(fontFamily: 'Cairo'),
+                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         backgroundColor: AppTheme.accent,
                       ),
@@ -366,7 +366,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                 SoundService.playWeeklySettlementSound();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('تم إطلاق إشعار صوتي عالي لتقفيل الخميس 🔔', style: TextStyle(fontFamily: 'Cairo')),
+                    content: Text('تم إطلاق إشعار صوتي عالي لتقفيل الخميس 🔔', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     duration: Duration(seconds: 2),
                   ),
                 );
@@ -543,7 +543,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                 children: [
                   // View Switcher Chips
                   ChoiceChip(
-                    label: Text('الكل (${filteredCaregivers.length + filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    label: Text('الكل (${filteredCaregivers.length + filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     selected: _viewFilter == 'all',
                     selectedColor: AppTheme.primary.withOpacity(0.15),
                     onSelected: (val) {
@@ -553,7 +553,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                   const SizedBox(width: 6),
                   ChoiceChip(
                     avatar: const Icon(Icons.healing, size: 14),
-                    label: Text('مقدمو الخدمة (${filteredCaregivers.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    label: Text('مقدمو الخدمة (${filteredCaregivers.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     selected: _viewFilter == 'caregivers',
                     selectedColor: Colors.teal.shade100,
                     onSelected: (val) {
@@ -563,7 +563,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                   const SizedBox(width: 6),
                   ChoiceChip(
                     avatar: const Icon(Icons.person, size: 14),
-                    label: Text('العملاء والحالات (${filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    label: Text('العملاء والحالات (${filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     selected: _viewFilter == 'clients',
                     selectedColor: Colors.blue.shade100,
                     onSelected: (val) {
@@ -577,7 +577,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                       controller: _searchCtrl,
                       decoration: InputDecoration(
                         hintText: 'بحث باسم الممرض، العميل، أو الحالة...',
-                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                         prefixIcon: const Icon(Icons.search, size: 18),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
@@ -669,7 +669,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
           children: [
             Icon(icon, size: 16, color: txtColor),
             const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: txtColor), textAlign: TextAlign.center, maxLines: 1),
+            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: txtColor, fontWeight: FontWeight.bold), textAlign: TextAlign.center, maxLines: 1),
             const SizedBox(height: 2),
             Text(
               value,
@@ -701,7 +701,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14, color: color)),
-                Text(subtitle, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B))),
+                Text(subtitle, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -720,7 +720,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: Center(
-        child: Text(msg, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
+        child: Text(msg, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -759,7 +759,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                                 color: Colors.blue.shade50,
                                 borderRadius: BorderRadius.circular(4),
                               ),
-                              child: Text(cg.nurseCode!, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blue.shade900)),
+                              child: Text(cg.nurseCode!, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blue.shade900, fontWeight: FontWeight.bold)),
                             ),
                           ],
                         ],
@@ -767,7 +767,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                       if (cg.clientNames.isNotEmpty)
                         Text(
                           'الحالات المنفذة: ${cg.clientNames.join("، ")}',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                         ),
                     ],
                   ),
@@ -802,7 +802,7 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     );
                   },
                   icon: const Icon(Icons.handshake_outlined, size: 16),
-                  label: const Text('سلفة 🤝', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                  label: const Text('سلفة 🤝', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                   ),
@@ -885,14 +885,14 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                             ),
                             child: Text(
                               c.settlementFrequencyArabic,
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.amber.shade900),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.amber.shade900, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
                       ),
                       Text(
                         'الممرض المسند: ${c.nurseAssigned ?? "غير محدد"} • التليفون: ${c.phone}',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -974,13 +974,13 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF334155)), textAlign: TextAlign.center, maxLines: 1),
+            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold), textAlign: TextAlign.center, maxLines: 1),
             const SizedBox(height: 2),
             Text(
               value,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+                fontWeight: isBold ? FontWeight.bold : FontWeight.bold,
                 fontFamily: 'Cairo',
                 color: color ?? Colors.black87,
               ),

@@ -91,7 +91,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                   ),
                   Text(
                     'محاكاة رصد ممرض في النطاق الجغرافي لحالة ملغاة واختبار الإنذار',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -119,7 +119,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                       Expanded(
                         child: Text(
                           'تتيح لك هذه الأداة محاكاة إشارة GPS لممرض والتحقق من كيفية التقاط الرادار للتسريب وإطلاق الإنذار وإرسال رسائل التحذير فوراً.',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -146,7 +146,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 12,
-                          fontWeight: isStopped ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: isStopped ? FontWeight.bold : FontWeight.bold,
                           color: isStopped ? Colors.red.shade800 : Colors.black87,
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -172,7 +172,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                       value: cg,
                       child: Text(
                         '${cg.name} (${cg.phone.isNotEmpty ? cg.phone : "بدون هاتف"}) - كود: ${cg.code}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                         overflow: TextOverflow.ellipsis,
                       ),
                     );
@@ -223,7 +223,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
                                     ),
                                     Text(
                                       preset['desc'] as String,
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                     ),
                                   ],
                                 ),
@@ -247,7 +247,7 @@ class _LeakageRadarTestDialogState extends State<LeakageRadarTestDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
           ),
           ElevatedButton.icon(
             onPressed: (_selectedClient == null || _selectedCaregiver == null || _isTesting)

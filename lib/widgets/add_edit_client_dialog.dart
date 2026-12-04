@@ -125,7 +125,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
               style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 11,
-                fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                fontWeight: isSel ? FontWeight.bold : FontWeight.bold,
                 color: isSel ? Colors.teal.shade900 : Colors.grey.shade800,
               ),
             ),
@@ -138,7 +138,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
   Widget _buildWeekdayToggleChip(int weekday, String label) {
     final isChecked = _activeWeekdays.contains(weekday);
     return FilterChip(
-      label: Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: isChecked ? FontWeight.bold : FontWeight.normal)),
+      label: Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: isChecked ? FontWeight.bold : FontWeight.bold)),
       selected: isChecked,
       selectedColor: Colors.teal.shade100,
       checkmarkColor: Colors.teal,
@@ -206,7 +206,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Cairo',
-                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.bold,
                     color: selected ? activeColor : Colors.grey.shade800,
                     fontSize: 12,
                   ),
@@ -259,7 +259,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                             ),
                             const Text(
                               'إدخال بيانات المريض، نوع العميل، وتفاصيل الخدمة والحسابات',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -485,7 +485,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                     fontSize: 11,
                                     color: _isCreditForClient ? Colors.green.shade800 : Colors.red.shade800,
                                     fontFamily: 'Cairo',
-                                  ),
+                                   fontWeight: FontWeight.bold,),
                                 ),
                               ],
                             ),
@@ -648,7 +648,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   ),
                                   Text(
                                     '(${clientPrice.toStringAsFixed(0)} - ${nursePrice.toStringAsFixed(0)})',
-                                    style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                                    style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -662,11 +662,11 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                               prefixIcon: Icon(Icons.schedule),
                             ),
                             items: const [
-                              DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                              DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                              DropdownMenuItem(value: 'hours12', child: Text('وردية يومية (12 ساعة)', style: TextStyle(fontFamily: 'Cairo'))),
-                              DropdownMenuItem(value: 'hours24', child: Text('إقامة كاملة (24 ساعة)', style: TextStyle(fontFamily: 'Cairo'))),
-                              DropdownMenuItem(value: 'custom', child: Text('ساعات عمل مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
+                              DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                              DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                              DropdownMenuItem(value: 'hours12', child: Text('وردية يومية (12 ساعة)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                              DropdownMenuItem(value: 'hours24', child: Text('إقامة كاملة (24 ساعة)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                              DropdownMenuItem(value: 'custom', child: Text('ساعات عمل مخصصة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                             ],
                             onChanged: (val) {
                               if (val != null) setState(() => _serviceType = val);
@@ -726,7 +726,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
                                         fontSize: 11.5,
-                                        fontWeight: _serviceScheduleType == 'all_week' ? FontWeight.bold : FontWeight.normal,
+                                        fontWeight: _serviceScheduleType == 'all_week' ? FontWeight.bold : FontWeight.bold,
                                         color: _serviceScheduleType == 'all_week' ? Colors.white : Colors.black87,
                                       ),
                                     ),
@@ -758,7 +758,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
                                         fontSize: 11.5,
-                                        fontWeight: _serviceScheduleType == 'custom_days' ? FontWeight.bold : FontWeight.normal,
+                                        fontWeight: _serviceScheduleType == 'custom_days' ? FontWeight.bold : FontWeight.bold,
                                         color: _serviceScheduleType == 'custom_days' ? Colors.white : Colors.black87,
                                       ),
                                     ),
@@ -793,7 +793,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                         style: TextStyle(
                                           fontFamily: 'Cairo',
                                           fontSize: 11,
-                                          fontWeight: _serviceScheduleType == 'all_week' ? FontWeight.bold : FontWeight.normal,
+                                          fontWeight: _serviceScheduleType == 'all_week' ? FontWeight.bold : FontWeight.bold,
                                           color: _serviceScheduleType == 'all_week' ? Colors.white : Colors.black87,
                                         ),
                                       ),
@@ -827,7 +827,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                         style: TextStyle(
                                           fontFamily: 'Cairo',
                                           fontSize: 11,
-                                          fontWeight: _serviceScheduleType == 'custom_days' ? FontWeight.bold : FontWeight.normal,
+                                          fontWeight: _serviceScheduleType == 'custom_days' ? FontWeight.bold : FontWeight.bold,
                                           color: _serviceScheduleType == 'custom_days' ? Colors.white : Colors.black87,
                                         ),
                                       ),
@@ -857,7 +857,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                           const SizedBox(height: 8),
                           const Text(
                             'حدد أيام الخدمة الفعلية بالأسبوع:',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 4),
                           Wrap(
@@ -887,7 +887,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                               style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
                             ),
                             ChoiceChip(
-                              label: const Text('تقفيل أسبوعي (كل خميس) 🔔', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                              label: const Text('تقفيل أسبوعي (كل خميس) 🔔', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                               selected: _settlementFrequency == 'weekly',
                               selectedColor: Colors.amber.shade200,
                               onSelected: (val) {
@@ -895,7 +895,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                               },
                             ),
                             ChoiceChip(
-                              label: const Text('تقفيل شهري 🗓️', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                              label: const Text('تقفيل شهري 🗓️', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                               selected: _settlementFrequency == 'monthly',
                               selectedColor: Colors.blue.shade200,
                               onSelected: (val) {
@@ -927,7 +927,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                 if (nursePrice > 0)
                                   Text(
                                     'مستحق التمريض: ${(_daysPerWeek * nursePrice).toStringAsFixed(0)} ج.م',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                                   ),
                               ],
                             ),
@@ -965,7 +965,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                             style: TextStyle(
                               fontSize: 11,
                               fontFamily: 'Cairo',
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                               color: cg != null && cg.isBlocked ? Colors.red : null,
                             ),
                           ),
@@ -1139,7 +1139,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                               const SizedBox(height: 3),
                               Text(
                                 'إجمالي ما استحقه: ${nurseEarned.toStringAsFixed(0)} ج.م | إجمالي السلف والخصومات: ${nurseAdvances.toStringAsFixed(0)} ج.م',
-                                style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF1E293B)),
+                                style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                               ),
                               const Divider(height: 12),
                               const Text(
@@ -1165,7 +1165,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   Expanded(
                                     child: ChoiceChip(
                                       label: const Center(
-                                        child: Text('مديونية عليه (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                                        child: Text('مديونية عليه (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                                       ),
                                       selected: _nurseBalanceType == 'debt',
                                       selectedColor: Colors.red.shade100,
@@ -1178,7 +1178,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   Expanded(
                                     child: ChoiceChip(
                                       label: const Center(
-                                        child: Text('خالص (0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                                        child: Text('خالص (0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                                       ),
                                       selected: _nurseBalanceType == 'zero',
                                       onSelected: (val) {
@@ -1258,7 +1258,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                           !_isLeakageMonitoringDisabled
                               ? 'يقوم الرادار بتنبيهك تلقائياً إذا تواجد أي ممرض قرب منزل هذه الحالة'
                               : 'تم إيقاف المراقبة: لن يُصدر الرادار أي إنذار لهذه الحالة',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                         secondary: Icon(
                           !_isLeakageMonitoringDisabled ? Icons.shield_rounded : Icons.block_rounded,
@@ -1280,7 +1280,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                          child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1349,7 +1349,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                   SnackBar(
                                     content: Text(
                                       isEditing ? 'تم تحديث بيانات الحالة بنجاح' : 'تم إضافة الحالة بنجاح وتسجيل الرصيد الافتتاحي',
-                                      style: const TextStyle(fontFamily: 'Cairo'),
+                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                     ),
                                     backgroundColor: AppTheme.accent,
                                   ),

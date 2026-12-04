@@ -159,7 +159,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                           style: const TextStyle(
                             fontSize: 13,
                             color: AppTheme.textSecondary,
-                          ),
+                           fontWeight: FontWeight.bold,),
                         ),
                       ],
                     ),
@@ -289,7 +289,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                             'تسجيل يوم فردي',
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: _selectedMode == 0 ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: _selectedMode == 0 ? FontWeight.bold : FontWeight.bold,
                               color: _selectedMode == 0 ? AppTheme.primaryColor : AppTheme.textSecondary,
                             ),
                           ),
@@ -320,7 +320,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                             'تسجيل باقة / عدة أيام (أسبوعي متغير)',
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: _selectedMode == 1 ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: _selectedMode == 1 ? FontWeight.bold : FontWeight.bold,
                               color: _selectedMode == 1 ? AppTheme.primaryColor : AppTheme.textSecondary,
                             ),
                           ),
@@ -365,7 +365,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                               children: [
                                 const Icon(Icons.calendar_month, color: AppTheme.primaryColor, size: 20),
                                 const SizedBox(width: 10),
-                                const Text('تاريخ اليوم / الوردية:', style: TextStyle(fontWeight: FontWeight.w600)),
+                                const Text('تاريخ اليوم / الوردية:', style: TextStyle(fontWeight: FontWeight.bold)),
                                 const Spacer(),
                                 Text(
                                   dateFormat.format(_singleDate),
@@ -427,7 +427,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            const Text('تاريخ البداية', style: TextStyle(fontSize: 11, color: Color(0xFF334155))),
+                                            const Text('تاريخ البداية', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                                             Text(
                                               dateFormat.format(_batchStartDate),
                                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
@@ -465,7 +465,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                           padding: const EdgeInsets.symmetric(horizontal: 8),
                                           child: Column(
                                             children: [
-                                              const Text('عدد الأيام', style: TextStyle(fontSize: 10, color: Color(0xFF334155))),
+                                              const Text('عدد الأيام', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                                               Text(
                                                 '$_batchDaysCount أيام',
                                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.primaryColor),
@@ -496,7 +496,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                 spacing: 8,
                                 children: [
                                   ActionChip(
-                                    label: const Text('3 أيام أسبوعياً', style: TextStyle(fontSize: 11)),
+                                    label: const Text('3 أيام أسبوعياً', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                                     onPressed: () {
                                       setState(() {
                                         _batchDaysCount = 3;
@@ -505,7 +505,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                     },
                                   ),
                                   ActionChip(
-                                    label: const Text('4 أيام أسبوعياً', style: TextStyle(fontSize: 11)),
+                                    label: const Text('4 أيام أسبوعياً', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                                     onPressed: () {
                                       setState(() {
                                         _batchDaysCount = 4;
@@ -514,7 +514,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                     },
                                   ),
                                   ActionChip(
-                                    label: const Text('5 أيام أسبوعياً', style: TextStyle(fontSize: 11)),
+                                    label: const Text('5 أيام أسبوعياً', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                                     onPressed: () {
                                       setState(() {
                                         _batchDaysCount = 5;
@@ -523,7 +523,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                     },
                                   ),
                                   ActionChip(
-                                    label: const Text('أسبوع كامل (7 أيام)', style: TextStyle(fontSize: 11)),
+                                    label: const Text('أسبوع كامل (7 أيام)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                                     onPressed: () {
                                       setState(() {
                                         _batchDaysCount = 7;
@@ -568,7 +568,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                             const SizedBox(width: 4),
                             Text(
                               'اختيار سريع من الكوادر والتمريض:',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -588,7 +588,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontFamily: 'Cairo',
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                                   color: cg != null && cg.isBlocked ? Colors.red : null,
                                 ),
                               ),
@@ -670,7 +670,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                 const SizedBox(height: 6),
                                 Text(
                                   'السعر المعتمد للممرض: ${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج.م / يوم (${matchedCaregiver.shiftPreferenceArabic})',
-                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo'),
+                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 8),
                                 if (_currentNursePrice == matchedCaregiver.dailyPrice) ...[
@@ -695,7 +695,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                 ] else ...[
                                   Text(
                                     'هل تريد تسجيل الوردية بنفس الحسابات والأسعار المسجلة له (${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج)؟',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0F172A), fontFamily: 'Cairo'),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontFamily: 'Cairo'),
                                   ),
                                   const SizedBox(height: 6),
                                   Row(
@@ -725,7 +725,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                         },
                                         child: Text(
                                           'لا، الإبقاء على سعر مخصص (${_currentNursePrice.toStringAsFixed(0)} ج)',
-                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                         ),
                                       ),
                                     ],
@@ -790,7 +790,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                         _endTime = null;
                                       });
                                     },
-                                    child: const Text('مسح الأوقات', style: TextStyle(fontSize: 11, color: Colors.red)),
+                                    child: const Text('مسح الأوقات', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold)),
                                   ),
                               ],
                             ),
@@ -825,7 +825,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                             children: [
                                               Icon(Icons.login, size: 14, color: Colors.teal),
                                               SizedBox(width: 4),
-                                              Text('وقت الاستلام', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                              Text('وقت الاستلام', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                             ],
                                           ),
                                           const SizedBox(height: 3),
@@ -871,7 +871,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                             children: [
                                               Icon(Icons.logout, size: 14, color: Colors.deepOrange),
                                               SizedBox(width: 4),
-                                              Text('وقت الإنهاء', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                              Text('وقت الإنهاء', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                             ],
                                           ),
                                           const SizedBox(height: 3),
@@ -991,11 +991,11 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                                 children: [
                                   Text(
                                     'المحسوب على العميل: ${totalClient.toStringAsFixed(0)} ج',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                   ),
                                   Text(
                                     'مستحق للممرض: ${totalNurse.toStringAsFixed(0)} ج',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.orange),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.orange),
                                   ),
                                 ],
                               ),
@@ -1134,12 +1134,12 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                 ),
                 content: Text(
                   'الممرض ($nurseName) مسجل له بالفعل وردية عمل بتاريخ (${DateFormat('yyyy/MM/dd').format(tDate)}) مع عميل آخر (${conflictDay.clientName}).\n\nهل أنت متأكد من رغبتك في تسجيل هذه الوردية للممرض مع الحالة الحالية أيضاً؟',
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.5),
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.5, fontWeight: FontWeight.bold),
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('إلغاء وتعديل الممرض', style: TextStyle(fontFamily: 'Cairo')),
+                    child: const Text('إلغاء وتعديل الممرض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                   ),
                   ElevatedButton(
                     onPressed: () => Navigator.pop(ctx, true),

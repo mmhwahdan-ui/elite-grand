@@ -97,7 +97,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                           ),
                           Text(
                             'بناءً على طلب العميل لمَد فترة الرعاية',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -126,7 +126,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                         children: [
                           Text(
                             'تاريخ البدء: ${widget.client.startDate != null ? dateFormat.format(widget.client.startDate!) : '-'}',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                           const Spacer(),
                           Text(
@@ -140,7 +140,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                       const SizedBox(height: 4),
                       Text(
                         'الأيام المنقضية حتى الآن: $servedSoFar يوم',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -193,7 +193,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontFamily: 'Cairo',
-                                    fontWeight: !_makeOpenEnded ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: !_makeOpenEnded ? FontWeight.bold : FontWeight.bold,
                                     color: !_makeOpenEnded ? Colors.indigo : Colors.grey.shade700,
                                   ),
                                 ),
@@ -239,7 +239,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontFamily: 'Cairo',
-                                    fontWeight: _makeOpenEnded ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: _makeOpenEnded ? FontWeight.bold : FontWeight.bold,
                                     color: _makeOpenEnded ? Colors.teal : Colors.grey.shade700,
                                   ),
                                 ),
@@ -287,7 +287,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                               children: [
                                 const Text(
                                   'تاريخ نهاية الخدمة الجديد بعد التمديد:',
-                                  style: TextStyle(fontSize: 11, color: Colors.blueGrey, fontFamily: 'Cairo'),
+                                  style: TextStyle(fontSize: 11, color: Colors.blueGrey, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 Text(
                                   dateFormat.format(_newEndDate),
@@ -309,7 +309,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                     runSpacing: 6,
                     children: [
                       ActionChip(
-                        label: const Text('+ 3 أيام', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                        label: const Text('+ 3 أيام', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         onPressed: () {
                           setState(() {
                             final base = widget.client.endDate ?? DateTime.now();
@@ -318,7 +318,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                         },
                       ),
                       ActionChip(
-                        label: const Text('+ 7 أيام (أسبوع)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                        label: const Text('+ 7 أيام (أسبوع)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         onPressed: () {
                           setState(() {
                             final base = widget.client.endDate ?? DateTime.now();
@@ -327,7 +327,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                         },
                       ),
                       ActionChip(
-                        label: const Text('+ 14 يوم (أسبوعين)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                        label: const Text('+ 14 يوم (أسبوعين)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         onPressed: () {
                           setState(() {
                             final base = widget.client.endDate ?? DateTime.now();
@@ -336,7 +336,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                         },
                       ),
                       ActionChip(
-                        label: const Text('+ 30 يوم (شهر)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                        label: const Text('+ 30 يوم (شهر)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         onPressed: () {
                           setState(() {
                             final base = widget.client.endDate ?? DateTime.now();
@@ -386,7 +386,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                         Expanded(
                           child: Text(
                             'سيتم فتح مدة الخدمة لتكون مستمرة بدون تاريخ نهاية محدد. سيواصل النظام احتساب الأيام آلياً يوماً بيوم حتى يطلب العميل إنهاء الخدمة.',
-                            style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF134E4A), height: 1.4),
+                            style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF134E4A), height: 1.4, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -414,7 +414,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                        child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -436,7 +436,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
                                   _makeOpenEnded
                                       ? 'تم فتح مدة الخدمة لتكون مستمرة بنجاح'
                                       : 'تم تمديد الخدمة بنجاح حتى ${dateFormat.format(_newEndDate)}',
-                                  style: const TextStyle(fontFamily: 'Cairo'),
+                                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 backgroundColor: Colors.indigo,
                               ),

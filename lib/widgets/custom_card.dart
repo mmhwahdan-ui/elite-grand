@@ -56,7 +56,7 @@ class StatCard extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.bold,
                       color: Color(0xFF1E293B),
                       fontFamily: 'Cairo',
                     ),
@@ -83,7 +83,7 @@ class StatCard extends StatelessWidget {
                   fontSize: 11,
                   color: Color(0xFF334155),
                   fontFamily: 'Cairo',
-                ),
+                 fontWeight: FontWeight.bold,),
               ),
             ],
           ],

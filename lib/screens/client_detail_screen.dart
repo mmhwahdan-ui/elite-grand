@@ -31,7 +31,7 @@ class ClientDetailScreen extends StatelessWidget {
     if (clientIndex == -1) {
       return const Scaffold(
         body: Center(
-          child: Text('الحالة غير موجودة أو تم حذفها', style: TextStyle(fontFamily: 'Cairo')),
+          child: Text('الحالة غير موجودة أو تم حذفها', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
         ),
       );
     }
@@ -97,14 +97,14 @@ class ClientDetailScreen extends StatelessWidget {
                       title: const Text('تأكيد الحذف النهائي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       content: Text(
                         'هل أنت متأكد من حذف ملف "${client.name}" وجميع سجلاته وحساباته نهائياً من السيستم؟',
-                        style: const TextStyle(fontFamily: 'Cairo'),
+                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                         ElevatedButton(
                           onPressed: () => Navigator.pop(ctx, true),
                           style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                          child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+                          child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
@@ -115,7 +115,7 @@ class ClientDetailScreen extends StatelessWidget {
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('تم حذف ملف "${client.name}" نهائياً من السيستم', style: const TextStyle(fontFamily: 'Cairo')),
+                          content: Text('تم حذف ملف "${client.name}" نهائياً من السيستم', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           backgroundColor: Colors.red.shade700,
                         ),
                       );
@@ -155,7 +155,7 @@ class ClientDetailScreen extends StatelessWidget {
                             if (client.terminationReason != null)
                               Text(
                                 'السبب: ${client.terminationReason}',
-                                style: const TextStyle(fontSize: 12, color: AppTheme.redDebt, fontFamily: 'Cairo'),
+                                style: const TextStyle(fontSize: 12, color: AppTheme.redDebt, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                               ),
                           ],
                         ),
@@ -195,7 +195,7 @@ class ClientDetailScreen extends StatelessWidget {
                                     const SizedBox(width: 4),
                                     Text(
                                       client.phone,
-                                      style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.accent),
+                                      style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.accent),
                                     ),
                                   ],
                                 ),
@@ -237,7 +237,7 @@ class ClientDetailScreen extends StatelessWidget {
                           Expanded(
                             child: Text(
                               'العنوان: ${client.address}',
-                              style: const TextStyle(fontSize: 13, fontFamily: 'Cairo', height: 1.4),
+                              style: const TextStyle(fontSize: 13, fontFamily: 'Cairo', height: 1.4, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -252,7 +252,7 @@ class ClientDetailScreen extends StatelessWidget {
                           Expanded(
                             child: Text(
                               'الحالة الصحية: ${client.healthCondition}',
-                              style: const TextStyle(fontSize: 13, fontFamily: 'Cairo', height: 1.4, fontWeight: FontWeight.w600),
+                              style: const TextStyle(fontSize: 13, fontFamily: 'Cairo', height: 1.4, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -396,7 +396,7 @@ class ClientDetailScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'ملاحظات: ${client.notes}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
@@ -433,7 +433,7 @@ class ClientDetailScreen extends StatelessWidget {
                                 );
                               },
                               icon: const Icon(Icons.price_change_outlined, size: 18),
-                              label: const Text('تعديل السعر واليومية', style: TextStyle(fontFamily: 'Cairo')),
+                              label: const Text('تعديل السعر واليومية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                             ),
                         ],
                       ),
@@ -712,7 +712,7 @@ class ClientDetailScreen extends StatelessWidget {
                                   );
                                 },
                                 icon: const Icon(Icons.flash_on, size: 16),
-                                label: const Text('تفعيل الأسبوع ⚡', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                label: const Text('تفعيل الأسبوع ⚡', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.deepPurple,
                                   foregroundColor: Colors.white,
@@ -727,7 +727,7 @@ class ClientDetailScreen extends StatelessWidget {
                                   );
                                 },
                                 icon: const Icon(Icons.add_circle_outline, size: 16),
-                                label: const Text('تسجيل ورديات / أيام', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                label: const Text('تسجيل ورديات / أيام', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppTheme.primary,
                                   foregroundColor: Colors.white,
@@ -800,7 +800,7 @@ class ClientDetailScreen extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   'يتم احتساب أيام الخدمة لهذه الحالة تلقائياً وفق التقويم (${client.servedDays} يوم).\nإذا كان العميل يحتاج أياماً متغيرة (مثل 4 أيام في أسبوع و 5 أيام في أسبوع آخر) أو تمريض متغير، اضغط على زر "تسجيل ورديات / أيام" أعلاه لتحديد الأيام بدقة.',
-                                  style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF78350F), fontFamily: 'Cairo'),
+                                  style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF78350F), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
@@ -942,12 +942,12 @@ class ClientDetailScreen extends StatelessWidget {
                                         children: [
                                           Text(
                                             'سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.blueGrey, fontFamily: 'Cairo'),
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo'),
                                           ),
                                           const SizedBox(width: 12),
                                           Text(
                                             'يومية الممرض: ${day.nursePrice.toStringAsFixed(0)} ج.م',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.orange, fontFamily: 'Cairo'),
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Cairo'),
                                           ),
                                           const SizedBox(width: 12),
                                           Text(
@@ -965,7 +965,7 @@ class ClientDetailScreen extends StatelessWidget {
                                         const SizedBox(height: 2),
                                         Text(
                                           'ملاحظة: ${day.notes}',
-                                          style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                          style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ],
@@ -995,14 +995,14 @@ class ClientDetailScreen extends StatelessWidget {
                                           title: const Text('تأكيد حذف اليومية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                           content: Text(
                                             'هل تريد حذف سجل وردية يوم ${dateFormat.format(day.date)} الخاصة بالممرض "${day.nurseName}"؟',
-                                            style: const TextStyle(fontFamily: 'Cairo'),
+                                            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                           ),
                                           actions: [
                                             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
                                             ElevatedButton(
                                               onPressed: () => Navigator.pop(ctx, true),
                                               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                              child: const Text('حذف', style: TextStyle(color: Colors.white)),
+                                              child: const Text('حذف', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                                             ),
                                           ],
                                         ),
@@ -1049,7 +1049,7 @@ class ClientDetailScreen extends StatelessWidget {
                                 );
                               },
                               icon: const Icon(Icons.add, size: 16),
-                              label: const Text('تسجيل تحصيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                              label: const Text('تسجيل تحصيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppTheme.accent,
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1064,7 +1064,7 @@ class ClientDetailScreen extends StatelessWidget {
                           child: Center(
                             child: Text(
                               'لا توجد دفعات مسجلة لهذا العميل حتى الآن',
-                              style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ),
                         )
@@ -1113,11 +1113,11 @@ class ClientDetailScreen extends StatelessWidget {
                                         if (p.notes.isNotEmpty)
                                           Text(
                                             p.notes,
-                                            style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                                            style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                           ),
                                         Text(
                                           'التاريخ: ${dateFormat.format(p.paymentDate)} | المستلم: ${p.receivedBy}',
-                                          style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                          style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),
@@ -1150,7 +1150,7 @@ class ClientDetailScreen extends StatelessWidget {
                           );
                         },
                         icon: const Icon(Icons.play_arrow),
-                        label: const Text('بدء الخدمة الآن', style: TextStyle(fontFamily: 'Cairo')),
+                        label: const Text('بدء الخدمة الآن', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.accent,
                           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1168,7 +1168,7 @@ class ClientDetailScreen extends StatelessWidget {
                           );
                         },
                         icon: const Icon(Icons.update),
-                        label: const Text('تمديد / فتح المدة', style: TextStyle(fontFamily: 'Cairo')),
+                        label: const Text('تمديد / فتح المدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.indigo,
                           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1189,7 +1189,7 @@ class ClientDetailScreen extends StatelessWidget {
                           );
                         },
                         icon: const Icon(Icons.stop_circle_outlined),
-                        label: const Text('إنهاء الخدمة لتعثر', style: TextStyle(fontFamily: 'Cairo')),
+                        label: const Text('إنهاء الخدمة لتعثر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.redDebt,
                           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1224,7 +1224,7 @@ class ClientDetailScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 10, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                  style: TextStyle(fontSize: 10, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1250,7 +1250,7 @@ class ClientDetailScreen extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.bold,
               color: const Color(0xFF475569),
               fontFamily: 'Cairo',
             ),
@@ -1260,7 +1260,7 @@ class ClientDetailScreen extends StatelessWidget {
           value,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.bold,
             color: color ?? const Color(0xFF0F172A),
             fontFamily: 'Cairo',
           ),

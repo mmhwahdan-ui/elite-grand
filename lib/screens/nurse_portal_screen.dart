@@ -211,20 +211,20 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               ),
               ElevatedButton(
                 onPressed: () async {
                   final newPass = passCtrl.text.trim();
                   if (newPass.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يرجى إدخال كلمة المرور الجديدة', style: TextStyle(fontFamily: 'Cairo'))),
+                      const SnackBar(content: Text('يرجى إدخال كلمة المرور الجديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     );
                     return;
                   }
                   if (newPass != confirmCtrl.text.trim()) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('كلمتا المرور غير متطابقتين', style: TextStyle(fontFamily: 'Cairo'))),
+                      const SnackBar(content: Text('كلمتا المرور غير متطابقتين', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     );
                     return;
                   }
@@ -235,7 +235,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('تم تغيير كلمة المرور بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                          content: Text('تم تغيير كلمة المرور بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           backgroundColor: Colors.green,
                         ),
                       );
@@ -243,7 +243,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
-                child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+                child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -316,7 +316,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         ),
                         Text(
                           'للحالة: ${client.name}',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -377,7 +377,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                     fontFamily: 'Cairo',
                                     fontSize: 10,
                                     color: currentLocation != null ? Colors.green.shade800 : Colors.grey.shade700,
-                                  ),
+                                   fontWeight: FontWeight.bold,),
                                 ),
                               ],
                             ),
@@ -416,12 +416,12 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         side: BorderSide(color: Colors.grey.shade300),
                       ),
                       leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
-                      title: const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                      title: const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                       subtitle: Text(
                         DateFormat('yyyy/MM/dd').format(selectedDate),
                         style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
                       ),
-                      trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary)),
+                      trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary, fontWeight: FontWeight.bold)),
                       onTap: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -445,11 +445,11 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                        DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                        DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                        DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                        DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
+                        DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                        DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                        DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                        DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                        DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -533,7 +533,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           Expanded(
                             child: Text(
                               'يوميتك المستحقة: ${(client.nurseDailyPrice > 0 ? client.nurseDailyPrice : caregiver.dailyPrice).toStringAsFixed(0)} ج.م تضاف فوراً لرصيدك.',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade900),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade900, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -545,7 +545,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               actions: [
                 TextButton(
                   onPressed: isSaving ? null : () => Navigator.pop(ctx),
-                  child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                  child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
                 ElevatedButton.icon(
                   onPressed: isSaving
@@ -571,7 +571,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                               Navigator.pop(ctx);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('تم تسجيل حضور الوردية وتوثيق موقعك الجغرافي بنجاح 📍', style: TextStyle(fontFamily: 'Cairo')),
+                                  content: Text('تم تسجيل حضور الوردية وتوثيق موقعك الجغرافي بنجاح 📍', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                   backgroundColor: Colors.green,
                                 ),
                               );
@@ -580,7 +580,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             setDlgState(() => isSaving = false);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo')),
+                                content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -656,7 +656,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         ),
                         Text(
                           'للحالة: ${shift.clientName}',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -686,7 +686,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           const SizedBox(height: 2),
                           Text(
                             'وقت الحضور المسجل: ${shift.startTime?.isNotEmpty == true ? shift.startTime! : "مسجل"}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal, fontWeight: FontWeight.bold),
                           ),
                           if (shift.hasGpsCheckIn)
                             const Text(
@@ -746,7 +746,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                     fontFamily: 'Cairo',
                                     fontSize: 10,
                                     color: currentLocation != null ? Colors.green.shade800 : Colors.grey.shade700,
-                                  ),
+                                   fontWeight: FontWeight.bold,),
                                 ),
                               ],
                             ),
@@ -795,7 +795,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               actions: [
                 TextButton(
                   onPressed: isSaving ? null : () => Navigator.pop(ctx),
-                  child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                  child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
                 ElevatedButton.icon(
                   onPressed: isSaving
@@ -820,7 +820,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                               Navigator.pop(ctx);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('تم توثيق الانصراف وتسليم الوردية بنجاح 🏁', style: TextStyle(fontFamily: 'Cairo')),
+                                  content: Text('تم توثيق الانصراف وتسليم الوردية بنجاح 🏁', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                   backgroundColor: Colors.green,
                                 ),
                               );
@@ -829,7 +829,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             setDlgState(() => isSaving = false);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo')),
+                                content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: Colors.red,
                               ),
                             );
@@ -926,7 +926,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       caregiver?.code.isNotEmpty == true ? 'الكود: ${caregiver!.code}' : 'طاقم التمريض المنزلي',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10.5, color: Color(0xFFE2E8F0), fontFamily: 'Cairo'),
+                      style: const TextStyle(fontSize: 10.5, color: Color(0xFFE2E8F0), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -1097,7 +1097,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       children: [
                         Icon(Icons.assignment_outlined, color: Colors.indigo, size: 18),
                         SizedBox(width: 8),
-                        Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo')),
+                        Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -1108,7 +1108,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         children: [
                           Icon(Icons.install_mobile_rounded, color: Color(0xFF0F766E), size: 18),
                           SizedBox(width: 8),
-                          Text('تثبيت التطبيق على الموبايل 📲', style: TextStyle(fontFamily: 'Cairo')),
+                          Text('تثبيت التطبيق على الموبايل 📲', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -1118,7 +1118,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       children: [
                         Icon(Icons.play_circle_fill_rounded, color: Color(0xFFD97706), size: 18),
                         SizedBox(width: 8),
-                        Text('فيديو شرح التطبيق 🎥', style: TextStyle(fontFamily: 'Cairo')),
+                        Text('فيديو شرح التطبيق 🎥', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -1130,7 +1130,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     children: [
                       Icon(Icons.lock_outline, color: Colors.blue, size: 18),
                       SizedBox(width: 8),
-                      Text('تغيير كلمة المرور', style: TextStyle(fontFamily: 'Cairo')),
+                      Text('تغيير كلمة المرور', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -1140,7 +1140,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     children: [
                       Icon(Icons.logout, color: Colors.red, size: 18),
                       SizedBox(width: 8),
-                      Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Cairo', color: Colors.red)),
+                      Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Cairo', color: Colors.red, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -1158,7 +1158,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             labelColor: AppTheme.accentBright,
             unselectedLabelColor: Color(0xFFE2E8F0),
             labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
-            unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+            unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
             tabs: [
               Tab(
                 icon: Badge(
@@ -1262,7 +1262,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     const Expanded(
                       child: Text(
                         '💡 لم يتم تفعيل الـ GPS بعد. يُرجى السماح للمتصفح بالوصول لموقعك لتوثيق حضورك للإدارة بدقة.',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.bold),
                       ),
                     ),
                     TextButton.icon(
@@ -1490,7 +1490,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155))),
+                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                 Text(
                   val,
                   style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: isHighlighted ? color : const Color(0xFF0F172A)),
@@ -1539,7 +1539,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     ),
                     Text(
                       'الحالات المعروضة محدثة لحظياً مع يوميتك المحددة. إذا ناسبتك الحالة اضغط (أنا موافق) لبدء المحادثة مع أ/ شيماء.',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade800),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey.shade800, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -1559,7 +1559,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   const SizedBox(height: 12),
                   const Text('لا توجد حالات جديدة معروضة حالياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
                   const SizedBox(height: 4),
-                  const Text('سيصلك إشعار فوري عند قيام الإدارة بنشر أي فرصة أو وردية جديدة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155))),
+                  const Text('سيصلك إشعار فوري عند قيام الإدارة بنشر أي فرصة أو وردية جديدة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -1604,7 +1604,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         ),
                         Text(
                           DateFormat('yyyy/MM/dd').format(offer.createdAt),
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -1642,7 +1642,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
                             child: Text(
                               offer.shiftTypeArabic,
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade800),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade800, fontWeight: FontWeight.bold),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -1672,7 +1672,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     // Medical details
                     Text(
                       '📋 الحالة المرضية: ${offer.patientDescription}',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey.shade800, height: 1.4),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey.shade800, height: 1.4, fontWeight: FontWeight.bold),
                     ),
                     if (offer.requirements.isNotEmpty) ...[
                       const SizedBox(height: 6),
@@ -1705,7 +1705,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             ElevatedButton.icon(
                               onPressed: () => _tabController.animateTo(1),
                               icon: const Icon(Icons.chat, size: 14),
-                              label: const Text('شات أ/ شيماء', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                              label: const Text('شات أ/ شيماء', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.teal,
                                 foregroundColor: Colors.white,
@@ -1771,8 +1771,8 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('• المنطقة: ${offer.city} - ${offer.area}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
-                        Text('• نوع الوردية: ${offer.shiftTypeArabic}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                        Text('• المنطقة: ${offer.city} - ${offer.area}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                        Text('• نوع الوردية: ${offer.shiftTypeArabic}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                         Text('• اليومية المحددة: ${offer.nurseDailyPrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal)),
                       ],
                     ),
@@ -1793,7 +1793,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             actions: [
               TextButton(
                 onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               ),
               ElevatedButton.icon(
                 onPressed: isSubmitting
@@ -1812,7 +1812,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                               const SnackBar(
                                 content: Text(
                                   'تم إرسال موافقتك ورسالتك بنجاح إلى أ/ شيماء على الخاص 💬',
-                                  style: TextStyle(fontFamily: 'Cairo'),
+                                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 backgroundColor: Colors.green,
                               ),
@@ -1822,7 +1822,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           setDlgState(() => isSubmitting = false);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('$e', style: const TextStyle(fontFamily: 'Cairo')),
+                              content: Text('$e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               backgroundColor: Colors.red,
                             ),
                           );
@@ -1902,7 +1902,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       const SizedBox(height: 4),
                       const Text(
                         'اكتب رسالتك لـ أ/ شيماء أو قدم على أي حالة وسيبدأ الشات تلقائياً',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -1984,7 +1984,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                   fontSize: 9,
                                   color: isMe ? Colors.white70 : Colors.grey.shade500,
                                   fontFamily: 'Cairo',
-                                ),
+                                 fontWeight: FontWeight.bold,),
                               ),
                             ),
                           ],
@@ -2006,7 +2006,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   controller: _chatTextCtrl,
                   decoration: const InputDecoration(
                     hintText: 'اكتب رسالتك لـ أ/ شيماء والإدارة...',
-                    hintStyle: TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                    hintStyle: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                     border: OutlineInputBorder(),
                     contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
@@ -2082,7 +2082,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   const Text(
                     'لا توجد حالة نشطة مسندة إليك في الوقت الحالي. عندما تقوم الإدارة بإسناد حالة جديدة لك، ستظهر جميع بيانات المريض ومكان العمل هنا فوراً.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -2157,7 +2157,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       const SizedBox(height: 4),
                       Text(
                         'نوع الخدمة: ${_formatServiceType(client.serviceType)} • تاريخ البدء: ${client.startDate != null ? DateFormat('yyyy/MM/dd').format(client.startDate!) : "محدد"}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFCBD5E1)),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFCBD5E1), fontWeight: FontWeight.bold),
                       ),
                       if (todayShift != null) ...[
                         const SizedBox(height: 6),
@@ -2232,7 +2232,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         onTap: caregiver != null ? () => _showRecordShiftDialog(context, provider, client, caregiver) : null,
                         child: const Text(
                           '+ تسجيل وردية إضافية',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -2266,7 +2266,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         onTap: caregiver != null ? () => _showRecordShiftDialog(context, provider, client, caregiver) : null,
                         child: const Text(
                           '+ تسجيل وردية أخرى',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -2320,7 +2320,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: client.phone));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('تم نسخ رقم الهاتف', style: TextStyle(fontFamily: 'Cairo'))),
+                              const SnackBar(content: Text('تم نسخ رقم الهاتف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                             );
                           },
                         )
@@ -2340,7 +2340,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: client.address));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('تم نسخ العنوان', style: TextStyle(fontFamily: 'Cairo'))),
+                              const SnackBar(content: Text('تم نسخ العنوان', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                             );
                           },
                         )
@@ -2426,7 +2426,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       SizedBox(height: 2),
                       Text(
                         'طبقاً للسياسة المالية للشركة، أسعار التعاقد والمطالبات المالية مع العميل خاصة بإدارة الشركة فقط ولا تظهر لمقدم الخدمة. يظهر في حسابك فقط يوميتك ومستحقاتك المعتمدة وسلفك.',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E40AF)),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E40AF), fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -2465,7 +2465,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               children: [
                 const Text(
                   'صافي الرصيد المستحق لك طرف الشركة',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white),
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -2478,21 +2478,21 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   children: [
                     Column(
                       children: [
-                        const Text('إجمالي المكتسب', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
+                        const Text('إجمالي المكتسب', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                         Text('${totalEarned.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
                       ],
                     ),
                     Container(height: 30, width: 1, color: Colors.white24),
                     Column(
                       children: [
-                        const Text('المنصرف والسلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
+                        const Text('المنصرف والسلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                         Text('${totalReceived.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold, color: Colors.amberAccent)),
                       ],
                     ),
                     Container(height: 30, width: 1, color: Colors.white24),
                     Column(
                       children: [
-                        const Text('عدد الورديات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
+                        const Text('عدد الورديات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                         Text('${shifts.length} وردية', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
                       ],
                     ),
@@ -2529,7 +2529,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     ),
                     Text(
                       '${shifts.length} وردية مسجلة',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -2538,7 +2538,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
                     child: Center(
-                      child: Text('لا توجد ورديات مسجلة حتى الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                      child: Text('لا توجد ورديات مسجلة حتى الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ] else ...[
@@ -2571,7 +2571,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                 color: Colors.grey.shade100,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text(s.shiftTypeArabic, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey)),
+                              child: Text(s.shiftTypeArabic, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                             ),
                             if (s.hasGpsCheckIn)
                               Container(
@@ -2612,11 +2612,11 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('الحالة: ${s.clientName}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155))),
+                            Text('الحالة: ${s.clientName}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                             if (s.timeRangeDisplay.isNotEmpty)
-                              Text(s.timeRangeDisplay, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.indigo)),
+                              Text(s.timeRangeDisplay, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.indigo, fontWeight: FontWeight.bold)),
                             if (s.notes.isNotEmpty)
-                              Text('ملاحظات: ${s.notes}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey)),
+                              Text('ملاحظات: ${s.notes}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                           ],
                         ),
                         trailing: Text(
@@ -2658,7 +2658,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     ),
                     Text(
                       '${transactions.length} عمليات مسجلة',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -2667,7 +2667,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
                     child: Center(
-                      child: Text('لا توجد سلف أو دفعات مسجلة لك حتى الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                      child: Text('لا توجد سلف أو دفعات مسجلة لك حتى الآن', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ] else ...[
@@ -2704,13 +2704,13 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             const SizedBox(width: 8),
                             Text(
                               DateFormat('yyyy/MM/dd').format(t.date),
-                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
                         subtitle: Text(
                           'طريقة الصرف: ${t.channelArabic}${t.notes.isNotEmpty ? " • " + t.notes : ""}',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                         ),
                         trailing: Text(
                           '-${t.amount.toStringAsFixed(0)} ج',
@@ -2737,7 +2737,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   Widget _buildNurseProfileTab(CaregiverModel? caregiver, List<ClientModel> allClients) {
     if (caregiver == null) {
       return const Center(
-        child: Text('بيانات الملف غير متوفرة', style: TextStyle(fontFamily: 'Cairo')),
+        child: Text('بيانات الملف غير متوفرة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
       );
     }
 
@@ -2768,7 +2768,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 ),
                 Text(
                   caregiver.qualification.isNotEmpty ? caregiver.qualification : 'طاقم تمريض ورعاية صحية',
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -2849,14 +2849,14 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 14),
                     child: Center(
-                      child: Text('لا يوجد سجل حالات سابقة مسجلة', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                      child: Text('لا يوجد سجل حالات سابقة مسجلة', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ] else ...[
                   ...caregiver.pastClients.map((clientName) => ListTile(
                         dense: true,
                         leading: const Icon(Icons.check_circle_outline, color: Colors.teal, size: 18),
-                        title: Text(clientName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w600)),
+                        title: Text(clientName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                       )),
                   ...allClients.map((c) => ListTile(
                         dense: true,
@@ -2864,7 +2864,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         title: Text('الحالة: ${c.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                         subtitle: Text(
                           'تاريخ البدء: ${c.startDate != null ? DateFormat('yyyy/MM/dd').format(c.startDate!) : "محدد"} • الحالة: ${_formatClientStatus(c.status)}',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       )),
                 ],
@@ -2891,10 +2891,10 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155))),
+              Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
               Text(
                 val,
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
               ),
             ],
           ),
@@ -3011,7 +3011,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     const SizedBox(height: 2),
                     Text(
                       'أحدث بند: "${instructions.first.title}"',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -3127,7 +3127,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               fontSize: 12,
               color: Color(0xFFCBD5E1),
               height: 1.6,
-            ),
+             fontWeight: FontWeight.bold,),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
@@ -3152,11 +3152,11 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     ],
                   ),
                   SizedBox(height: 8),
-                  Text('1️⃣ اسحب شاشة هاتفك من الأعلى وتأكد من تشغيل أيقونة "الموقع / Location / GPS".', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0))),
+                  Text('1️⃣ اسحب شاشة هاتفك من الأعلى وتأكد من تشغيل أيقونة "الموقع / Location / GPS".', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
                   SizedBox(height: 4),
-                  Text('2️⃣ اضغط على زر "تفعيل الـ GPS والسماح بالوصول للموقع" بالأسفل.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0))),
+                  Text('2️⃣ اضغط على زر "تفعيل الـ GPS والسماح بالوصول للموقع" بالأسفل.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
                   SizedBox(height: 4),
-                  Text('3️⃣ عندما يسألك المتصفح: "هل تسمح بالوصول لموقعك؟" اختر (سماح / Allow).', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0))),
+                  Text('3️⃣ عندما يسألك المتصفح: "هل تسمح بالوصول لموقعك؟" اختر (سماح / Allow).', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -3207,7 +3207,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 }
               },
               icon: const Icon(Icons.logout, size: 16, color: Colors.grey),
-              label: const Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
+              label: const Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFF475569)),
                 padding: const EdgeInsets.symmetric(vertical: 12),

@@ -41,7 +41,7 @@ class UsersPermissionsScreen extends StatelessWidget {
                         ),
                         Text(
                           'تخصيص وتوزيع الصلاحيات واستعراض كلمات المرور لجميع الحسابات',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -108,7 +108,7 @@ class UsersPermissionsScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     color: user.isNurse ? Colors.teal.shade800 : Colors.blueGrey,
-                    fontWeight: user.isNurse ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: user.isNurse ? FontWeight.bold : FontWeight.bold,
                     fontFamily: 'Cairo',
                   ),
                 ),
@@ -120,7 +120,7 @@ class UsersPermissionsScreen extends StatelessWidget {
             children: [
               Text(
                 user.roleTitle,
-                style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
               // Password Display Badge for Wahdan / Manager
@@ -129,7 +129,7 @@ class UsersPermissionsScreen extends StatelessWidget {
                   Clipboard.setData(ClipboardData(text: user.password));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('تم نسخ كلمة مرور @${user.username} بنجاح (${user.password})', style: const TextStyle(fontFamily: 'Cairo')),
+                      content: Text('تم نسخ كلمة مرور @${user.username} بنجاح (${user.password})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       backgroundColor: Colors.teal,
                       duration: const Duration(seconds: 2),
                     ),
@@ -194,7 +194,7 @@ class UsersPermissionsScreen extends StatelessWidget {
                       padding: EdgeInsets.all(8.0),
                       child: Text(
                         'حساب المدير العام يمتلك كافة صلاحيات النظام افتراضياً ويستطيع الاطلاع والتعديل على أي بيان.',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppTheme.primary),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppTheme.primary, fontWeight: FontWeight.bold),
                       ),
                     )
                   : Column(
@@ -298,11 +298,11 @@ class UsersPermissionsScreen extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         title: Text(
           title,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Cairo'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
         ),
         subtitle: Text(
           subtitle,
-          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
         ),
         value: value,
         activeColor: AppTheme.accent,
@@ -351,7 +351,7 @@ class UsersPermissionsScreen extends StatelessWidget {
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
               ElevatedButton.icon(
                 onPressed: () async {
                   final newPass = passController.text.trim();
@@ -361,7 +361,7 @@ class UsersPermissionsScreen extends StatelessWidget {
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('تم تحديث كلمة المرور لحساب @${user.username} بنجاح ومزامنتها سحابياً', style: const TextStyle(fontFamily: 'Cairo')),
+                          content: Text('تم تحديث كلمة المرور لحساب @${user.username} بنجاح ومزامنتها سحابياً', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           backgroundColor: Colors.teal,
                         ),
                       );
@@ -389,7 +389,7 @@ class UsersPermissionsScreen extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('تعديل مسمى @${user.username}', style: const TextStyle(fontFamily: 'Cairo')),
+          title: Text('تعديل مسمى @${user.username}', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

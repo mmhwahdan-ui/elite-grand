@@ -417,8 +417,25 @@ class AppProvider extends ChangeNotifier {
     return _expenses.fold(0.0, (sum, e) => sum + e.amount);
   }
 
-  /// Net Profit based on accrued billing
-  double get netAccruedProfit => totalAccruedRevenues - totalExpenses;
+  static bool isNonOperatingExpenseCategory(String category) {
+    final cat = category.toLowerCase().trim();
+    return cat == 'partner_loan' ||
+        cat == 'partner_settlement' ||
+        cat == 'nurse_dues' ||
+        cat == 'nurse_advance' ||
+        cat == 'nurse_salary' ||
+        cat == 'advances';
+  }
+
+  /// إجمالي المصروفات التشغيلية والإدارية الفعلية (بعد استبعاد أجور وسلف التمريض وسلف وتوزيعات الشركاء لمنع الخصم المزدوج)
+  double get totalOperatingExpenses {
+    return _expenses
+        .where((e) => !isNonOperatingExpenseCategory(e.category))
+        .fold(0.0, (sum, e) => sum + e.amount);
+  }
+
+  /// صافي الربح التشغيلي الحقيقي = (إيرادات العملاء - مستحقات التمريض) - المصروفات التشغيلية فقط
+  double get netAccruedProfit => totalCompanyGrossProfit - totalOperatingExpenses;
 
   /// Net Cash Flow based on actual collected payments
   double get netCashFlow => totalPaymentsCollected - totalExpenses;
@@ -543,9 +560,8 @@ class AppProvider extends ChangeNotifier {
 
         final curDayNorm = DateTime(currentDay.year, currentDay.month, currentDay.day);
         if (!curDayNorm.isBefore(cStartDay) && !curDayNorm.isAfter(cEndDay)) {
-          if (client.status == 'active' ||
-              client.status == 'ready_to_start' ||
-              client.status == 'completed') {
+          if ((client.status == 'active' || client.status == 'completed') &&
+              client.isActiveOnWeekday(curDayNorm.weekday)) {
             revenues += client.dailyPrice;
             nurseCosts += client.nurseDailyPrice;
             shiftsCount++;
@@ -557,18 +573,10 @@ class AppProvider extends ChangeNotifier {
 
     final grossProfit = revenues - nurseCosts;
 
-    // 3. حساب المصروفات التشغيلية الحقيقية خلال الفترة
-    // نستثني سلف الشركاء وتوزيع الأرباح، ونستثني صرف مستحقات وسلف التمريض
-    // لأن أجور التمريض محسوبة بالفعل ومخصومة ضمن (nurseCosts)، واحتساب صرفها هنا يؤدي لخصم التمريض مرتين!
+    // 3. حساب المصروفات التشغيلية الحقيقية خلال الفترة (باستخدام القاعدة الموحدة لمنع الخصم المزدوج)
     double expenses = 0.0;
     for (final exp in _expenses) {
-      final cat = exp.category.toLowerCase().trim();
-      if (cat == 'partner_loan' ||
-          cat == 'partner_settlement' ||
-          cat == 'nurse_dues' ||
-          cat == 'nurse_advance' ||
-          cat == 'nurse_salary' ||
-          cat == 'advances') {
+      if (isNonOperatingExpenseCategory(exp.category)) {
         continue;
       }
 
@@ -2410,10 +2418,12 @@ class AppProvider extends ChangeNotifier {
     if (!canEditAnyData) return;
     String targetTitle = 'مصروف';
     double targetAmount = 0.0;
+    String targetCategory = '';
     for (final e in _expenses) {
       if (e.id == expenseId) {
         targetTitle = e.title;
         targetAmount = e.amount;
+        targetCategory = e.category.toLowerCase().trim();
         break;
       }
     }
@@ -2421,6 +2431,25 @@ class AppProvider extends ChangeNotifier {
       _deletedIds.add(expenseId);
     }
     _expenses.removeWhere((e) => e.id == expenseId);
+
+    // إذا كان المصروف مرتبطاً بمعاملة ممرض أو سلفة شريك، نحذف السجل المرتبط أيضاً للحفاظ على تطابق الحسابات
+    if (expenseId.startsWith('exp_')) {
+      final suffix = expenseId.substring(4);
+      if (targetCategory == 'nurse_advance' || targetCategory == 'nurse_dues') {
+        final ntrId = 'ntr_$suffix';
+        if (_nurseTransactions.any((t) => t.id == ntrId)) {
+          _nurseTransactions.removeWhere((t) => t.id == ntrId);
+          if (!_deletedIds.contains(ntrId)) _deletedIds.add(ntrId);
+        }
+      } else if (targetCategory == 'partner_loan') {
+        final loanId = 'loan_$suffix';
+        if (_partnerLoans.any((l) => l.id == loanId)) {
+          _partnerLoans.removeWhere((l) => l.id == loanId);
+          if (!_deletedIds.contains(loanId)) _deletedIds.add(loanId);
+        }
+      }
+    }
+
     await _logAction(
       title: 'حذف مصروف',
       description: 'تم حذف مصروف: $targetTitle بقيمة ${targetAmount.toStringAsFixed(0)} ج.م',
@@ -2446,16 +2475,7 @@ class AppProvider extends ChangeNotifier {
         description: 'تم تعديل صلاحيات المستخدم: ${_users[index].displayName}',
         actionType: 'user_permissions',
       );
-      await cloudSyncService.pushData(
-        clients: _clients,
-        payments: _payments,
-        expenses: _expenses,
-        serviceDays: _serviceDays,
-        users: _users,
-        notifications: _notifications,
-        deletedIds: _deletedIds,
-        openingBalances: _openingBalances,
-      );
+      await _persistAndSync();
       notifyListeners();
     }
   }
@@ -3289,6 +3309,16 @@ class AppProvider extends ChangeNotifier {
     final elapsedShifts = getNurseElapsedShifts(nurseName, asOfDate: asOfDate);
     double earned = elapsedShifts.fold(0.0, (sum, d) => sum + d.nursePrice);
 
+    // احتساب الحالات المسندة للممرض التي لم تُسجل وردياتها يدوياً في جدول الأيام بعد
+    for (final c in _clients) {
+      if (isNurseNameMatch(c.nurseAssigned, nurseName)) {
+        final hasLogged = _serviceDays.any((d) => d.clientId == c.id);
+        if (!hasLogged) {
+          earned += getClientNurseCost(c);
+        }
+      }
+    }
+
     final cg = findCaregiverByName(nurseName);
     if (cg != null && cg.openingBalance > 0) {
       earned += cg.openingBalance;
@@ -3308,13 +3338,20 @@ class AppProvider extends ChangeNotifier {
     final cutoff = asOfDate ?? DateTime.now();
     final cutoffNorm = DateTime(cutoff.year, cutoff.month, cutoff.day);
 
-    final elapsedDays = _serviceDays.where((d) {
-      if (d.clientId != clientId) return false;
-      final dNorm = DateTime(d.date.year, d.date.month, d.date.day);
-      return !dNorm.isAfter(cutoffNorm);
-    });
+    final allClientDays = _serviceDays.where((d) => d.clientId == clientId).toList();
+    if (allClientDays.isNotEmpty) {
+      final elapsedDays = allClientDays.where((d) {
+        final dNorm = DateTime(d.date.year, d.date.month, d.date.day);
+        return !dNorm.isAfter(cutoffNorm);
+      });
+      return elapsedDays.fold(0.0, (sum, d) => sum + d.clientPrice);
+    }
 
-    return elapsedDays.fold(0.0, (sum, d) => sum + d.clientPrice);
+    final clientMatch = _clients.where((c) => c.id == clientId).firstOrNull;
+    if (clientMatch != null) {
+      return clientMatch.totalServiceCost;
+    }
+    return 0.0;
   }
 
   /// رصيد العميل عن الأيام المنقضية حتى تاريخ اليوم
@@ -3978,8 +4015,10 @@ class AppProvider extends ChangeNotifier {
 
       grossProfit = periodDays.fold(0.0, (s, d) => s + d.companyDayProfit);
 
-      // If active clients have dates in this cycle not individually logged in _serviceDays, calculate from executed duration
+      // If active/completed clients have dates in this cycle not individually logged in _serviceDays, calculate from executed duration
       for (var c in _clients) {
+        if (c.status != 'active' && c.status != 'completed') continue;
+        if (c.dailyPrice <= 0) continue;
         final clientLogged = periodDays.where((d) => d.clientId == c.id);
         if (clientLogged.isEmpty && c.startDate != null) {
           final cStart = DateTime(c.startDate!.year, c.startDate!.month, c.startDate!.day);
@@ -3998,10 +4037,9 @@ class AppProvider extends ChangeNotifier {
         }
       }
 
-      // 2. Period operating expenses (excluding partner payouts/loans)
+      // 2. Period operating expenses (excluding partner payouts/loans AND nurse payouts/advances to prevent double deduction!)
       final periodExpenses = _expenses.where((e) =>
-          e.category != 'partner_loan' &&
-          e.category != 'partner_settlement' &&
+          !isNonOperatingExpenseCategory(e.category) &&
           e.expenseDate.isAfter(startDate.subtract(const Duration(seconds: 1))) &&
           e.expenseDate.isBefore(endDate.add(const Duration(seconds: 1))));
 

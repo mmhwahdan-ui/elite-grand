@@ -233,7 +233,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                               fontFamily: 'Cairo',
                               fontSize: 12,
                               color: AppTheme.textSecondary,
-                            ),
+                             fontWeight: FontWeight.bold,),
                           ),
                         ],
                       ),
@@ -262,7 +262,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                       ),
                       TextButton.icon(
                         icon: const Icon(Icons.edit_calendar, size: 16),
-                        label: const Text('تغيير الأسبوع', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                        label: const Text('تغيير الأسبوع', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
@@ -350,7 +350,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                           Expanded(
                             child: ChoiceChip(
                               label: const Center(
-                                child: Text('رصيد دائن (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                child: Text('رصيد دائن (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                               selected: _clientBalanceType == 'credit',
                               selectedColor: Colors.green.shade100,
@@ -363,7 +363,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                           Expanded(
                             child: ChoiceChip(
                               label: const Center(
-                                child: Text('خالص (0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                child: Text('خالص (0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                               selected: _clientBalanceType == 'zero',
                               onSelected: (val) {
@@ -421,7 +421,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                           color: isSelected ? Colors.deepPurple.shade900 : Colors.black87,
                         ),
                       ),
@@ -496,11 +496,11 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                       border: OutlineInputBorder(),
                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
-                    hint: const Text('اختر من قائمة التمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                    hint: const Text('اختر من قائمة التمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                     items: nurseList.map((name) {
                       return DropdownMenuItem(
                         value: name,
-                        child: Text(name, style: const TextStyle(fontFamily: 'Cairo')),
+                        child: Text(name, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       );
                     }).toList(),
                     onChanged: (val) {
@@ -635,7 +635,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                               ),
                               Text(
                                 'مكتسب: ${nurseEarned.toStringAsFixed(0)} | سلف: ${nurseAdvances.toStringAsFixed(0)}',
-                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF1E293B)),
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -666,7 +666,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                             Expanded(
                               child: ChoiceChip(
                                 label: const Center(
-                                  child: Text('مديونية عليه (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                  child: Text('مديونية عليه (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                 ),
                                 selected: _nurseBalanceType == 'debt',
                                 selectedColor: Colors.red.shade100,
@@ -679,7 +679,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                             Expanded(
                               child: ChoiceChip(
                                 label: const Center(
-                                  child: Text('خالص (0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                  child: Text('خالص (0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                 ),
                                 selected: _nurseBalanceType == 'zero',
                                 onSelected: (val) {
@@ -730,7 +730,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('عدد الأيام المحددة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('عدد الأيام المحددة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           Text(
                             '$selectedCount يوم',
                             style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13, color: Colors.deepPurple),
@@ -741,7 +741,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('إجمالي تكلفة العميل للأسبوع:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('إجمالي تكلفة العميل للأسبوع:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           Text(
                             '${totalClientCost.toStringAsFixed(0)} ج.م',
                             style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13),
@@ -752,7 +752,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('إجمالي مستحقات التمريض للأسبوع:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('إجمالي مستحقات التمريض للأسبوع:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           Text(
                             '${totalNurseCost.toStringAsFixed(0)} ج.م',
                             style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal),
@@ -792,7 +792,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
                   children: [
                     TextButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
@@ -827,14 +827,14 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
 
     if (_selectedDayIndices.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى تحديد يوم واحد على الأقل لتفعيل الخدمة', style: TextStyle(fontFamily: 'Cairo'))),
+        const SnackBar(content: Text('يرجى تحديد يوم واحد على الأقل لتفعيل الخدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
       );
       return;
     }
 
     if (clientPrice <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى إدخال سعر العميل اليومي بشكل صحيح', style: TextStyle(fontFamily: 'Cairo'))),
+        const SnackBar(content: Text('يرجى إدخال سعر العميل اليومي بشكل صحيح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
       );
       return;
     }
@@ -872,7 +872,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
           SnackBar(
             content: Text(
               'تم تفعيل $activatedCount ورديات أسبوعية بنجاح للعميل ${widget.client.name} ⚡',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.deepPurple,
             duration: const Duration(seconds: 3),
@@ -883,7 +883,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo'))),
+          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
         );
       }
     }

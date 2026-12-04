@@ -141,7 +141,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
     if (_isBlocked && _blockReasonController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('يرجى توضيح نوع المشكلة وسبب الحظر', style: TextStyle(fontFamily: 'Cairo')),
+          content: Text('يرجى توضيح نوع المشكلة وسبب الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -168,7 +168,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
               SnackBar(
                 content: Text(
                   'الكود ($code) مستخدم بالفعل لمقدم الخدمة: ${duplicateCodeCg.name}. يرجى اختيار كود آخر غير مكرر.',
-                  style: const TextStyle(fontFamily: 'Cairo'),
+                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                 ),
                 backgroundColor: Colors.redAccent,
               ),
@@ -312,7 +312,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
               widget.caregiver == null
                   ? 'تمت إضافة مقدم الخدمة بنجاح إلى قاعدة البيانات'
                   : 'تم تحديث بيانات مقدم الخدمة بنجاح',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: AppTheme.accent,
           ),
@@ -322,7 +322,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('حدث خطأ أثناء الحفظ: $e', style: const TextStyle(fontFamily: 'Cairo')),
+            content: Text('حدث خطأ أثناء الحفظ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             backgroundColor: Colors.redAccent,
           ),
         );
@@ -404,7 +404,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                           isEdit
                               ? 'تعديل السجل الكامل للكوادر التمريضية والطبية'
                               : 'تسجيل بيانات التمريض والمواصفات ونظام العمل والأسعار',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -731,7 +731,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                       ),
                                       Text(
                                         'تظهر شارة خضراء واسم الحالة بجوار اسمه في كل القوائم',
-                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                       ),
                                     ],
                                   ),
@@ -756,7 +756,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                               if (activeClientList.isNotEmpty) ...[
                                 const Text(
                                   'اختر الحالة النشطة التي يعمل بها حالياً:',
-                                  style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF334155)),
+                                  style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 6),
                                 Wrap(
@@ -765,7 +765,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                   children: activeClientList.map((cl) {
                                     final isSelected = _currentClientController.text.trim() == cl.name.trim();
                                     return ChoiceChip(
-                                      label: Text(cl.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                      label: Text(cl.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                       selected: isSelected,
                                       selectedColor: Colors.green.shade100,
                                       onSelected: (selected) {
@@ -827,7 +827,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                             const SizedBox(height: 8),
                             const Text(
                               'أسماء العملاء الذين اشتغل معهم سابقاً:',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                             ),
                             const SizedBox(height: 6),
                             if (_pastClients.isNotEmpty)
@@ -836,7 +836,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                 runSpacing: 4,
                                 children: _pastClients.map((clientName) {
                                   return Chip(
-                                    label: Text(clientName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                    label: Text(clientName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                     backgroundColor: Colors.white,
                                     deleteIcon: const Icon(Icons.close, size: 14),
                                     onDeleted: () {
@@ -856,7 +856,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                     controller: _newPastClientController,
                                     decoration: InputDecoration(
                                       hintText: 'إضافة اسم عميل اشتغل معه...',
-                                      hintStyle: const TextStyle(fontSize: 12, fontFamily: 'Cairo'),
+                                      hintStyle: const TextStyle(fontSize: 12, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                                       filled: true,
                                       fillColor: Colors.white,
@@ -869,7 +869,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                 ElevatedButton.icon(
                                   onPressed: _addPastClient,
                                   icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('إضافة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                  label: const Text('إضافة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.blue,
                                     foregroundColor: Colors.white,
@@ -916,7 +916,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                       ),
                                       Text(
                                         'يمنع إسناده للحالات ويعطي تحذيراً فورياً عند اختياره',
-                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                       ),
                                     ],
                                   ),
@@ -935,7 +935,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                               // Fast common problem chips
                               const Text(
                                 'أسباب شائعة للمشكلة:',
-                                style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF334155)),
+                                style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 6),
                               Wrap(
@@ -950,7 +950,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                   'عدم التزام بمواعيد التسليم',
                                 ].map((reason) {
                                   return ActionChip(
-                                    label: Text(reason, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                    label: Text(reason, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                     backgroundColor: Colors.red.shade100,
                                     onPressed: () {
                                       setState(() {
@@ -1014,7 +1014,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                       ),
                                       Text(
                                         'يسمح له بالدخول لمتابعة حالته فقط وحساباته دون رؤية أسعار وتعاملات العميل',
-                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                       ),
                                     ],
                                   ),
@@ -1051,7 +1051,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                         labelText: 'كود مقدم الخدمة للدخول (Code) *',
                                         prefixIcon: const Icon(Icons.badge_outlined, color: Colors.teal),
                                         helperText: 'الدخول يتم بالكود فقط',
-                                        helperStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.teal),
+                                        helperStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.teal, fontWeight: FontWeight.bold),
                                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                         filled: true,
                                         fillColor: Colors.white,
@@ -1115,7 +1115,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                    child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(

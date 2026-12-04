@@ -93,7 +93,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('أيام العمل المسجلة: $days يوم', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                              Text('أيام العمل المسجلة: $days يوم', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                               Text('إجمالي الأجر المستحق: ${earned.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal)),
                             ],
                           ),
@@ -151,7 +151,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     'يقوم النظام بحذف قيود المصروفات المترتبة على سلف ودفعات هذا الممرض، فتعود المبالغ المنصرفة تلقائياً إلى رصيد الخزينة/البنك كسيولة متاحة.',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -197,7 +197,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     'تبقى المصروفات مقيدة في الخزينة والبنك لأنها صُرفت بالفعل في الواقع ولا يمكن استردادها، ويتم فقط تصفير وإلغاء حساب الممرض وسجلاته من كشف التمريض.',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -217,7 +217,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                           'تصفير الرصيد الافتتاحي لمقدم الخدمة (${caregiver.openingBalance.toStringAsFixed(0)} ج.م)',
                           style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                         ),
-                        subtitle: const Text('إلغاء أي مستحقات سابقة أو مديونيات افتتاحية مرحلة عليه', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155))),
+                        subtitle: const Text('إلغاء أي مستحقات سابقة أو مديونيات افتتاحية مرحلة عليه', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                         value: resetOpeningBalance,
                         activeColor: Colors.red,
                         onChanged: (v) => setDialogState(() => resetOpeningBalance = v ?? false),
@@ -231,7 +231,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         'فك ارتباط مقدم الخدمة بالحالات المعين بها حالياً',
                         style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       ),
-                      subtitle: const Text('إلغاء إسناد الممرض من بطاقات العملاء ليتسنى إسناد ممرض بديل', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155))),
+                      subtitle: const Text('إلغاء إسناد الممرض من بطاقات العملاء ليتسنى إسناد ممرض بديل', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                       value: unassignFromClients,
                       activeColor: Colors.red,
                       onChanged: (v) => setDialogState(() => unassignFromClients = v ?? false),
@@ -243,7 +243,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
             actions: [
               TextButton(
                 onPressed: isProcessing ? null : () => Navigator.pop(dialogCtx),
-                child: const Text('إلغاء التراجع', style: TextStyle(fontFamily: 'Cairo')),
+                child: const Text('إلغاء التراجع', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               ),
               ElevatedButton.icon(
                 onPressed: isProcessing
@@ -265,7 +265,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   (refundToTreasury
                                       ? 'تم رد ${totalDisbursed.toStringAsFixed(0)} ج.م إلى رصيد الخزينة/البنك'
                                       : 'تم الإبقاء على الخصم في الخزينة دون رد'),
-                              style: const TextStyle(fontFamily: 'Cairo'),
+                              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                             backgroundColor: Colors.teal.shade800,
                           ),
@@ -336,7 +336,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                     children: [
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('سلفة تمريض', style: TextStyle(fontFamily: 'Cairo')),
+                          label: const Text('سلفة تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           selected: transType == 'advance',
                           selectedColor: Colors.amber.shade200,
                           onSelected: (val) {
@@ -347,7 +347,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ChoiceChip(
-                          label: const Text('صرف أجر / مستحقات', style: TextStyle(fontFamily: 'Cairo')),
+                          label: const Text('صرف أجر / مستحقات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                           selected: transType == 'payout',
                           selectedColor: Colors.teal.shade200,
                           onSelected: (val) {
@@ -360,7 +360,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                   const SizedBox(height: 16),
 
                   // Nurse selection
-                  const Text('اسم الممرض / الممرضة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('اسم الممرض / الممرضة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   if (nurseNames.isNotEmpty) ...[
                     DropdownButtonFormField<String>(
@@ -369,11 +369,11 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
-                      hint: const Text('اختر من قائمة التمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                      hint: const Text('اختر من قائمة التمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                       items: nurseNames.map((name) {
                         return DropdownMenuItem(
                           value: name,
-                          child: Text(name, style: const TextStyle(fontFamily: 'Cairo')),
+                          child: Text(name, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         );
                       }).toList(),
                       onChanged: (val) {
@@ -418,7 +418,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                   const SizedBox(height: 12),
 
                   // Registered Client Selection
-                  const Text('العميل المسجل في النظام المرتبط بالصرف:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('العميل المسجل في النظام المرتبط بالصرف:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String?>(
                     value: selectedClientId,
@@ -427,16 +427,16 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       prefixIcon: Icon(Icons.person_pin_outlined),
                     ),
-                    hint: const Text('اختر العميل لضبط الحسابات تلقائياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                    hint: const Text('اختر العميل لضبط الحسابات تلقائياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('عام / غير مرتبط بعميل محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+                        child: Text('عام / غير مرتبط بعميل محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                       ),
                       ...provider.clients.map((cl) {
                         return DropdownMenuItem<String?>(
                           value: cl.id,
-                          child: Text('${cl.name} (${cl.serviceTypeArabic})', style: const TextStyle(fontFamily: 'Cairo')),
+                          child: Text('${cl.name} (${cl.serviceTypeArabic})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         );
                       }),
                     ],
@@ -468,7 +468,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                   const SizedBox(height: 12),
 
                   // Payment Channel
-                  const Text('طريقة الصرف من الخزينة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo')),
+                  const Text('طريقة الصرف من الخزينة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: paymentChannel,
@@ -477,9 +477,9 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'bank', child: Text('🏦 حساب بنكي (تحويل)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'wallet', child: Text('📱 محفظة إلكترونية (فودافون كاش / إنستاباي)', style: TextStyle(fontFamily: 'Cairo'))),
-                      DropdownMenuItem(value: 'cash', child: Text('💵 خزينة نقدية (كاش المقر / عهدة)', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'bank', child: Text('🏦 حساب بنكي (تحويل)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'wallet', child: Text('📱 محفظة إلكترونية (فودافون كاش / إنستاباي)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'cash', child: Text('💵 خزينة نقدية (كاش المقر / عهدة)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (v) => setDialogState(() => paymentChannel = v ?? 'bank'),
                   ),
@@ -491,10 +491,10 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                     leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
                     title: Text(
                       'التاريخ: ${DateFormat('yyyy/MM/dd').format(selectedDate)}',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                     trailing: TextButton(
-                      child: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       onPressed: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -531,7 +531,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
             ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               ),
               ElevatedButton(
                 onPressed: () async {
@@ -540,13 +540,13 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
 
                   if (nurse.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يرجى تحديد أو كتابة اسم الممرض', style: TextStyle(fontFamily: 'Cairo'))),
+                      const SnackBar(content: Text('يرجى تحديد أو كتابة اسم الممرض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     );
                     return;
                   }
                   if (amount <= 0) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يرجى كتابة مبلغ صحيح أكبر من الصفر', style: TextStyle(fontFamily: 'Cairo'))),
+                      const SnackBar(content: Text('يرجى كتابة مبلغ صحيح أكبر من الصفر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     );
                     return;
                   }
@@ -568,7 +568,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                       SnackBar(
                         content: Text(
                           transType == 'advance' ? 'تم تسجيل سلفة الممرض بنجاح' : 'تم تسجيل صرف الأجر والمستحقات بنجاح',
-                          style: const TextStyle(fontFamily: 'Cairo'),
+                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         backgroundColor: AppTheme.accent,
                       ),
@@ -657,7 +657,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   caregiver != null && caregiver.phone.isNotEmpty
                                       ? 'تليفون: ${caregiver.phone}${caregiver.currentClientName != null ? " • الحالة المكلف بها: " + caregiver.currentClientName! : ""}'
                                       : 'كشف حساب تفصيلي - ورديات وسلف ومستحقات',
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 if (caregiver != null && caregiver.hasLocation) ...[
                                   const SizedBox(height: 4),
@@ -813,7 +813,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   if (caregiver.currentClientName != null && caregiver.currentClientName!.isNotEmpty)
                                     Text(
                                       'عن الخدمة المنفذة للحالة: ${caregiver.currentClientName!}',
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                                     ),
                                 ],
                               ),
@@ -926,7 +926,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                             ],
                                           ),
                                           const SizedBox(height: 4),
-                                          Text('مستحق للممرض عن المنقضي: ' + elapsedEarned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey)),
+                                          Text('مستحق للممرض عن المنقضي: ' + elapsedEarned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                                           Text(
                                             elapsedRemaining >= 0
                                                 ? 'صافي المستحق له عند التبديل/الوقف الآن: ' + elapsedRemaining.toStringAsFixed(0) + ' ج.م'
@@ -967,7 +967,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                             ],
                                           ),
                                           const SizedBox(height: 4),
-                                          Text('إجمالي مستحق الممرض للأسبوع: ' + earned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey)),
+                                          Text('إجمالي مستحق الممرض للأسبوع: ' + earned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                                           Text(
                                             remaining >= 0
                                                 ? 'باقي للممرض بنهاية الأسبوع: ' + remaining.toStringAsFixed(0) + ' ج.م'
@@ -1014,7 +1014,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                             _showAddTransactionDialog(context, defaultNurseName: nurseName, defaultType: 'advance');
                           },
                           icon: const Icon(Icons.add, size: 16),
-                          label: const Text('تسجيل سلفة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('تسجيل سلفة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800, foregroundColor: Colors.white),
                         ),
                         const SizedBox(width: 8),
@@ -1023,7 +1023,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                             _showAddTransactionDialog(context, defaultNurseName: nurseName, defaultType: 'payout');
                           },
                           icon: const Icon(Icons.payments, size: 16),
-                          label: const Text('صرف دفعة مستحقات', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          label: const Text('صرف دفعة مستحقات', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accent, foregroundColor: Colors.white),
                         ),
                         const SizedBox(width: 8),
@@ -1042,7 +1042,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                             ExportService.exportSingleNurseStatementToExcel(provider, nurseName);
                           },
                           icon: const Icon(Icons.download, size: 16, color: Colors.green),
-                          label: const Text('تصدير إكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green)),
+                          label: const Text('تصدير إكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
@@ -1069,7 +1069,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                 children: [
                                   // Tab 1: Shifts
                                   shifts.isEmpty
-                                      ? const Center(child: Text('لا توجد ورديات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo')))
+                                      ? const Center(child: Text('لا توجد ورديات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)))
                                       : ListView.builder(
                                           itemCount: shifts.length,
                                           itemBuilder: (ctx, idx) {
@@ -1089,7 +1089,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                                 subtitle: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    Text('التاريخ: ' + dateFormat.format(s.date) + (s.timeRangeDisplay.isNotEmpty ? ' • ' + s.timeRangeDisplay : '') + (s.notes.isNotEmpty ? ' • ' + s.notes : ''), style: const TextStyle(fontSize: 11, fontFamily: 'Cairo')),
+                                                    Text('التاريخ: ' + dateFormat.format(s.date) + (s.timeRangeDisplay.isNotEmpty ? ' • ' + s.timeRangeDisplay : '') + (s.notes.isNotEmpty ? ' • ' + s.notes : ''), style: const TextStyle(fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                     if (s.hasGpsCheckIn || s.hasGpsCheckOut) ...[
                                                       const SizedBox(height: 4),
                                                       Wrap(
@@ -1186,7 +1186,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
 
                                   // Tab 2: Transactions (Advances & Payouts)
                                   transactions.isEmpty
-                                      ? const Center(child: Text('لا توجد سلف أو مدفوعات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo')))
+                                      ? const Center(child: Text('لا توجد سلف أو مدفوعات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)))
                                       : ListView.builder(
                                           itemCount: transactions.length,
                                           itemBuilder: (ctx, idx) {
@@ -1219,7 +1219,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                                     Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                       decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(4)),
-                                                      child: Text(t.channelArabic, style: const TextStyle(fontSize: 10, fontFamily: 'Cairo')),
+                                                      child: Text(t.channelArabic, style: const TextStyle(fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                     ),
                                                     if (t.clientName != null && t.clientName!.trim().isNotEmpty)
                                                       Container(
@@ -1233,7 +1233,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                                       ),
                                                   ],
                                                 ),
-                                                subtitle: Text('التاريخ: ${dateFormat.format(t.date)} ${t.notes.isNotEmpty ? " • " + t.notes : ""}', style: const TextStyle(fontSize: 11, fontFamily: 'Cairo')),
+                                                subtitle: Text('التاريخ: ${dateFormat.format(t.date)} ${t.notes.isNotEmpty ? " • " + t.notes : ""}', style: const TextStyle(fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                 trailing: Row(
                                                   mainAxisSize: MainAxisSize.min,
                                                   children: [
@@ -1249,11 +1249,11 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                                           builder: (c) => Directionality(
                                                             textDirection: TextDirection.rtl,
                                                             child: AlertDialog(
-                                                              title: const Text('تأكيد الحذف', style: TextStyle(fontFamily: 'Cairo')),
-                                                              content: const Text('هل أنت متأكد من حذف هذه المعاملة؟', style: TextStyle(fontFamily: 'Cairo')),
+                                                              title: const Text('تأكيد الحذف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                              content: const Text('هل أنت متأكد من حذف هذه المعاملة؟', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                               actions: [
-                                                                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
-                                                                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف', style: TextStyle(color: Colors.red, fontFamily: 'Cairo'))),
+                                                                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                                                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف', style: TextStyle(color: Colors.red, fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                                               ],
                                                             ),
                                                           ),
@@ -1299,7 +1299,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(height: 4),
-            Text(title, style: TextStyle(fontSize: 10, color: Color(0xFF1E293B), fontFamily: 'Cairo'), textAlign: TextAlign.center),
+            Text(title, style: TextStyle(fontSize: 10, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold), textAlign: TextAlign.center),
             const SizedBox(height: 2),
             Text(val, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo'), textAlign: TextAlign.center),
           ],
@@ -1384,7 +1384,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                       controller: _searchCtrl,
                       decoration: InputDecoration(
                         hintText: 'بحث باسم الممرض أو الممرضة...',
-                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                         prefixIcon: const Icon(Icons.search),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
@@ -1485,9 +1485,9 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         children: [
                           Icon(Icons.person_off_outlined, size: 60, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
-                          const Text('لا يوجد ممرضين مسجلين مطابقين للبحث', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14)),
+                          const Text('لا يوجد ممرضين مسجلين مطابقين للبحث', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
-                          const Text('يتم إدراج الممرضين تلقائياً بمجرد تسجيل ورديات عمل لهم أو تسجيل سلف', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('يتم إدراج الممرضين تلقائياً بمجرد تسجيل ورديات عمل لهم أو تسجيل سلف', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     )
@@ -1532,18 +1532,18 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                              Container(
                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
-                                               child: Text('$days يوم عمل', style: TextStyle(color: Colors.blue.shade900, fontSize: 11, fontFamily: 'Cairo')),
+                                               child: Text('$days يوم عمل', style: TextStyle(color: Colors.blue.shade900, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                              ),
                                              Container(
                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                decoration: BoxDecoration(color: Colors.teal.shade50, borderRadius: BorderRadius.circular(4)),
-                                               child: Text('المستحق: ' + earned.toStringAsFixed(0) + ' ج.م', style: TextStyle(color: Colors.teal.shade900, fontSize: 11, fontFamily: 'Cairo')),
+                                               child: Text('المستحق: ' + earned.toStringAsFixed(0) + ' ج.م', style: TextStyle(color: Colors.teal.shade900, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                              ),
                                              if (advances > 0)
                                                Container(
                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                  decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(4)),
-                                                 child: Text('سلف: ' + advances.toStringAsFixed(0) + ' ج.م', style: TextStyle(color: Colors.amber.shade900, fontSize: 11, fontFamily: 'Cairo')),
+                                                 child: Text('سلف: ' + advances.toStringAsFixed(0) + ' ج.م', style: TextStyle(color: Colors.amber.shade900, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                ),
                                              if (provider.findCaregiverByName(nurse) != null && provider.findCaregiverByName(nurse)!.openingBalance != 0.0)
                                                Container(
@@ -1581,7 +1581,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                                              SnackBar(
                                                                content: Text(
                                                                  'لم يقم مقدم الخدمة (${cgItem.name}) بتسجيل حضوره بالـ GPS عبر هاتفه حتى الآن',
-                                                                 style: const TextStyle(fontFamily: 'Cairo'),
+                                                                 style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                                                ),
                                                                backgroundColor: Colors.blueGrey,
                                                              ),
@@ -1652,7 +1652,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      const Text('باقي المستحق له', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                                      const Text('باقي المستحق له', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                       Text(
                                         '${remaining.toStringAsFixed(0)} ج.م',
                                         style: TextStyle(
@@ -1709,7 +1709,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                           children: [
                                             Icon(Icons.visibility_outlined, size: 18, color: Colors.blue),
                                             SizedBox(width: 8),
-                                            Text('عرض كشف الحساب 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                            Text('عرض كشف الحساب 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                           ],
                                         ),
                                       ),
@@ -1719,7 +1719,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                           children: [
                                             Icon(Icons.badge_outlined, size: 18, color: Colors.teal),
                                             SizedBox(width: 8),
-                                            Text('تكويد / استكمال البيانات 📝', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                            Text('تكويد / استكمال البيانات 📝', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                           ],
                                         ),
                                       ),
@@ -1729,7 +1729,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                           children: [
                                             Icon(Icons.handshake_outlined, size: 18, color: Colors.amber),
                                             SizedBox(width: 8),
-                                            Text('تسجيل سلفة 💵', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                            Text('تسجيل سلفة 💵', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                           ],
                                         ),
                                       ),
@@ -1739,7 +1739,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                           children: [
                                             Icon(Icons.payments_outlined, size: 18, color: Colors.green),
                                             SizedBox(width: 8),
-                                            Text('صرف دفعة مستحقات 💰', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                            Text('صرف دفعة مستحقات 💰', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                           ],
                                         ),
                                       ),
@@ -1749,7 +1749,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                           children: [
                                             Icon(Icons.scale, size: 18, color: Colors.teal),
                                             SizedBox(width: 8),
-                                            Text('ضبط الحساب يدوياً ⚖️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                            Text('ضبط الحساب يدوياً ⚖️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                           ],
                                         ),
                                       ),
@@ -1760,7 +1760,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                             children: [
                                               Icon(Icons.swap_horiz, size: 18, color: Colors.amber),
                                               SizedBox(width: 8),
-                                              Text('تبديل مقدم الخدمة 🔄', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                                              Text('تبديل مقدم الخدمة 🔄', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                                             ],
                                           ),
                                         ),
@@ -1805,7 +1805,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
           children: [
             Icon(icon, color: isSpecial ? AppTheme.accentBright : Colors.white70, size: 16),
             const SizedBox(height: 4),
-            Text(title, style: TextStyle(color: isSpecial ? AppTheme.accentBright : Colors.white70, fontSize: 10, fontFamily: 'Cairo'), textAlign: TextAlign.center),
+            Text(title, style: TextStyle(color: isSpecial ? AppTheme.accentBright : Colors.white70, fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold), textAlign: TextAlign.center),
             const SizedBox(height: 2),
             Text(val, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'), textAlign: TextAlign.center),
           ],

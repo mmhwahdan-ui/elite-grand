@@ -120,7 +120,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                           ),
                           Text(
                             'مقدم الخدمة: $nurseName ${cg != null ? "(${cg.code})" : ""}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -146,7 +146,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('الرصيد الافتتاحي القديم المسجل:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('الرصيد الافتتاحي القديم المسجل:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           Text(
                             (cg != null && cg.openingBalance > 0)
                                 ? 'مستحق سابق: ${cg.openingBalance.toStringAsFixed(0)} ج.م'
@@ -166,8 +166,8 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('أجر الورديات: ${shiftsOnlyEarned.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.blueGrey)),
-                          Text('المنصرف (سلف + دفعات): ${totalReceived.toStringAsFixed(0)} ج.م', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.amber.shade900)),
+                          Text('أجر الورديات: ${shiftsOnlyEarned.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+                          Text('المنصرف (سلف + دفعات): ${totalReceived.toStringAsFixed(0)} ج.م', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.amber.shade900, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       const Divider(height: 14),
@@ -266,7 +266,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('مديونية سابقة على الممرض (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('مديونية سابقة على الممرض (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _balanceType == 'debt',
                           selectedColor: Colors.red.shade100,
@@ -279,7 +279,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _balanceType == 'zero',
                           onSelected: (val) {
@@ -337,7 +337,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('صافي مديونية على الممرض (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('صافي مديونية على الممرض (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _targetType == 'debt',
                           selectedColor: Colors.red.shade100,
@@ -350,7 +350,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('تصفير الحساب (خالص 0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('تصفير الحساب (خالص 0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _targetType == 'zero',
                           onSelected: (val) {
@@ -391,7 +391,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                     ),
                     child: Text(
                       '💡 سيتم ضبط الرصيد الافتتاحي تلقائياً إلى (${calculatedOpeningFromTarget.toStringAsFixed(0)} ج.م) ليصبح الصافي الكلي بالضبط كما حددت.',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal.shade900),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal.shade900, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -414,7 +414,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                   children: [
                     TextButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
@@ -478,7 +478,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
           SnackBar(
             content: Text(
               'تم ضبط وتسوية حساب مقدم الخدمة $nurseName بنجاح ⚖️',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.teal.shade800,
           ),
@@ -488,7 +488,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo'))),
+          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
         );
       }
     }

@@ -111,7 +111,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                           ),
                           Text(
                             'العميل: ${client.name} (${client.phone.isNotEmpty ? client.phone : "بدون هاتف"})',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -137,7 +137,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('الرصيد الافتتاحي المسجل حالياً:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          const Text('الرصيد الافتتاحي المسجل حالياً:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           Text(
                             client.openingBalance < 0
                                 ? 'مديونية سابقة: ${client.openingBalance.abs().toStringAsFixed(0)} ج.م'
@@ -157,8 +157,8 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('إجمالي تكلفة الخدمات: ${accruedCost.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.blueGrey)),
-                          Text('إجمالي المسدد من العميل: ${totalPaid.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.teal)),
+                          Text('إجمالي تكلفة الخدمات: ${accruedCost.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+                          Text('إجمالي المسدد من العميل: ${totalPaid.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.teal, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       const Divider(height: 14),
@@ -168,7 +168,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('صافي المديونية عن الأيام المنقضية حتى اليوم:', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey)),
+                              const Text('صافي المديونية عن الأيام المنقضية حتى اليوم:', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                               Text(
                                 elapsedBalance < 0
                                     ? 'مطلوب من العميل الآن: ${elapsedBalance.abs().toStringAsFixed(0)} ج.م'
@@ -185,7 +185,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text('إجمالي رصيد العميل الكلي:', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey)),
+                              const Text('إجمالي رصيد العميل الكلي:', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                               Text(
                                 currentBalance < 0
                                     ? 'مديونية كلية: ${currentBalance.abs().toStringAsFixed(0)} ج.م'
@@ -277,7 +277,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('رصيد دائن / دفعة مقدمة (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('رصيد دائن / دفعة مقدمة (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _balanceType == 'credit',
                           selectedColor: Colors.green.shade100,
@@ -290,7 +290,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _balanceType == 'zero',
                           onSelected: (val) {
@@ -348,7 +348,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('رصيد دائن نهائي للعميل (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('رصيد دائن نهائي للعميل (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _targetType == 'credit',
                           selectedColor: Colors.green.shade100,
@@ -361,7 +361,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                       Expanded(
                         child: ChoiceChip(
                           label: const Center(
-                            child: Text('تصفير الحساب (خالص 0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                            child: Text('تصفير الحساب (خالص 0)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                           ),
                           selected: _targetType == 'zero',
                           onSelected: (val) {
@@ -402,7 +402,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                     ),
                     child: Text(
                       '💡 سيتم ضبط الرصيد الافتتاحي تلقائياً إلى (${calculatedOpeningFromTarget.toStringAsFixed(0)} ج.م) ليصبح الصافي الكلي بالضبط كما حددت.',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade900),
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade900, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -425,7 +425,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                   children: [
                     TextButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
@@ -489,7 +489,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
           SnackBar(
             content: Text(
               'تم ضبط وتسوية حساب العميل ${client.name} بنجاح ⚖️',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.blue.shade800,
           ),
@@ -499,7 +499,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo'))),
+          SnackBar(content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
         );
       }
     }

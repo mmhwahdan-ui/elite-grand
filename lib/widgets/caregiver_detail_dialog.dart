@@ -109,7 +109,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         caregiver.qualification.isNotEmpty ? caregiver.qualification : 'مقدم خدمة ورعاية صحية',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 13, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -138,7 +138,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                     SizedBox(width: 8),
                     Text(
                       'وضع الاطلاع فقط: مصرح لحساب أ/ زيزو الاطلاع والمراجعة الكاملة بدون تعديل.',
-                      style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -169,7 +169,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                           ),
                           Text(
                             'سبب الحظر: ${caregiver.blockReason ?? "مشاكل في العمل"}',
-                            style: TextStyle(color: Colors.red.shade900, fontFamily: 'Cairo', fontSize: 12),
+                            style: TextStyle(color: Colors.red.shade900, fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -260,7 +260,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                   ),
                                   Text(
                                     'إحداثيات فعلية • دقة الموقع: ±' + (caregiver.lastLocationAccuracy?.toStringAsFixed(0) ?? '10') + 'م • التوقيت: ' + (caregiver.lastLocationUpdate != null ? DateFormat('yyyy/MM/dd hh:mm a').format(caregiver.lastLocationUpdate!) : ''),
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.green.shade800),
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.green.shade800, fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -291,7 +291,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                     padding: EdgeInsets.only(top: 4),
                                     child: Text(
                                       'مسح الموقع 🗑️',
-                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.red),
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.red, fontWeight: FontWeight.bold),
                                     ),
                                   ),
                                 ),
@@ -325,7 +325,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                     caregiver.currentClientName != null
                                         ? 'الحالة المسكن عليها: ${caregiver.currentClientName}'
                                         : 'المنطقة السكنية: ${caregiver.residenceArea.isNotEmpty ? caregiver.residenceArea : "غير محددة"}',
-                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFB45309)),
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFB45309), fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -433,7 +433,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                   onPressed: () {
                                     Clipboard.setData(ClipboardData(text: caregiver.phone));
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('تم نسخ رقم الهاتف', style: TextStyle(fontFamily: 'Cairo'))),
+                                      const SnackBar(content: Text('تم نسخ رقم الهاتف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                     );
                                   },
                                 ),
@@ -449,7 +449,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                               const SizedBox(width: 8),
                               Text(
                                 caregiver.nationalId.isNotEmpty ? caregiver.nationalId : 'غير مسجل',
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -465,7 +465,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     caregiver.address,
-                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ],
@@ -510,7 +510,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                               children: pastClients.map((client) {
                                 return Chip(
                                   avatar: const Icon(Icons.person, size: 14, color: Colors.indigo),
-                                  label: Text(client, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                  label: Text(client, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                                   backgroundColor: Colors.white,
                                   side: BorderSide(color: Colors.indigo.shade200),
                                 );
@@ -519,7 +519,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                           ] else ...[
                             const Text(
                               'لم يتم تسجيل عملاء سابقين له حتى الآن',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ],
@@ -593,7 +593,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     'كلمة المرور: ${caregiver.loginPassword ?? "123"}',
-                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey),
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ],
@@ -603,7 +603,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   'تاريخ آخر إرسال SMS: ${DateFormat('yyyy/MM/dd - hh:mm a').format(caregiver.lastSmsSentAt!)}',
-                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                 ),
                               ),
                           ],
@@ -626,7 +626,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                           children: [
                             const Text('ملاحظات إضافية:', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 12)),
                             const SizedBox(height: 4),
-                            Text(caregiver.notes!, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                            Text(caregiver.notes!, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -639,11 +639,11 @@ class CaregiverDetailDialog extends StatelessWidget {
                       children: [
                         Text(
                           'تاريخ التسجيل: ${dateFormat.format(caregiver.createdAt)}',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         Text(
                           'بواسطة: ${caregiver.createdBy}',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -667,7 +667,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('تم إلغاء حظر مقدم الخدمة: ${caregiver.name}', style: const TextStyle(fontFamily: 'Cairo')),
+                              content: Text('تم إلغاء حظر مقدم الخدمة: ${caregiver.name}', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               backgroundColor: Colors.green,
                             ),
                           );
@@ -679,7 +679,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                     icon: Icon(caregiver.isBlocked ? Icons.check_circle : Icons.block, size: 16),
                     label: Text(
                       caregiver.isBlocked ? 'إلغاء الحظر' : 'حظر لمشاكل',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: caregiver.isBlocked ? Colors.green : Colors.red,
@@ -714,7 +714,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                     const SizedBox(width: 8),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     if (canEdit && !isZezo) ...[
                       const SizedBox(width: 8),
@@ -727,7 +727,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                           );
                         },
                         icon: const Icon(Icons.edit, size: 16),
-                        label: const Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo')),
+                        label: const Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primary,
                           foregroundColor: Colors.white,
@@ -772,7 +772,7 @@ class CaregiverDetailDialog extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo')),
+                Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 Text(
                   value,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
@@ -803,7 +803,7 @@ class CaregiverDetailDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('هل أنت متأكد من حظر: ${caregiver.name}؟', style: const TextStyle(fontFamily: 'Cairo')),
+            Text('هل أنت متأكد من حظر: ${caregiver.name}؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
@@ -815,7 +815,7 @@ class CaregiverDetailDialog extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
           ElevatedButton(
             onPressed: () async {
               final reason = reasonController.text.trim();
@@ -824,7 +824,7 @@ class CaregiverDetailDialog extends StatelessWidget {
               await provider.toggleCaregiverBlock(caregiver.id, isBlocked: true, reason: reason);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo')),
+            child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ),
         ],
       ),

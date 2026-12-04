@@ -120,7 +120,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                           const SizedBox(height: 2),
                           const Text(
                             'متابعة فورية للممرضين المتواجدين بالبرنامج مع توثيق موقع الدخول بالأقمار الصناعية (GPS)',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -216,7 +216,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('تم تحديث بيانات الجلسات الحية فوراً', style: TextStyle(fontFamily: 'Cairo')),
+                              content: Text('تم تحديث بيانات الجلسات الحية فوراً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               duration: Duration(seconds: 1),
                               backgroundColor: Color(0xFF0D9488),
                             ),
@@ -277,7 +277,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                 Text(
                   emptySubMessage,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                 ),
               ],
             ],
@@ -408,7 +408,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                             fontFamily: 'Cairo',
                             fontSize: 11,
                             color: currentCase != null ? const Color(0xFF0F766E) : const Color(0xFF64748B),
-                            fontWeight: currentCase != null ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: currentCase != null ? FontWeight.bold : FontWeight.bold,
                           ),
                         ),
                       ],
@@ -476,7 +476,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
                         if (effectiveLoginTime != null)
                           Text(
                             'توقيت الدخول: ${dateFormat.format(effectiveLoginTime)} الساعة ${timeFormat.format(effectiveLoginTime)}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                           ),
                       ],
                     ),

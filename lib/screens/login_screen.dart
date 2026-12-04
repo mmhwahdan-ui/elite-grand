@@ -123,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(
             content: Text(
               provider.loginError ?? 'خطأ في اسم المستخدم أو كلمة المرور',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: AppTheme.redDebt,
           ),
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               const Text(
                 'تنبيه إداري إلزامي: تنفيذاً لتعليمات إدارة إيليت جراند، لا يُسمح بتسجيل الدخول أو الاطلاع على الحسابات وفرص الحالات إلا بعد تفعيل الـ GPS والسماح للمتصفح بالوصول لموقعك الحقيقي.',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.5),
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.5, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               Container(
@@ -174,8 +174,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Text('📌 خطوات تفعيل الموقع في هاتفك:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF92400E))),
                     SizedBox(height: 4),
-                    Text('1. اسحب شاشة هاتفك من الأعلى وتأكد من تشغيل أيقونة "الموقع / Location / GPS".', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F))),
-                    Text('2. اضغط على الزر بالأسفل ثم اختر "سماح / Allow" عند ظهور رسالة المتصفح.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F))),
+                    Text('1. اسحب شاشة هاتفك من الأعلى وتأكد من تشغيل أيقونة "الموقع / Location / GPS".', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
+                    Text('2. اضغط على الزر بالأسفل ثم اختر "سماح / Allow" عند ظهور رسالة المتصفح.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -189,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155))),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
             ),
             ElevatedButton.icon(
               onPressed: () {
@@ -257,7 +257,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         fontSize: 13,
                         color: Color(0xFFE2E8F0),
                         fontFamily: 'Cairo',
-                      ),
+                       fontWeight: FontWeight.bold,),
                     ),
                     const SizedBox(height: 32),
 
@@ -288,7 +288,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   fontSize: 12,
                                   color: Color(0xFF334155),
                                   fontFamily: 'Cairo',
-                                ),
+                                 fontWeight: FontWeight.bold,),
                               ),
                               const SizedBox(height: 24),
 
@@ -300,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   hintText: 'لمقدمي الخدمة: الكود (مثال: CG-014) | للموظفين: اسم المستخدم',
                                   prefixIcon: Icon(Icons.badge_outlined),
                                   helperText: 'تسجيل دخول التمريض يتم بكود مقدم الخدمة (وليس برقم الهاتف)',
-                                  helperStyle: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.accentBright),
+                                  helperStyle: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.accentBright, fontWeight: FontWeight.bold),
                                 ),
                                 validator: (v) => v == null || v.trim().isEmpty ? 'يرجى إدخال الكود أو اسم المستخدم' : null,
                               ),
@@ -427,7 +427,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFFE2E8F0),
                               fontSize: 11,
                               fontFamily: 'Cairo',
-                            ),
+                             fontWeight: FontWeight.bold,),
                             textAlign: TextAlign.center,
                           ),
                         ),

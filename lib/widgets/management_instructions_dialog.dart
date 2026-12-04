@@ -66,7 +66,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                           isCaregiverView
                               ? 'اللوائح والتعليمات الرسمية الملزمة لجميع مقدمي الخدمة والتمريض'
                               : 'إدارة ونشر لوائح وتوجيهات الإدارة التي تظهر لجميع أطقم التمريض',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -106,7 +106,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                             const SizedBox(height: 12),
                             const Text(
                               'لا توجد لوائح أو تعليمات منشورة حالياً',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Color(0xFF334155)),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -214,7 +214,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                                         fontSize: 12.5,
                                         height: 1.5,
                                         color: Color(0xFF1E293B),
-                                      ),
+                                       fontWeight: FontWeight.bold,),
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -235,7 +235,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                                       ),
                                       Text(
                                         'تاريخ الإصدار: ${dateFormat.format(item.createdAt)}',
-                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                       ),
                                     ],
                                   ),
@@ -280,7 +280,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
               ] else ...[
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('إغلاق اللوحة', style: TextStyle(fontFamily: 'Cairo')),
+                  child: const Text('إغلاق اللوحة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
               ],
             ],
@@ -335,7 +335,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
                     items: const [
                       DropdownMenuItem(value: 'urgent', child: Text('🚨 عاجل وملزم فوراً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.red))),
                       DropdownMenuItem(value: 'important', child: Text('⭐ هام وضروري', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.amber))),
-                      DropdownMenuItem(value: 'normal', child: Text('📋 تعليمات عامة', style: TextStyle(fontFamily: 'Cairo'))),
+                      DropdownMenuItem(value: 'normal', child: Text('📋 تعليمات عامة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (val) {
                       if (val != null) setDlgState(() => priority = val);
@@ -356,7 +356,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
               ElevatedButton(
                 onPressed: () async {
                   final title = titleCtrl.text.trim();
@@ -401,16 +401,16 @@ class ManagementInstructionsDialog extends StatelessWidget {
             Text('تأكيد الحذف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ],
         ),
-        content: Text('هل أنت متأكد من حذف لائحة: "${item.title}" نهائياً؟', style: const TextStyle(fontFamily: 'Cairo')),
+        content: Text('هل أنت متأكد من حذف لائحة: "${item.title}" نهائياً؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
               await provider.deleteManagementInstruction(item.id);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo')),
+            child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ),
         ],
       ),

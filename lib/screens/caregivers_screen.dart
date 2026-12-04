@@ -109,7 +109,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     if (!isMobile)
                       const Text(
                         'ملفات الكوادر التمريضية، الشفتات، الحالات القائمة والتقييمات',
-                        style: TextStyle(fontSize: 10, color: Color(0xFFE2E8F0), fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 10, color: Color(0xFFE2E8F0), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                   ],
                 ),
@@ -153,7 +153,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   );
                 },
                 icon: const Icon(Icons.gavel_rounded, size: 16, color: Colors.white),
-                label: const Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
+                label: const Text('لوحة تعليمات الإدارة 📋', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Colors.white54),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -210,7 +210,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     Expanded(
                       child: Text(
                         'وضع الاطلاع فقط: مرحباً أ/ زيزو، مصرح لك بالاطلاع الكامل والبحث في سجلات مقدمي الخدمة. التعديل والإضافة متاح لمدير الشركة وهدان ومديرة المتابعة شيماء.',
-                        style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
@@ -321,7 +321,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                           controller: _searchController,
                           decoration: InputDecoration(
                             hintText: 'بحث بالاسم، الكود، التليفون، الرقم القومي، المحافظة، أو الحالة القائمة...',
-                            hintStyle: const TextStyle(fontSize: 13, fontFamily: 'Cairo'),
+                            hintStyle: const TextStyle(fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             prefixIcon: const Icon(Icons.search, color: Colors.grey),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
@@ -392,7 +392,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                 );
                               },
                               icon: const Icon(Icons.add),
-                              label: const Text('إضافة أول مقدم خدمة', style: TextStyle(fontFamily: 'Cairo')),
+                              label: const Text('إضافة أول مقدم خدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: Colors.white),
                             ),
                         ],
@@ -532,7 +532,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                               caregiver.qualification.isNotEmpty
                                                   ? caregiver.qualification
                                                   : 'طاقم تمريض ورعاية صحية',
-                                              style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                                              style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                             ),
                                           ],
                                         ),
@@ -582,7 +582,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                 children: [
                                                   Icon(Icons.edit, color: Colors.blue, size: 18),
                                                   SizedBox(width: 8),
-                                                  Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                                                  Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                                                 ],
                                               ),
                                             ),
@@ -598,7 +598,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                   const SizedBox(width: 8),
                                                   Text(
                                                     caregiver.isBlocked ? 'إلغاء الحظر' : 'حظر بسبب مشاكل',
-                                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                                                   ),
                                                 ],
                                               ),
@@ -610,7 +610,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                 children: [
                                                   Icon(Icons.delete, color: Colors.red, size: 18),
                                                   SizedBox(width: 8),
-                                                  Text('حذف من السجل', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.red)),
+                                                  Text('حذف من السجل', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Colors.red, fontWeight: FontWeight.bold)),
                                                 ],
                                               ),
                                             ),
@@ -728,7 +728,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                           Expanded(
                                             child: RichText(
                                               text: TextSpan(
-                                                style: const TextStyle(fontFamily: 'Cairo', color: Colors.red, fontSize: 12),
+                                                style: const TextStyle(fontFamily: 'Cairo', color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold),
                                                 children: [
                                                   const TextSpan(text: 'محظور بسبب مشاكل: ', style: TextStyle(fontWeight: FontWeight.bold)),
                                                   TextSpan(text: caregiver.blockReason ?? 'غير محدد'),
@@ -799,7 +799,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                    fontFamily: 'Cairo',
                                                    fontSize: 10,
                                                    color: caregiver.hasLocation ? Colors.green.shade800 : const Color(0xFFB45309),
-                                                 ),
+                                                  fontWeight: FontWeight.bold,),
                                                  overflow: TextOverflow.ellipsis,
                                                ),
                                              ],
@@ -990,7 +990,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                             );
                                           },
                                           icon: const Icon(Icons.sms, size: 14, color: Colors.teal),
-                                          label: const Text('إرسال SMS / إدارة الحساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal)),
+                                          label: const Text('إرسال SMS / إدارة الحساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal, fontWeight: FontWeight.bold)),
                                         ),
                                       ] else ...[
                                         const Row(
@@ -999,7 +999,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                             SizedBox(width: 4),
                                             Text(
                                               'لم يتم إنشاء حساب دخول بعد',
-                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                             ),
                                           ],
                                         ),
@@ -1147,7 +1147,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     fontSize: 11,
                     fontFamily: 'Cairo',
                     color: isSelected ? color : Colors.grey.shade700,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
                   ),
                 ),
                 Text(
@@ -1177,7 +1177,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
         style: TextStyle(
           fontSize: 12,
           fontFamily: 'Cairo',
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
           color: isSelected ? Colors.white : Colors.grey.shade800,
         ),
       ),
@@ -1222,7 +1222,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               fontSize: 11,
               fontFamily: 'Cairo',
               color: color,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              fontWeight: bold ? FontWeight.bold : FontWeight.bold,
             ),
           ),
           if (onTap != null) ...[
@@ -1259,7 +1259,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('هل تريد حظر: ${caregiver.name} بسبب مشاكل؟', style: const TextStyle(fontFamily: 'Cairo')),
+            Text('هل تريد حظر: ${caregiver.name} بسبب مشاكل؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
@@ -1271,7 +1271,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
           ElevatedButton(
             onPressed: () async {
               final reason = reasonController.text.trim();
@@ -1280,7 +1280,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               await provider.toggleCaregiverBlock(caregiver.id, isBlocked: true, reason: reason);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo')),
+            child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1298,16 +1298,16 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
             Text('تأكيد الحذف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ],
         ),
-        content: Text('هل أنت متأكد من حذف مقدم الخدمة: ${caregiver.name} نهائياً من قاعدة البيانات؟', style: const TextStyle(fontFamily: 'Cairo')),
+        content: Text('هل أنت متأكد من حذف مقدم الخدمة: ${caregiver.name} نهائياً من قاعدة البيانات؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
               await provider.deleteCaregiver(caregiver.id);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo')),
+            child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1344,7 +1344,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   ),
                   Text(
                     'كود: ${caregiver.code} • تليفون: ${caregiver.phone}',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -1381,11 +1381,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'خط العرض: ${caregiver.lastLatitude!.toStringAsFixed(6)}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'خط الطول: ${caregiver.lastLongitude!.toStringAsFixed(6)}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       if (caregiver.lastLocationAccuracy != null)
                         Row(
@@ -1408,7 +1408,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       if (caregiver.lastLocationUpdate != null)
                         Text(
                           'آخر توقيت تحديث: ${dateFormat.format(caregiver.lastLocationUpdate!)}',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B)),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                         ),
                     ],
                   ),
@@ -1439,7 +1439,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                         title: const Text('إعادة ضبط ومسح الموقع المسجل', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         content: const Text(
                           'هل تريد مسح إحداثيات هذا الموقع؟\n\nيُستخدم هذا الإجراء إذا تم تسجيل موقع غير دقيق بالخطأ من كمبيوتر الإدارة أثناء المعاينة.',
-                          style: TextStyle(fontFamily: 'Cairo'),
+                          style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
@@ -1457,7 +1457,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('تم مسح وإعادة ضبط الموقع الجغرافي للممرض بنجاح 🗑️', style: TextStyle(fontFamily: 'Cairo')),
+                            content: Text('تم مسح وإعادة ضبط الموقع الجغرافي للممرض بنجاح 🗑️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                             backgroundColor: Colors.blueGrey,
                           ),
                         );
@@ -1465,7 +1465,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     }
                   },
                   icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red, size: 16),
-                  label: const Text('مسح هذا الموقع (إذا سُجّل بالخطأ من كمبيوتر الإدارة) 🗑️', style: TextStyle(fontFamily: 'Cairo', color: Colors.red, fontSize: 11)),
+                  label: const Text('مسح هذا الموقع (إذا سُجّل بالخطأ من كمبيوتر الإدارة) 🗑️', style: TextStyle(fontFamily: 'Cairo', color: Colors.red, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ] else ...[
                 Container(
@@ -1491,12 +1491,12 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       const SizedBox(height: 6),
                       const Text(
                         '💡 كيف يعمل تتبع الممرض؟\n1. يقوم الممرض بفتح حسابه من هاتفه المحمول عند الوصول للحالة.\n2. يضغط على زر "تسجيل حضور الوردية (GPS)".\n3. يلتقط هاتفه إحداثياته الحقيقية ويرسلها للنظام لتظهر هنا فوراً.\n(النظام لا يلتقط موقع الممرض عن بعد دون أن يقوم الممرض بالدخول من هاتفه).',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF92400E)),
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'المنطقة السكنية المسجلة: ${caregiver.residenceArea.isNotEmpty ? caregiver.residenceArea : "غير محددة"}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -1584,12 +1584,12 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       if (caregiver.hasLoginLocation) ...[
                         Text(
                           'إحداثيات الدخول: ${caregiver.lastLoginLatitude!.toStringAsFixed(6)}, ${caregiver.lastLoginLongitude!.toStringAsFixed(6)}',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                         if (caregiver.lastLoginAccuracy != null)
                           Text(
                             'دقة الرصد: ±${caregiver.lastLoginAccuracy!.toStringAsFixed(0)} متر',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B)),
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                           ),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
@@ -1606,7 +1606,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                         const SizedBox(height: 4),
                         const Text(
                           '⚠️ تم الدخول بدون إتاحة إذن تحديد الموقع GPS من الهاتف.',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.orange),
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.orange, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ],
@@ -1643,7 +1643,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
+            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1693,7 +1693,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('مراسلة مقدم الخدمة: ${caregiver.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold)),
-                        Text('كود: ${caregiver.code} • ${caregiver.phone}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
+                        Text('كود: ${caregiver.code} • ${caregiver.phone}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -1703,7 +1703,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               ListTile(
                 leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF0F766E)),
                 title: const Text('إرسال كشف حساب ومستحقات رسمية عبر واتساب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: Text('صافي المستحق للصرف: ${netDue.toStringAsFixed(0)} ج.م (منفذ: $daysCount يوم)', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                subtitle: Text('صافي المستحق للصرف: ${netDue.toStringAsFixed(0)} ج.م (منفذ: $daysCount يوم)', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 onTap: () {
                   Navigator.pop(ctx);
                   WhatsAppService.shareCaregiverStatement(
@@ -1720,7 +1720,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               ListTile(
                 leading: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF16A34A)),
                 title: const Text('فتح محادثة واتساب عادية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: const Text('مراسلة فورية مباشرة بدون قالب جاهز', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                subtitle: const Text('مراسلة فورية مباشرة بدون قالب جاهز', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 onTap: () {
                   Navigator.pop(ctx);
                   WhatsAppService.openChat(
@@ -1733,7 +1733,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               ListTile(
                 leading: const Icon(Icons.video_library_rounded, color: Color(0xFFD97706)),
                 title: const Text('إرسال فيديو شرح التطبيق عبر واتساب 🎥', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: const Text('شرح فيديو لطريقة الدخول، متابعة الحسابات، طلب الفرص، وتثبيت التطبيق', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                subtitle: const Text('شرح فيديو لطريقة الدخول، متابعة الحسابات، طلب الفرص، وتثبيت التطبيق', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 onTap: () {
                   Navigator.pop(ctx);
                   SmsService.sendTutorialViaWhatsApp(
@@ -1775,7 +1775,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
       Clipboard.setData(ClipboardData(text: text));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تم نسخ $label بنجاح 📋', style: const TextStyle(fontFamily: 'Cairo')),
+          content: Text('تم نسخ $label بنجاح 📋', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: const Color(0xFF0F766E),
         ),
       );
@@ -1835,7 +1835,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
-                    child: const SelectableText(shortPitch, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5)),
+                    child: const SelectableText(shortPitch, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5, fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(height: 6),
                   OutlinedButton.icon(
@@ -1849,7 +1849,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
-                    child: const SelectableText(facebookPitch, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5)),
+                    child: const SelectableText(facebookPitch, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, height: 1.5, fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(height: 6),
                   OutlinedButton.icon(
@@ -1864,7 +1864,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
+              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
           ],
         ),

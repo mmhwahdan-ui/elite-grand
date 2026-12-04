@@ -77,7 +77,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                           ),
                           Text(
                             'لمزامنة الـ 5 موبايلات لحظياً من أي شبكة نت أو 4G',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -112,7 +112,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                             if (provider.lastSyncTime != null)
                               Text(
                                 'آخر مزامنة ناجحة: ${dateFormat.format(provider.lastSyncTime!)}',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                               ),
                           ],
                         ),
@@ -147,7 +147,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                   controller: _smsGatewayController,
                   decoration: InputDecoration(
                     hintText: 'https://api.mysmsgateway.com/send (أو يترك فارغاً للإرسال من الموبايل)',
-                    hintStyle: const TextStyle(fontSize: 11, fontFamily: 'Cairo'),
+                    hintStyle: const TextStyle(fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                     prefixIcon: const Icon(Icons.sms_outlined),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.clear),
@@ -177,7 +177,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                         '• عندما تضيف شيماء عميلاً، يظهر فوراً على موبايل زيزو ووهدان.\n'
                         '• عندما يسجل زيزو سعر أو دفعة أو ينهي الخدمة، يتم التحديث للجميع.\n'
                         '• لو انقطع النت على أي هاتف، يحفظ التطبيق البيانات محلياً ويقوم بالمزامنة فور عودة النت تلقائياً.',
-                        style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF475569), fontFamily: 'Cairo'),
+                        style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF475569), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -192,13 +192,13 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(provider.statusMessage ?? 'تمت المزامنة', style: const TextStyle(fontFamily: 'Cairo')),
+                                content: Text(provider.statusMessage ?? 'تمت المزامنة', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               ),
                             );
                           }
                         },
                         icon: const Icon(Icons.sync),
-                        label: const Text('مزامنة الآن', style: TextStyle(fontFamily: 'Cairo')),
+                        label: const Text('مزامنة الآن', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -217,7 +217,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('تم حفظ الإعدادات ورابط السحابة وبوابة SMS', style: TextStyle(fontFamily: 'Cairo')),
+                                content: Text('تم حفظ الإعدادات ورابط السحابة وبوابة SMS', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 backgroundColor: AppTheme.accent,
                               ),
                             );

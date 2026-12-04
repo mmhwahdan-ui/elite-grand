@@ -185,7 +185,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                           ),
                           Text(
                             'تاريخ البدء + مديونية العميل السابقة + مستحقات مقدم الخدمة السابقة',
-                            style: TextStyle(fontSize: 11.5, color: Colors.blueGrey, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 11.5, color: Colors.blueGrey, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -242,7 +242,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                             ),
                             Text(
                               '${widget.client.serviceTypeArabic} | ${widget.client.scheduleDescriptionArabic} | سعر اليوم: ${widget.client.dailyPrice.toStringAsFixed(0)} ج.م | يومية التمريض: ${widget.client.nurseDailyPrice.toStringAsFixed(0)} ج.م',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -307,7 +307,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                           Expanded(
                             child: ChoiceChip(
                               label: const Center(
-                                child: Text('رصيد دائن للعميل (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                child: Text('رصيد دائن للعميل (+)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                               selected: _clientBalanceType == 'credit',
                               selectedColor: Colors.green.shade100,
@@ -320,7 +320,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                           Expanded(
                             child: ChoiceChip(
                               label: const Center(
-                                child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                               selected: _clientBalanceType == 'zero',
                               onSelected: (val) {
@@ -496,7 +496,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                               const SizedBox(height: 3),
                               Text(
                                 'إجمالي ما استحقه: ${nurseEarned.toStringAsFixed(0)} ج.م | إجمالي السلف والخصومات: ${nurseAdvances.toStringAsFixed(0)} ج.م',
-                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B)),
+                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -528,7 +528,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                           Expanded(
                             child: ChoiceChip(
                               label: const Center(
-                                child: Text('مديونية على الممرض (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                child: Text('مديونية على الممرض (-)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                               selected: _nurseBalanceType == 'debt',
                               selectedColor: Colors.red.shade100,
@@ -541,7 +541,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                           Expanded(
                             child: ChoiceChip(
                               label: const Center(
-                                child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                                child: Text('خالص (0 ج.م)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
                               selected: _nurseBalanceType == 'zero',
                               onSelected: (val) {
@@ -648,7 +648,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontFamily: 'Cairo',
-                                    fontWeight: !_isOpenEnded ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: !_isOpenEnded ? FontWeight.bold : FontWeight.bold,
                                     color: !_isOpenEnded ? AppTheme.primary : Colors.grey.shade700,
                                   ),
                                 ),
@@ -686,7 +686,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontFamily: 'Cairo',
-                                    fontWeight: _isOpenEnded ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: _isOpenEnded ? FontWeight.bold : FontWeight.bold,
                                     color: _isOpenEnded ? Colors.teal : Colors.grey.shade700,
                                   ),
                                 ),
@@ -841,15 +841,15 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                     runSpacing: 4,
                     children: [
                       ActionChip(
-                        label: const Text('+ 7 أيام (أسبوع)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                        label: const Text('+ 7 أيام (أسبوع)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                         onPressed: () => setState(() => _endDate = _startDate.add(const Duration(days: 6))),
                       ),
                       ActionChip(
-                        label: const Text('+ 14 يوم (أسبوعين)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                        label: const Text('+ 14 يوم (أسبوعين)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                         onPressed: () => setState(() => _endDate = _startDate.add(const Duration(days: 13))),
                       ),
                       ActionChip(
-                        label: const Text('+ 30 يوم (شهر)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5)),
+                        label: const Text('+ 30 يوم (شهر)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                         onPressed: () => setState(() => _endDate = _startDate.add(const Duration(days: 29))),
                       ),
                     ],
@@ -885,7 +885,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                             children: [
                               Text(
                                 'مستحق التمريض: ${totalNurseCost.toStringAsFixed(0)} ج.م',
-                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B)),
+                                style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                               ),
                               Text(
                                 'مكسب الشركة المتوقع: ${totalProfit.toStringAsFixed(0)} ج.م',
@@ -910,7 +910,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                        child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -937,7 +937,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                               const SnackBar(
                                 content: Text(
                                   'تم بدء الخدمة بنجاح وتحديث تاريخ البدء وحسابات الحالة والتمريض 🛡️',
-                                  style: TextStyle(fontFamily: 'Cairo'),
+                                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 backgroundColor: AppTheme.accent,
                                 duration: Duration(seconds: 4),

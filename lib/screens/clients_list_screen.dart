@@ -129,7 +129,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'لا توجد حالات مسجلة حالياً',
-                            style: TextStyle(fontSize: 16, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 16, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -159,7 +159,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
         label: Text(label),
         labelStyle: TextStyle(
           fontSize: 12,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
           fontFamily: 'Cairo',
           color: isSelected ? Colors.white : Colors.grey.shade800,
         ),
@@ -222,7 +222,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                             const SizedBox(width: 4),
                             Text(
                               client.phone,
-                              style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                              style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                             if (client.phone.isNotEmpty) ...[
                               const SizedBox(width: 8),
@@ -301,17 +301,17 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                                 title: const Text('تأكيد حذف الحالة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                 content: Text(
                                   'هل أنت متأكد من حذف حالة العميل "${client.name}" نهائياً من السيستم؟\nسيتم حذفها فوراً ولن تعود للظهور على أي جهاز.',
-                                  style: const TextStyle(fontFamily: 'Cairo'),
+                                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(ctx, false),
-                                    child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                                    child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                   ),
                                   ElevatedButton(
                                     onPressed: () => Navigator.pop(ctx, true),
                                     style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                    child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+                                    child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
                               ),
@@ -321,7 +321,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('تم حذف حالة "${client.name}" نهائياً وتحديث السحابة', style: const TextStyle(fontFamily: 'Cairo')),
+                                    content: Text('تم حذف حالة "${client.name}" نهائياً وتحديث السحابة', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                     backgroundColor: Colors.red.shade700,
                                     duration: const Duration(seconds: 2),
                                   ),
@@ -340,14 +340,14 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
               // Address & Condition
               Text(
                 '📍 ${client.address}',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo'),
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),
               Text(
                 '🩺 الحالة: ${client.healthCondition}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Cairo'),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -369,7 +369,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                       Expanded(
                         child: Text(
                           'سبب الإيقاف: ${client.terminationReason}',
-                          style: const TextStyle(fontSize: 11, color: AppTheme.redDebt, fontFamily: 'Cairo', fontWeight: FontWeight.w600),
+                          style: const TextStyle(fontSize: 11, color: AppTheme.redDebt, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -404,7 +404,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                                 : (client.endDate != null
                                     ? 'المدة: ${client.totalContractDays ?? "-"} يوم (منقضي $servedDays | باقي ${client.remainingContractDays ?? 0}) | إيراد: ${accruedCost.toStringAsFixed(0)} ج.م'
                                     : 'المدة: $servedDays يوم | إيراد الخدمة: ${accruedCost.toStringAsFixed(0)} ج.م'),
-                            style: const TextStyle(fontSize: 11, color: Colors.blueGrey, fontFamily: 'Cairo'),
+                            style: const TextStyle(fontSize: 11, color: Colors.blueGrey, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                       ],
                     ),
@@ -451,7 +451,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                   if (client.startDate == null && provider.canStartService)
                     ActionChip(
                       avatar: const Icon(Icons.play_arrow, size: 16, color: Colors.white),
-                      label: const Text('بدء الخدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white)),
+                      label: const Text('بدء الخدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                       backgroundColor: AppTheme.accent,
                       onPressed: () {
                         showDialog(
@@ -493,7 +493,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                   if (provider.canRecordPayment)
                     ActionChip(
                       avatar: const Icon(Icons.receipt_outlined, size: 16, color: AppTheme.accent),
-                      label: const Text('تحصيل دفعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.accent)),
+                      label: const Text('تحصيل دفعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.accent, fontWeight: FontWeight.bold)),
                       backgroundColor: AppTheme.accent.withOpacity(0.1),
                       onPressed: () {
                         showDialog(
@@ -521,7 +521,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                   if (client.status == 'active' && provider.canEndService)
                     ActionChip(
                       avatar: const Icon(Icons.stop_circle_outlined, size: 16, color: AppTheme.redDebt),
-                      label: const Text('إنهاء الخدمة لتعثر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.redDebt)),
+                      label: const Text('إنهاء الخدمة لتعثر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.redDebt, fontWeight: FontWeight.bold)),
                       backgroundColor: AppTheme.redDebt.withOpacity(0.1),
                       onPressed: () {
                         showDialog(
@@ -653,7 +653,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('مراسلة العميل: ${client.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold)),
-                        Text(client.phone, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155))),
+                        Text(client.phone, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -669,7 +669,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                       : balance > 0
                           ? 'رصيد دائن للعميل: +${balance.toStringAsFixed(0)} ج.م'
                           : 'الحساب خالص بالكامل (0 ج.م)',
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -690,7 +690,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                 ListTile(
                   leading: const Icon(Icons.assignment_ind_rounded, color: Color(0xFF2563EB)),
                   title: const Text('إرسال بيانات الحالة والتكليف للممرض عبر واتساب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
-                  subtitle: Text('التمريض المسند: ${client.nurseAssigned}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                  subtitle: Text('التمريض المسند: ${client.nurseAssigned}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                   onTap: () {
                     Navigator.pop(ctx);
                     final nurseName = client.nurseAssigned ?? '';
@@ -713,7 +713,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                       );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('رقم هاتف الممرض غير مسجل في قاعدة البيانات', style: TextStyle(fontFamily: 'Cairo'))),
+                        const SnackBar(content: Text('رقم هاتف الممرض غير مسجل في قاعدة البيانات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                       );
                     }
                   },
@@ -722,7 +722,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
               ListTile(
                 leading: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF16A34A)),
                 title: const Text('فتح محادثة واتساب عادية مع العميل', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: const Text('مراسلة فورية مباشرة بدون قالب جاهز', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                subtitle: const Text('مراسلة فورية مباشرة بدون قالب جاهز', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 onTap: () {
                   Navigator.pop(ctx);
                   WhatsAppService.openChat(context: context, phone: client.phone, message: 'مرحباً أ/ ${client.name}، بخصوص خدمة إيليت جراند للتمريض المنزلي:');

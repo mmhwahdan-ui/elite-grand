@@ -44,7 +44,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
               children: [
                 const Text(
                   'أدخل الرصيد الافتتاحي (أول المدة) لكل حساب ليتم بناء الأرصدة الفعلية عليه تلقائياً مع كل تحصيل أو صرف:',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -82,7 +82,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -94,7 +94,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('تم تحديث أرصدة أول المدة ومزامنتها بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                      content: Text('تم تحديث أرصدة أول المدة ومزامنتها بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       backgroundColor: AppTheme.accent,
                     ),
                   );
@@ -170,7 +170,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                           ),
                           Text(
                             'متابعة رصيد أول المدة والمحفظة والبنك والخزينة ومتحصلات العملاء',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -191,7 +191,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                               ExportService.exportPaymentsToExcel(provider);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('تم تنزيل كشف الإيرادات والتحصيلات بصيغة Excel بنجاح', style: TextStyle(fontFamily: 'Cairo')),
+                                  content: Text('تم تنزيل كشف الإيرادات والتحصيلات بصيغة Excel بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                   backgroundColor: AppTheme.accent,
                                 ),
                               );
@@ -353,7 +353,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'لا توجد إيرادات مسجلة مطابقة للبحث',
-                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14),
+                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -383,7 +383,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
         label: Text(label),
         labelStyle: TextStyle(
           fontSize: 11,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
           fontFamily: 'Cairo',
           color: isSelected ? Colors.white : Colors.grey.shade800,
         ),
@@ -418,11 +418,11 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 8, fontFamily: 'Cairo'), overflow: TextOverflow.ellipsis),
+          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 8, fontFamily: 'Cairo', fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
           const Divider(height: 8, color: Colors.white12),
-          Text('أول المدة: ${opening.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo')),
-          Text('إيراد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo')),
-          Text('صرف: -${outFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.redAccent, fontSize: 9, fontFamily: 'Cairo')),
+          Text('أول المدة: ${opening.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          Text('إيراد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          Text('صرف: -${outFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.redAccent, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -515,12 +515,12 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                       const SizedBox(width: 6),
                       Text(
                         'التاريخ: ${dateFormat.format(payment.paymentDate)}',
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         '| المستلم: ${payment.receivedBy}',
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -528,7 +528,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'ملاحظات: ${payment.notes}',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                      style: TextStyle(fontSize: 11, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                     ),
                   ],
                 ],
@@ -545,14 +545,14 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                       title: const Text('تأكيد حذف الإيراد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                       content: Text(
                         'هل أنت متأكد من حذف هذه الدفعة بقيمة ${payment.amount.toStringAsFixed(0)} ج.م الخاصة بـ "${payment.clientName}"؟',
-                        style: const TextStyle(fontFamily: 'Cairo'),
+                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                         ElevatedButton(
                           onPressed: () => Navigator.pop(ctx, true),
                           style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                          child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+                          child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),

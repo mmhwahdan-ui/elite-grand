@@ -60,7 +60,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
     if (_selectedCaregiverId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('يرجى اختيار الممرض / مقدم الخدمة المتفق معه', style: TextStyle(fontFamily: 'Cairo')),
+          content: Text('يرجى اختيار الممرض / مقدم الخدمة المتفق معه', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: Colors.red,
         ),
       );
@@ -89,7 +89,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
           const SnackBar(
             content: Text(
               '🎉 تم إتمام الحالة تليفونياً بنجاح وتسكين الممرض وتحويلها لعميل نشط في النظام!',
-              style: TextStyle(fontFamily: 'Cairo'),
+              style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.green,
           ),
@@ -99,7 +99,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
       setState(() => _isFinalizing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo')),
+          content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: Colors.red,
         ),
       );
@@ -155,7 +155,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                           ),
                           Text(
                             'للحالة: ${o.title} (${o.code})',
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'Cairo'),
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -285,13 +285,13 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(4)),
-                                              child: Text(a.caregiverCode, style: const TextStyle(fontSize: 10, fontFamily: 'Cairo')),
+                                              child: Text(a.caregiverCode, style: const TextStyle(fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                             ),
                                           ],
                                         ],
                                       ),
                                       subtitle: a.notes.isNotEmpty
-                                          ? Text('رسالة الممرض: ${a.notes}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal))
+                                          ? Text('رسالة الممرض: ${a.notes}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.teal, fontWeight: FontWeight.bold))
                                           : null,
                                       onChanged: (val) => setState(() => _selectedCaregiverId = val),
                                     ),
@@ -316,7 +316,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                               value: cg.id,
                               child: Text(
                                 '${cg.name} (${cg.code}) - ${cg.shiftPreferenceArabic} - ${cg.dailyPrice.toStringAsFixed(0)} ج',
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                               ),
                             );
                           }).toList(),
@@ -369,12 +369,12 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                             side: BorderSide(color: Colors.grey.shade300),
                           ),
                           leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
-                          title: const Text('تاريخ بدء واستلام الخدمة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          title: const Text('تاريخ بدء واستلام الخدمة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           subtitle: Text(
                             DateFormat('yyyy/MM/dd').format(_startDate),
                             style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
                           ),
-                          trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary)),
+                          trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary, fontWeight: FontWeight.bold)),
                           onTap: () async {
                             final picked = await showDatePicker(
                               context: context,
@@ -416,7 +416,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                   children: [
                     TextButton(
                       onPressed: _isFinalizing ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(

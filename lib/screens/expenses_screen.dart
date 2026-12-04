@@ -75,11 +75,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           children: [
                             Text(
                               'إجمالي مصروفات الشركة',
-                              style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo'),
+                              style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                             Text(
                               'مدخلات مدير الحسابات (زيزو)',
-                              style: TextStyle(color: Colors.white54, fontSize: 11, fontFamily: 'Cairo'),
+                              style: TextStyle(color: Colors.white54, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -126,7 +126,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'لا توجد مصروفات مسجلة في هذا البند',
-                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo'),
+                            style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -156,7 +156,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         label: Text(label),
         labelStyle: TextStyle(
           fontSize: 12,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
           fontFamily: 'Cairo',
           color: isSelected ? Colors.white : Colors.grey.shade800,
         ),
@@ -227,7 +227,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         ),
                         child: Text(
                           expense.categoryArabic,
-                          style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade700, fontFamily: 'Cairo'),
+                          style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade700, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -253,7 +253,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           ),
                           child: Text(
                             'خاص بحالة: $clientName',
-                            style: const TextStyle(fontSize: 11, color: AppTheme.primary, fontFamily: 'Cairo'),
+                            style: const TextStyle(fontSize: 11, color: AppTheme.primary, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -263,13 +263,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     const SizedBox(height: 4),
                     Text(
                       expense.notes,
-                      style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo'),
+                      style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                     ),
                   ],
                   const SizedBox(height: 4),
                   Text(
                     'التاريخ: ${dateFormat.format(expense.expenseDate)} | سُجل بواسطة: ${expense.recordedBy}',
-                    style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo'),
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                   ),
                 ],
               ),

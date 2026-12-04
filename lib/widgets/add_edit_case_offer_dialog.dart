@@ -117,7 +117,7 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
               widget.offer == null
                   ? 'تم نشر الحالة بنجاح في جروب مقدمي الخدمة وإرسال إشعار فوري 📢'
                   : 'تم تحديث بيانات الحالة المعروضة بنجاح',
-              style: const TextStyle(fontFamily: 'Cairo'),
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
             ),
             backgroundColor: Colors.green,
           ),
@@ -127,7 +127,7 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo')),
+          content: Text('حدث خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           backgroundColor: Colors.red,
         ),
       );
@@ -183,7 +183,7 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                           ),
                           const Text(
                             'تظهر الحالة فوراً لجميع مقدمي الخدمة المسجلين مع سعر التمريض فقط',
-                            style: TextStyle(color: Colors.white, fontSize: 11, fontFamily: 'Cairo'),
+                            style: TextStyle(color: Colors.white, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -309,11 +309,11 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                                     border: OutlineInputBorder(),
                                   ),
                                   items: const [
-                                    DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                                    DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                                    DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                                    DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                                    DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                    DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                    DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                    DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                    DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                   ],
                                   onChanged: (val) {
                                     if (val != null) setState(() => _shiftType = val);
@@ -328,9 +328,9 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                                     border: OutlineInputBorder(),
                                   ),
                                   items: const [
-                                    DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo'))),
-                                    DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo'))),
-                                    DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo'))),
+                                    DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                    DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                    DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                   ],
                                   onChanged: (val) {
                                     if (val != null) setState(() => _genderPreference = val);
@@ -348,11 +348,11 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                                           border: OutlineInputBorder(),
                                         ),
                                         items: const [
-                                          DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                                          DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo'))),
-                                          DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                                          DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo'))),
-                                          DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                          DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                          DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                          DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                          DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                         ],
                                         onChanged: (val) {
                                           if (val != null) setState(() => _shiftType = val);
@@ -369,9 +369,9 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                                           border: OutlineInputBorder(),
                                         ),
                                         items: const [
-                                          DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo'))),
-                                          DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo'))),
-                                          DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo'))),
+                                          DropdownMenuItem(value: 'any', child: Text('أي منهما (متاح للكل)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                          DropdownMenuItem(value: 'male', child: Text('ممرض (ذكر)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                          DropdownMenuItem(value: 'female', child: Text('ممرضة (أنثى)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                                         ],
                                         onChanged: (val) {
                                           if (val != null) setState(() => _genderPreference = val);
@@ -460,7 +460,7 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                               const SizedBox(height: 4),
                               Text(
                                 '🔒 لن يظهر رقم هاتف العميل أو سعر الشركة لأي ممرض في الجروب، فقط يظهر لـ أ/ زيزو وأ/ وهدان وأ/ شيماء لإتمام الحالة.',
-                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.brown.shade600),
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.brown.shade600, fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 12),
 
@@ -540,7 +540,7 @@ class _AddEditCaseOfferDialogState extends State<AddEditCaseOfferDialog> {
                   children: [
                     TextButton(
                       onPressed: _isSaving ? null : () => Navigator.pop(context),
-                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+                      child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(

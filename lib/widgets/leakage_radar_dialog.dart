@@ -101,7 +101,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                               ),
                               Text(
                                 'منظومة الرقابة الجغرافية لرصد تواجد التمريض في محيط منازل الحالات الملغاة',
-                                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0)),
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -158,7 +158,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                               const SizedBox(width: 6),
                               Text(
                                 'نشط بالرادار: ${activeMonitoredClients.length}',
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -178,7 +178,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                                 const SizedBox(width: 5),
                                 Text(
                                   'موقوف: ${disabledMonitoredClients.length}',
-                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.orangeAccent),
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.orangeAccent, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
@@ -225,7 +225,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                                           found.isNotEmpty
                                               ? '🚨 تم العثور على ${found.length} إنذارات اشتباه جديدة!'
                                               : '✓ الفحص مكتمل: لا يوجد أي اشتباه تسريب حالياً',
-                                          style: const TextStyle(fontFamily: 'Cairo'),
+                                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                         ),
                                         backgroundColor: found.isNotEmpty ? Colors.red : Colors.green,
                                       ),
@@ -249,7 +249,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                   indicatorColor: Colors.redAccent,
                   indicatorWeight: 3,
                   labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13),
-                  unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                  unselectedLabelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                   tabs: [
                     Tab(
                       child: Row(
@@ -318,7 +318,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
               const Text(
                 'لم يتم رصد أي تواجد جغرافي مشبوه لأي ممرض في محيط منازل الحالات الملغاة.\nيمكنك الضغط على زر "🧪 اختبار ومحاكاة الرادار" بالأعلى لتجربة المنظومة.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155)),
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -381,7 +381,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                   ),
                   Text(
                     DateFormat('yyyy/MM/dd - hh:mm a').format(alert.detectedAt),
-                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155)),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -405,7 +405,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                           const Text('الممرض المرصود:', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                           Text(alert.nurseName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
                           if (alert.nursePhone.isNotEmpty)
-                            Text('📞 ${alert.nursePhone}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF475569))),
+                            Text('📞 ${alert.nursePhone}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF475569), fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -425,7 +425,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                         children: [
                           const Text('الحالة المنهية المستهدفة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                           Text(alert.clientName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
-                          Text('📍 ${alert.clientAddress}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF475569)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text('📍 ${alert.clientAddress}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF475569), fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
@@ -452,7 +452,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                       ),
                     ),
                     if (alert.notes.isNotEmpty)
-                      Text(alert.notes, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.redAccent)),
+                      Text(alert.notes, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.redAccent, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -516,14 +516,14 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                       }
                     },
                     icon: const Icon(Icons.map_rounded, size: 14),
-                    label: const Text('عرض الخريطة 🗺️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    label: const Text('عرض الخريطة 🗺️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
 
                   // 4. Dismiss
                   TextButton.icon(
                     onPressed: () => provider.dismissLeakageAlert(alert.id),
                     icon: const Icon(Icons.check_circle_outline, size: 14, color: Colors.grey),
-                    label: const Text('تم التحقق ✓', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155))),
+                    label: const Text('تم التحقق ✓', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
                   ),
 
                   // 5. Stop Leakage Alert for this Client
@@ -542,10 +542,10 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                           ),
                           content: Text(
                             'هل تريد إيقاف مراقبة وإنذار الرادار عن حالة "${alert.clientName}" نهائياً؟\n\nلن يظهر أي إنذار تسريب لهذه الحالة مستقبلاً، وسيتم إغلاق هذا الإنذار فوراً.',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+                            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                             ElevatedButton(
                               onPressed: () => Navigator.pop(c, true),
                               style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
@@ -560,7 +560,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('تم إيقاف إنذار الرادار عن حالة "${alert.clientName}" بنجاح 🛑', style: const TextStyle(fontFamily: 'Cairo')),
+                              content: Text('تم إيقاف إنذار الرادار عن حالة "${alert.clientName}" بنجاح 🛑', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                               backgroundColor: Colors.blueGrey,
                             ),
                           );
@@ -593,7 +593,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
           padding: EdgeInsets.all(32),
           child: Text(
             'لا توجد حالات منهية أو ملغاة حالياً في سجل الرقابة',
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF334155)),
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF334155), fontWeight: FontWeight.bold),
           ),
         ),
       );
@@ -667,12 +667,12 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                     ),
                     Text(
                       'العنوان: ${client.address} • التمريض السابق: ${(client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned : "غير محدد"}',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155)),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                     ),
                     if (client.terminationReason != null && client.terminationReason!.isNotEmpty)
                       Text(
                         'سبب الإنهاء: ${client.terminationReason}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.redAccent),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.redAccent, fontWeight: FontWeight.bold),
                       ),
                   ],
                 ),
@@ -690,7 +690,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                           !isMonitoringDisabled
                               ? 'تم إيقاف إنذار الرادار عن حالة "${client.name}" 🛑'
                               : 'تم تفعيل رقابة الرادار لحالة "${client.name}" بنجاح 🛡️',
-                          style: const TextStyle(fontFamily: 'Cairo'),
+                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                         backgroundColor: !isMonitoringDisabled ? Colors.blueGrey : const Color(0xFF0F766E),
                         duration: const Duration(seconds: 2),
