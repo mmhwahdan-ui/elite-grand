@@ -11,6 +11,7 @@ import '../widgets/management_instructions_dialog.dart';
 import '../widgets/draggable_floating_button.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
+import '../services/pdf_print_service.dart';
 import '../services/sms_service.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'nurse_portal_screen.dart';
@@ -377,6 +378,38 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                           color: (_compactViewOverride ?? isMobile) ? Colors.white : Colors.teal.shade900,
                                         ),
                                       ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // Print / Save Full Caregivers Directory PDF
+                              InkWell(
+                                onTap: () => PdfPrintService.printCaregiversDirectoryPdf(provider),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF2F2),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.red.shade300),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.picture_as_pdf_rounded, size: 18, color: Colors.red.shade700),
+                                      if (!isMobile) ...[
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'طباعة PDF',
+                                          style: TextStyle(
+                                            fontFamily: 'Cairo',
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.red.shade800,
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:web/web.dart' as web;
+import '../models/settlement_report_model.dart';
+import '../providers/app_provider.dart';
 
 class WhatsAppService {
   /// تنظيف وتنسيق رقم الهاتف المصري إلى الصيغة الدولية لواتساب (201xxxxxxxxx)
@@ -277,5 +279,161 @@ _إدارة المتابعة القانونية والرقابة الميدان�
 ''';
 
     openChat(context: context, phone: phone, message: message.trim());
+  }
+
+  /// فتح واتساب لرقم محدد أو لاختيار أي محادثة / جروب إدارة مباشرة عند ترك الرقم فارغاً
+  static void shareMessage({
+    required BuildContext context,
+    String? phone,
+    required String message,
+  }) {
+    final cleanPhone = (phone != null && phone.trim().isNotEmpty) ? formatPhoneNumber(phone) : '';
+    final encodedMsg = Uri.encodeComponent(message.trim());
+    final waUrl = cleanPhone.isNotEmpty
+        ? 'https://wa.me/$cleanPhone?text=$encodedMsg'
+        : 'https://wa.me/?text=$encodedMsg';
+    try {
+      web.window.open(waUrl, '_blank');
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تعذر فتح واتساب: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  /// 7. بناء رسالة التقرير الإداري والمالي الشامل لإرسالها لطاقم الإدارة على واتساب
+  static String buildManagementReportMessage(AppProvider provider) {
+    final now = DateTime.now();
+    final dateFmt = DateFormat('yyyy/MM/dd - hh:mm a');
+    final money = NumberFormat('#,##0');
+    final todaySummary = provider.getFinancialSummaryForRange(
+      startDate: now,
+      endDate: now,
+      periodType: 'daily',
+      periodTitle: 'اليوم',
+    );
+    final monthStart = DateTime(now.year, now.month, 1);
+    final monthSummary = provider.getFinancialSummaryForRange(
+      startDate: monthStart,
+      endDate: now,
+      periodType: 'monthly',
+      periodTitle: 'الشهر الحالي',
+    );
+    final cycle23 = provider.calculateCycle23Settlement(settlementDate: now);
+
+    return '''
+*🏥 تقرير الإدارة والموقف المالي الشامل*
+*${provider.companyName}*
+📅 التاريخ: ${dateFmt.format(now)}
+━━━━━━━━━━━━━━━━━━━
+*🏦 موقف الخزائن الآن:*
+• إجمالي السيولة: *${money.format(provider.totalTreasuryBalance)} ج.م*
+• البنك: ${money.format(provider.currentBankBalance)} ج.م | المحفظة: ${money.format(provider.currentWalletBalance)} ج.م | الكاش: ${money.format(provider.currentCashBalance)} ج.م
+• أمانات مقدم العملاء: ${money.format(provider.totalClientAdvancesHeldByCompany)} ج.م
+• مديونيات عند العملاء: ${money.format(provider.totalClientDebtsOwedToCompany)} ج.م
+• السيولة المتاحة للتوزيع: *${money.format(provider.totalDistributableTreasuryCash)} ج.م*
+
+*📈 ملخص الأرباح والتشغيل:*
+• الحالات النشطة حالياً: ${provider.activeClients.length} حالة | إجمالي الكوادر: ${provider.caregivers.length}
+• صافي ربح اليوم (${todaySummary.shiftsCount} وردية): *${money.format(todaySummary.netProfit)} ج.م*
+• صافي ربح الشهر الحالي: *${money.format(monthSummary.netProfit)} ج.م*
+• إجمالي صافي الربح التشغيلي التراكمي: *${money.format(provider.netAccruedProfit)} ج.م*
+
+*🤝 معاينة أنصبة الشركاء (دورة 23):*
+• أ/ وهدان: ${money.format((cycle23['wahdanNet'] as num?)?.toDouble() ?? 0)} ج.م
+• أ/ شيماء: ${money.format((cycle23['shimaaNet'] as num?)?.toDouble() ?? 0)} ج.م
+• أ/ زيزو: ${money.format((cycle23['zezoNet'] as num?)?.toDouble() ?? 0)} ج.م
+━━━━━━━━━━━━━━━━━━━
+_صدر آلياً من نظام ${provider.companyName} — يمكن حفظ النسخة الكاملة PDF من زر الطباعة._
+''';
+  }
+
+  /// 8. بناء رسالة ملخص التقفيل الأسبوعي / الشهري لإرسالها لطاقم الإدارة
+  static String buildSettlementReportMessage(AppProvider provider, WeeklyMonthlySettlementReport report) {
+    final dateFmt = DateFormat('yyyy/MM/dd');
+    final money = NumberFormat('#,##0');
+    final topNurses = report.caregivers.take(15).map((c) {
+      final remLabel = c.allTimeRemaining >= 0
+          ? 'صافي له: ${money.format(c.allTimeRemaining)} ج'
+          : 'عليه: ${money.format(c.allTimeRemaining.abs())} ج';
+      return '• ${c.nurseName} (${c.shiftsCount} يوم): مستحق ${money.format(c.totalEarned)} ج | سلف ${money.format(c.advances)} ج | *$remLabel*';
+    }).join('\n');
+
+    return '''
+*📊 ${report.title}*
+*${provider.companyName}*
+📅 الفترة: ${dateFmt.format(report.startDate)} ← ${dateFmt.format(report.endDate)}
+━━━━━━━━━━━━━━━━━━━
+• مستحق العملاء بالفترة: *${money.format(report.totalClientAccruedCost)} ج.م*
+• المحصل من العملاء: *${money.format(report.totalClientCollected)} ج.م*
+• إجمالي مستحقات التمريض: *${money.format(report.totalCaregiverEarned)} ج.م*
+• صافي المطلوب صرفه للتمريض: *${money.format(report.totalCaregiverNetPayable)} ج.م*
+
+*👩‍⚕️ ملخص حسابات مقدمي الخدمة:*
+${topNurses.isEmpty ? 'لا توجد حركات تمريض خلال هذه الفترة' : topNurses}
+━━━━━━━━━━━━━━━━━━━
+_إدارة الحسابات — ${provider.companyName}_
+''';
+  }
+
+  /// 9. إرسال كشف حساب تفصيلي لمقدم خدمة محدد على الواتساب الخاص به (شامل تفاصيل الأيام والأجور والسلف)
+  static void shareDetailedCaregiverStatement({
+    required BuildContext context,
+    required AppProvider provider,
+    required String nurseName,
+    String? overridePhone,
+  }) {
+    final cg = provider.findCaregiverByName(nurseName);
+    final phone = (overridePhone != null && overridePhone.trim().isNotEmpty)
+        ? overridePhone.trim()
+        : (cg?.phone.trim() ?? '');
+    final shifts = provider.getNurseShifts(nurseName);
+    final earned = provider.getNurseTotalEarned(nurseName);
+    final adv = provider.getNurseTotalAdvances(nurseName);
+    final pay = provider.getNurseTotalPayouts(nurseName);
+    final rem = provider.getNurseRemainingBalance(nurseName);
+    final money = NumberFormat('#,##0');
+    final dateFmt = DateFormat('yyyy/MM/dd');
+
+    final shiftsBreakdown = shifts.take(15).map((s) {
+      return '• ${dateFmt.format(s.date)} — ${s.clientName} (${money.format(s.nursePrice)} ج.م)';
+    }).join('\n');
+    final extraShiftsNote = shifts.length > 15 ? '\n... وعدد ${shifts.length - 15} أيام إضافية' : '';
+
+    final remText = rem > 0
+        ? '*صافي المستحق لك طرف الشركة: ${money.format(rem)} ج.م* ✅'
+        : (rem < 0
+            ? '*رصيد سلف متبقي عليك للشركة: ${money.format(rem.abs())} ج.م* ⚠️'
+            : '*الحساب خالص بالكامل (0 ج.م)* ✅');
+
+    final openingLine = (cg != null && cg.openingBalance != 0)
+        ? (cg.openingBalance > 0
+            ? '• رصيد سابق مستحق لك: ${money.format(cg.openingBalance)} ج.م\n'
+            : '• رصيد سلف سابقة عليك: ${money.format(cg.openingBalance.abs())} ج.م\n')
+        : '';
+
+    final message = '''
+*🏥 ${provider.companyName}*
+━━━━━━━━━━━━━━━━━━━
+*📋 كشف حساب مقدم الخدمة التفصيلي*
+الزميل/ة: *$nurseName* ${cg?.code.isNotEmpty == true ? '(${cg!.code})' : ''}
+📅 بتاريخ: ${dateFmt.format(DateTime.now())}
+
+*📊 ملخص الحساب:*
+• عدد الأيام المنفذة: *${shifts.length} يوم*
+$openingLine• إجمالي المستحق: *${money.format(earned)} ج.م*
+• إجمالي السلف المخصومة: ${money.format(adv)} ج.م
+• ما تم صرفه لك: ${money.format(pay)} ج.م
+• $remText
+
+${shiftsBreakdown.isNotEmpty ? '*📅 تفاصيل الأيام الأخيرة:*\n$shiftsBreakdown$extraShiftsNote\n' : ''}━━━━━━━━━━━━━━━━━━━
+برجاء المراجعة والتأكيد مع إدارة الحسابات 🌸
+_${provider.companyName}_
+''';
+
+    shareMessage(context: context, phone: phone.isNotEmpty ? phone : null, message: message);
   }
 }

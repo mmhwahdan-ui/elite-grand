@@ -8,6 +8,8 @@ import 'nurse_accounts_screen.dart';
 import 'partner_settlement_screen.dart';
 import '../widgets/periodic_net_profit_card.dart';
 import '../widgets/financial_reset_dialog.dart';
+import '../widgets/quick_access_hub_dialog.dart';
+import '../services/pdf_print_service.dart';
 
 class FinancialReportsScreen extends StatelessWidget {
   const FinancialReportsScreen({super.key});
@@ -148,11 +150,46 @@ class FinancialReportsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (provider.canManagePermissions || provider.canEditAnyData || provider.canSetPrice)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => PdfPrintService.printFullEmergencyBackupPdf(provider),
+                        icon: const Icon(Icons.shield_outlined, size: 16),
+                        label: const Text('PDF الطوارئ الشامل 🛡️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0F766E),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => PdfPrintService.printFinancialReportPdf(provider),
+                        icon: const Icon(Icons.print_rounded, size: 16),
+                        label: const Text('طباعة التقرير PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1D4ED8),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => const QuickAccessHubDialog(initialTab: 2),
+                          );
+                        },
+                        icon: const Icon(Icons.send_rounded, size: 16),
+                        label: const Text('واتساب الإدارة 📲', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF15803D),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                      ),
+                      if (provider.canManagePermissions || provider.canEditAnyData || provider.canSetPrice)
                         ElevatedButton.icon(
                           onPressed: () => _showOpeningBalancesDialog(context, provider),
                           icon: const Icon(Icons.tune, size: 16),
@@ -163,24 +200,24 @@ class FinancialReportsScreen extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           ),
                         ),
-                        if (provider.canManagePermissions || provider.canEditAnyData)
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              showDialog(
-                                context: context,
-                                builder: (_) => const FinancialResetDialog(),
-                              );
-                            },
-                            icon: const Icon(Icons.warning_amber_rounded, size: 16),
-                            label: const Text('تصفير الحسابات ⚠️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red.shade700,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            ),
+                      if (provider.canManagePermissions || provider.canEditAnyData)
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => const FinancialResetDialog(),
+                            );
+                          },
+                          icon: const Icon(Icons.warning_amber_rounded, size: 16),
+                          label: const Text('تصفير الحسابات ⚠️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red.shade700,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 16),

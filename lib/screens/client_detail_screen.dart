@@ -16,6 +16,7 @@ import '../widgets/activate_weekly_service_dialog.dart';
 import '../widgets/edit_service_day_dialog.dart';
 import '../widgets/swap_caregiver_dialog.dart';
 import 'shift_distribution_screen.dart';
+import '../services/pdf_print_service.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
 
 class ClientDetailScreen extends StatelessWidget {
@@ -64,6 +65,11 @@ class ClientDetailScreen extends StatelessWidget {
                   builder: (_) => ManualAdjustClientBalanceDialog(client: client),
                 );
               },
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFB91C1C)),
+              tooltip: 'طباعة / حفظ كشف حساب العميل PDF 🖨️',
+              onPressed: () => PdfPrintService.printClientAccountStatementPdf(provider, client),
             ),
             if (provider.canDistributeShifts)
               IconButton(

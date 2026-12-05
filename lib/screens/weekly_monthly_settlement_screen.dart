@@ -7,6 +7,8 @@ import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/sound_service.dart';
 import '../services/export_service.dart';
+import '../services/pdf_print_service.dart';
+import '../services/whatsapp_service.dart';
 import '../widgets/payment_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
 
@@ -370,6 +372,23 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     duration: Duration(seconds: 2),
                   ),
                 );
+              },
+            ),
+            // Print / Save PDF Button
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_rounded),
+              tooltip: 'طباعة / حفظ كشف التقفيل PDF 🖨️',
+              onPressed: () {
+                PdfPrintService.printSettlementReportPdf(provider, report);
+              },
+            ),
+            // Share Report to Management on WhatsApp
+            IconButton(
+              icon: const Icon(Icons.send_rounded),
+              tooltip: 'إرسال كشف التقفيل واتساب لطاقم الإدارة 📲',
+              onPressed: () {
+                final msg = WhatsAppService.buildSettlementReportMessage(provider, report);
+                WhatsAppService.shareMessage(context: context, message: msg);
               },
             ),
             // Export to Excel Button
@@ -809,6 +828,48 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            // Quick WhatsApp Statement & PDF Print for this Caregiver
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () {
+                    final provider = context.read<AppProvider>();
+                    WhatsAppService.shareDetailedCaregiverStatement(
+                      context: context,
+                      provider: provider,
+                      nurseName: cg.nurseName,
+                      overridePhone: cg.nursePhone,
+                    );
+                  },
+                  icon: const Icon(Icons.chat_rounded, size: 15),
+                  label: const Text('إرسال حسابه واتساب 📲', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final provider = context.read<AppProvider>();
+                    PdfPrintService.printNurseAccountStatementPdf(provider, cg.nurseName);
+                  },
+                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFB91C1C)),
+                  label: const Text('طباعة / PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: Colors.red.shade300),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
             const Divider(height: 16),
 
             // Financial Breakdown Row
@@ -930,6 +991,18 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                         backgroundColor: AppTheme.accent,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        final provider = context.read<AppProvider>();
+                        PdfPrintService.printClientAccountStatementPdf(provider, c);
+                      },
+                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFB91C1C)),
+                      label: const Text('كشف PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        side: BorderSide(color: Colors.red.shade300),
                       ),
                     ),
                   ],

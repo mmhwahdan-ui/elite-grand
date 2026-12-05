@@ -9,6 +9,8 @@ import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/export_service.dart';
+import '../services/pdf_print_service.dart';
+import '../services/whatsapp_service.dart';
 import '../widgets/edit_service_day_dialog.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
 import '../services/location_service.dart';
@@ -1665,6 +1667,24 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                     ],
                                   ),
                                   const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: const Icon(Icons.chat_rounded, size: 20, color: Color(0xFF15803D)),
+                                    tooltip: 'إرسال كشف حساب مقدم الخدمة واتساب 📲',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    onPressed: () => WhatsAppService.shareDetailedCaregiverStatement(
+                                      context: context,
+                                      provider: provider,
+                                      nurseName: nurse,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 20, color: Color(0xFFB91C1C)),
+                                    tooltip: 'طباعة / حفظ كشف الحساب PDF 🖨️',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    onPressed: () => PdfPrintService.printNurseAccountStatementPdf(provider, nurse),
+                                  ),
                                   PopupMenuButton<String>(
                                     icon: const Icon(Icons.more_vert, size: 20, color: Colors.grey),
                                     tooltip: 'خيارات مقدم الخدمة',

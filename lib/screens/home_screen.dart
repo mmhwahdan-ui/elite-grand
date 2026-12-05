@@ -22,6 +22,7 @@ import 'team_chat_screen.dart';
 import 'nurse_portal_screen.dart';
 import 'case_offers_screen.dart';
 import 'shift_distribution_screen.dart';
+import '../widgets/quick_access_hub_dialog.dart';
 import '../widgets/management_instructions_dialog.dart';
 import '../widgets/all_users_passwords_dialog.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
@@ -256,6 +257,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               SizedBox(width: isMobile ? 2 : 8),
             ],
+
+            // Quick Access, Emergency PDF & Management WhatsApp Hub Button
+            InkWell(
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const QuickAccessHubDialog(initialTab: 0),
+                );
+              },
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00D09C),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFF060B14)),
+                    if (!isMobile) ...[
+                      const SizedBox(width: 4),
+                      const Text(
+                        'وصول سريع وPDF',
+                        style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF060B14), fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(width: isMobile ? 4 : 8),
 
             // Cloud Sync Button & Indicator
             InkWell(
@@ -837,6 +871,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                 ),
+              _buildActionTile(
+                icon: Icons.bolt_rounded,
+                title: 'الوصول السريع ⚡',
+                color: const Color(0xFF00D09C),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const QuickAccessHubDialog(initialTab: 0));
+                },
+              ),
+              _buildActionTile(
+                icon: Icons.picture_as_pdf_rounded,
+                title: 'PDF الطوارئ وطباعة التقارير 🛡️',
+                color: const Color(0xFFF87171),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const QuickAccessHubDialog(initialTab: 1));
+                },
+              ),
+              _buildActionTile(
+                icon: Icons.send_to_mobile_rounded,
+                title: 'إرسال تقارير واتساب للإدارة 📲',
+                color: const Color(0xFF4ADE80),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const QuickAccessHubDialog(initialTab: 2));
+                },
+              ),
 
               const SizedBox(height: 8),
 
