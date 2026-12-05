@@ -303,8 +303,11 @@ class PdfPrintService {
   <div class="kpi"><div class="label">إجمالي مستحقات التمريض</div><div class="val">${_m(provider.totalNurseAccruedCosts)}</div></div>
   <div class="kpi"><div class="label">المصروفات التشغيلية الفعلية</div><div class="val">${_m(provider.totalOperatingExpenses)}</div></div>
   <div class="kpi green"><div class="label">صافي الربح التشغيلي للشركة</div><div class="val">${_m(provider.netAccruedProfit)}</div></div>
-  <div class="kpi"><div class="label">الاحتياطي الإجباري للشركة</div><div class="val">${_m(AppProvider.mandatoryReserve)}</div></div>
-  <div class="kpi green"><div class="label">السيولة المتاحة للتوزيع</div><div class="val">${_m(provider.totalDistributableTreasuryCash)}</div></div>
+  <div class="kpi"><div class="label">الرصيد الافتتاحي المحجوز (36,000 − قرض ${_m(provider.capitalLoanOutstanding)})</div><div class="val">${_m(provider.effectiveCashReserveInTreasury)}</div></div>
+  <div class="kpi amber"><div class="label">مستحقات تمريض غير منصرفة</div><div class="val">${_m(provider.totalUnpaidCaregiverDues)}</div></div>
+  <div class="kpi green"><div class="label">صافي الأرباح النقدية بالخزينة حتى اليوم</div><div class="val">${_m(provider.totalDistributableTreasuryCash)}</div></div>
+  <div class="kpi"><div class="label">إجمالي الأرباح التراكمية (نقدي + حقوق)</div><div class="val">${_m(provider.totalCumulativeEquityProfit)}</div></div>
+  <div class="kpi"><div class="label">أرباح مؤجلة عن أيام قادمة مدفوعة مقدم</div><div class="val">${_m(provider.totalCompanyAdvanceMarginHeld)}</div></div>
 </div>
 <table>
   <thead>
@@ -788,7 +791,10 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
   <div class="kpi green"><div class="label">صافي الربح التشغيلي</div><div class="val">${_m(provider.netAccruedProfit)}</div></div>
   <div class="kpi amber"><div class="label">دفعات مقدمة للعملاء</div><div class="val">${_m(provider.totalClientAdvancesHeldByCompany)}</div></div>
   <div class="kpi red"><div class="label">مديونيات عند العملاء</div><div class="val">${_m(provider.totalClientDebtsOwedToCompany)}</div></div>
-  <div class="kpi green"><div class="label">السيولة القابلة للتوزيع</div><div class="val">${_m(provider.totalDistributableTreasuryCash)}</div></div>
+  <div class="kpi amber"><div class="label">مستحقات تمريض غير منصرفة</div><div class="val">${_m(provider.totalUnpaidCaregiverDues)}</div></div>
+  <div class="kpi"><div class="label">الرصيد الافتتاحي المحجوز بالبنك</div><div class="val">${_m(provider.effectiveCashReserveInTreasury)}</div></div>
+  <div class="kpi green"><div class="label">صافي الأرباح النقدية المحققة بالخزينة</div><div class="val">${_m(provider.totalDistributableTreasuryCash)}</div></div>
+  <div class="kpi"><div class="label">أرباح مؤجلة عن شغل لم يتم بعد</div><div class="val">${_m(provider.totalCompanyAdvanceMarginHeld)}</div></div>
 </div>
 
 <h2>📅 مقارنة الأداء (اليوم vs الشهر الحالي vs دورة 23)</h2>

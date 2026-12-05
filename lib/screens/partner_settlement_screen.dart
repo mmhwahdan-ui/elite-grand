@@ -259,9 +259,11 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                       children: [
                         _buildCashRow('💰 إجمالي السيولة بالخزائن حالياً (بنك + كاش + محفظة):', '${treasuryBefore.toStringAsFixed(0)} ج.م', Colors.blue.shade900),
                         const Divider(height: 10),
-                        _buildCashRow('🛡️ استقطاع الاحتياطي الإجباري (مجمد):', '- ${(calc['mandatoryReserve'] as num? ?? 29000).toStringAsFixed(0)} ج.م', Colors.red.shade700),
+                        _buildCashRow('🛡️ صافي الرصيد الافتتاحي المحجوز بالبنك (36,000 − قرض رأس المال):', '- ${(calc['mandatoryReserve'] as num? ?? 36000).toStringAsFixed(0)} ج.م', Colors.red.shade700),
                         const Divider(height: 10),
-                        _buildCashRow('⏳ استقطاع أمانات العملاء والتمريض المقدمة:', '- ${(calc['totalClientAdvances'] as num? ?? 0).toStringAsFixed(0)} ج.م', Colors.amber.shade900),
+                        _buildCashRow('👩‍⚕️ استقطاع مستحقات مقدمي الخدمة غير المنصرفة:', '- ${(calc['unpaidCaregiverDues'] as num? ?? 0).toStringAsFixed(0)} ج.م', Colors.deepOrange.shade800),
+                        const Divider(height: 10),
+                        _buildCashRow('⏳ استقطاع أمانات الدفعات المقدمة للعملاء:', '- ${(calc['totalClientAdvances'] as num? ?? 0).toStringAsFixed(0)} ج.م', Colors.amber.shade900),
                         Padding(
                           padding: const EdgeInsets.only(right: 8, top: 2, bottom: 4),
                           child: Align(
@@ -285,7 +287,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                         _buildCashRow(
                           '💵 باقي النقدية والسيولة بالخزينة (بعد الصرف):',
                           '${remainingTreasury.toStringAsFixed(0)} ج.م',
-                          remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 29000) ? Colors.green.shade800 : Colors.red.shade900,
+                          remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000) ? Colors.green.shade800 : Colors.red.shade900,
                           isBold: true,
                         ),
                       ],
@@ -608,29 +610,29 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             children: [
                               Expanded(
                                 child: _buildDarkStat(
-                                  '🛡️ الاحتياطي الإجباري',
-                                  '${(calc['mandatoryReserve'] as num? ?? 29000).toStringAsFixed(0)} ج.م',
+                                  '🛡️ الرصيد الافتتاحي المحجوز',
+                                  '${(calc['mandatoryReserve'] as num? ?? 36000).toStringAsFixed(0)} ج.م',
                                   const Color(0xFFF87171),
-                                  subtext: 'مبلغ مجمد غير قابل للتوزيع',
+                                  subtext: '36,000 − قرض رأس المال (${(calc['capitalLoanOutstanding'] as num? ?? 0).toStringAsFixed(0)} ج)',
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: _buildDarkStat(
-                                  '⏳ أمانات العملاء والتمريض',
-                                  '${(calc['totalClientAdvances'] as num? ?? 0).toStringAsFixed(0)} ج.م',
+                                  '⏳ أمانات العملاء + مستحق التمريض',
+                                  '${(((calc['totalClientAdvances'] as num? ?? 0) + (calc['unpaidCaregiverDues'] as num? ?? 0))).toStringAsFixed(0)} ج.م',
                                   const Color(0xFFFBBF24),
-                                  subtext: 'تمريض: ${(calc['nurseAdvanceEscrow'] as num? ?? 0).toStringAsFixed(0)} ج | مؤجل: ${(calc['companyAdvanceMargin'] as num? ?? 0).toStringAsFixed(0)} ج',
+                                  subtext: 'عملاء: ${(calc['totalClientAdvances'] as num? ?? 0).toStringAsFixed(0)} ج | تمريض: ${(calc['unpaidCaregiverDues'] as num? ?? 0).toStringAsFixed(0)} ج',
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: _buildDarkStat(
-                                  '✨ السيولة المتاحة للتوزيع',
+                                  '✨ الأرباح النقدية بالخزينة',
                                   '${(calc['safeTreasuryCash'] as num? ?? 0).toStringAsFixed(0)} ج.م',
                                   (calc['safeTreasuryCash'] as double? ?? 0) >= 0 ? const Color(0xFF34D399) : const Color(0xFFEF4444),
                                   isHighlight: true,
-                                  subtext: 'الخزينة - الاحتياطي - الأمانات',
+                                  subtext: 'الخزينة − العملاء − التمريض − الافتتاحي',
                                 ),
                               ),
                             ],
@@ -651,10 +653,10 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                                 child: _buildDarkStat(
                                   '💵 باقي الخزينة بعد الصرف',
                                   '${remainingTreasury.toStringAsFixed(0)} ج.م',
-                                  remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 29000) ? const Color(0xFF38BDF8) : const Color(0xFFF87171),
-                                  subtext: remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 29000)
-                                      ? 'الاحتياطي 29 ألف ج محمي بالكامل'
-                                      : 'تنبيه: الصرف يمس الاحتياطي',
+                                  remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000) ? const Color(0xFF38BDF8) : const Color(0xFFF87171),
+                                  subtext: remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000)
+                                      ? 'الرصيد الافتتاحي محمي بالكامل ✅'
+                                      : 'تنبيه: الصرف يمس الرصيد الافتتاحي',
                                 ),
                               ),
                             ],

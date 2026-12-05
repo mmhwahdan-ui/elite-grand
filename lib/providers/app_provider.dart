@@ -605,8 +605,59 @@ class AppProvider extends ChangeNotifier {
     return total;
   }
 
-  /// الاحتياطي الإجباري غير القابل للتوزيع (المجمد في الخزينة لحماية استقرار الشركة)
-  static const double mandatoryReserve = 29000.0;
+  /// الرصيد الافتتاحي / الاحتياطي الإجباري المجمد للشركة (36,000 ج.م لا يدخل في الأرباح)
+  static const double mandatoryReserve = 36000.0;
+
+  /// المتبقي من قرض رأس المال/الرصيد الافتتاحي لدى الشركاء (قروض الأقساط مثل قرض 6,000 ج على أ/ شيماء بخصم 1,000 ج/شهر)
+  double get capitalLoanOutstanding {
+    return _partnerLoans
+        .where((l) => !l.isFullyPaid && l.repaymentType == 'installments')
+        .fold(0.0, (sum, l) => sum + l.remainingAmount);
+  }
+
+  /// الجزء النقدي المحجوز حالياً داخل الخزينة من الرصيد الافتتاحي (36,000 - المتبقي من قرض رأس المال)
+  /// يبدأ بـ 30,000 ج ويزيد تلقائياً 1,000 ج كل شهر مع كل قسط مسدد حتى يكتمل 36,000 ج نقداً
+  double get effectiveCashReserveInTreasury {
+    return (mandatoryReserve - capitalLoanOutstanding).clamp(0.0, mandatoryReserve);
+  }
+
+  /// إجمالي مستحقات مقدمي الخدمة غير المنصرفة المعلقة لهم طرف الشركة الآن (محتجزة داخل الخزينة)
+  double get totalUnpaidCaregiverDues {
+    double total = 0.0;
+    for (final name in allNurseNames) {
+      final rem = getNurseRemainingBalance(name);
+      if (rem > 0) {
+        total += rem;
+      }
+    }
+    return total;
+  }
+
+  /// إجمالي السلف الزائدة على مقدمي الخدمة (مديونيات لهم على أنفسهم لصالح الشركة)
+  double get totalCaregiverOverpaidAdvances {
+    double total = 0.0;
+    for (final name in allNurseNames) {
+      final rem = getNurseRemainingBalance(name);
+      if (rem < 0) {
+        total += rem.abs();
+      }
+    }
+    return total;
+  }
+
+  /// إجمالي كافة سلف وقروض الشركاء القائمة حالياً
+  double get totalActivePartnerLoans {
+    return _partnerLoans
+        .where((l) => !l.isFullyPaid)
+        .fold(0.0, (sum, l) => sum + l.remainingAmount);
+  }
+
+  /// إجمالي سلف الشركاء على حساب الأرباح (السلف العادية غير الممولة من رأس المال)
+  double get totalPartnerProfitAdvances {
+    return _partnerLoans
+        .where((l) => !l.isFullyPaid && l.repaymentType != 'installments')
+        .fold(0.0, (sum, l) => sum + l.remainingAmount);
+  }
 
   /// إجمالي مستحقات وأمانات التمريض المحتجزة عن الدفعات المقدمة للعملاء (عن خدمات مستقبلية لم تنفذ بعد)
   double get totalNurseAdvanceEscrowHeld {
@@ -621,7 +672,7 @@ class AppProvider extends ChangeNotifier {
     return total;
   }
 
-  /// إجمالي أرباح ومكاسب الشركة المؤجلة عن الدفعات المقدمة للعملاء (لحين تنفيذ الخدمة بعد يوم 23)
+  /// إجمالي أرباح ومكاسب الشركة المؤجلة عن الدفعات المقدمة للعملاء (عن شغل لم يتم تنفيذه بعد)
   double get totalCompanyAdvanceMarginHeld {
     double total = 0.0;
     for (var c in _clients) {
@@ -634,9 +685,24 @@ class AppProvider extends ChangeNotifier {
     return total;
   }
 
-  /// صافي السيولة المتاحة فعلياً بالخزائن للتوزيع بعد استقطاع الاحتياطي (29000 ج) وأرصدة العملاء المقدمة
+  /// صافي الأرباح النقدية المحققة فعلياً داخل الخزينة حتى اليوم (الآمنة 100% للتوزيع):
+  /// رصيد الخزائن - أمانات العملاء المقدمة (شاملة أرباح الشغل غير المنفذ) - مستحقات التمريض المتبقية - صافي الرصيد الافتتاحي النقدي
   double get totalDistributableTreasuryCash {
-    return totalTreasuryBalance - mandatoryReserve - totalClientAdvancesHeldByCompany;
+    return totalTreasuryBalance -
+        totalClientAdvancesHeldByCompany -
+        totalUnpaidCaregiverDues -
+        effectiveCashReserveInTreasury;
+  }
+
+  /// إجمالي أرباح الشركة التراكمية المتحققة حتى اليوم (النقدي بالخزينة + حقوق الشركة عند العملاء والشركاء والتمريض)
+  double get totalCumulativeEquityProfit {
+    return (totalTreasuryBalance +
+            totalClientDebtsOwedToCompany +
+            totalCaregiverOverpaidAdvances +
+            totalActivePartnerLoans) -
+        (mandatoryReserve +
+            totalClientAdvancesHeldByCompany +
+            totalUnpaidCaregiverDues);
   }
 
   // --- Periodic Net Profit Calculations (Daily, Weekly, Monthly Cycle 23) ---
@@ -4369,14 +4435,15 @@ class AppProvider extends ChangeNotifier {
     final treasuryBefore = totalTreasuryBalance;
     final remainingTreasury = treasuryBefore - totalDisbursed;
 
-    const reserve = mandatoryReserve; // 29,000 EGP الاحتياطي الإجباري غير القابل للتوزيع
+    final reserve = effectiveCashReserveInTreasury; // 36,000 - المتبقي من قرض رأس المال (30,000 حالياً ويزيد 1,000 شهرياً)
     final clientAdvances = totalClientAdvancesHeldByCompany;
+    final unpaidCaregiverDues = totalUnpaidCaregiverDues;
     final nurseAdvanceEscrow = totalNurseAdvanceEscrowHeld;
     final companyAdvanceMargin = totalCompanyAdvanceMarginHeld;
-    // السيولة المتاحة فعلياً للتوزيع من الخزينة بعد حجز الاحتياطي وأمانات العملاء والتمريض
-    final safeTreasuryCash = treasuryBefore - reserve - clientAdvances;
+    // صافي الأرباح النقدية المتاحة فعلياً للتوزيع من الخزينة بعد حجز الرصيد الافتتاحي وأمانات العملاء ومستحقات التمريض غير المنصرفة
+    final safeTreasuryCash = treasuryBefore - reserve - clientAdvances - unpaidCaregiverDues;
     final isTreasurySufficient = safeTreasuryCash >= totalDisbursed;
-    final safeRemainingTreasury = remainingTreasury - reserve - clientAdvances;
+    final safeRemainingTreasury = remainingTreasury - reserve - clientAdvances - unpaidCaregiverDues;
 
     return {
       'startDate': startDate,
@@ -4386,7 +4453,10 @@ class AppProvider extends ChangeNotifier {
       'totalExpenses': totalExpenses,
       'totalClientDebts': totalClientDebtsOwedToCompany,
       'totalClientAdvances': clientAdvances,
+      'unpaidCaregiverDues': unpaidCaregiverDues,
       'mandatoryReserve': reserve,
+      'totalOpeningCapital': mandatoryReserve,
+      'capitalLoanOutstanding': capitalLoanOutstanding,
       'nurseAdvanceEscrow': nurseAdvanceEscrow,
       'companyAdvanceMargin': companyAdvanceMargin,
       'safeTreasuryCash': safeTreasuryCash,

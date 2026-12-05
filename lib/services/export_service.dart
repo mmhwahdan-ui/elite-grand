@@ -720,7 +720,7 @@ class ExportService {
 
     sheet.appendRow(['صافي أرباح الشركة في هذه الدورة (المنفذ فعلياً)', calc['profit'], 'صافي الدورة المنتهية'].map(_cell).toList());
     sheet.appendRow(['إجمالي السيولة بالخزائن حالياً', calc['treasuryBefore'], 'كاش + بنك + محافظ'].map(_cell).toList());
-    sheet.appendRow(['الاحتياطي الإجباري غير القابل للتوزيع', calc['mandatoryReserve'] ?? 29000.0, 'مبلغ مجمد لحماية الشركة'].map(_cell).toList());
+    sheet.appendRow(['الرصيد الافتتاحي / الاحتياطي المحجوز بالخزينة', calc['mandatoryReserve'] ?? 36000.0, 'مبلغ مجمد لحماية الشركة'].map(_cell).toList());
     sheet.appendRow(['أمانات العملاء والتمريض عن الدفعات المقدمة', calc['totalClientAdvances'] ?? 0.0, 'أمانات خدمات مستقبلية لم تنفذ'].map(_cell).toList());
     sheet.appendRow(['صافي السيولة المتاحة فعلياً للتوزيع', calc['safeTreasuryCash'] ?? 0.0, 'الخزينة - الاحتياطي - الأمانات'].map(_cell).toList());
     sheet.appendRow(['إجمالي المبالغ المنصرفة للشركاء', calc['totalDisbursed'], 'المبالغ المعتمدة للتوزيع'].map(_cell).toList());

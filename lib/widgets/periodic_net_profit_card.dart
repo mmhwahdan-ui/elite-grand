@@ -890,7 +890,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'قواعد الخزينة: الاحتياطي غير القابل للتوزيع (29,000 ج) وأمانات الدفعات المقدمة محتجزة بالخزينة لضمان الأمان المالي.',
+                    'قواعد الخزينة: الرصيد الافتتاحي المجمد (36,000 ج) وأمانات العملاء ومستحقات التمريض محتجزة بالخزينة لضمان الأمان المالي.',
                     style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blueGrey.shade800, fontWeight: FontWeight.bold),
                   ),
                 ),

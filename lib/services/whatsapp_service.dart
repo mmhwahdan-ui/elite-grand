@@ -334,7 +334,11 @@ _إدارة المتابعة القانونية والرقابة الميدان�
 • البنك: ${money.format(provider.currentBankBalance)} ج.م | المحفظة: ${money.format(provider.currentWalletBalance)} ج.م | الكاش: ${money.format(provider.currentCashBalance)} ج.م
 • أمانات مقدم العملاء: ${money.format(provider.totalClientAdvancesHeldByCompany)} ج.م
 • مديونيات عند العملاء: ${money.format(provider.totalClientDebtsOwedToCompany)} ج.م
-• السيولة المتاحة للتوزيع: *${money.format(provider.totalDistributableTreasuryCash)} ج.م*
+• مستحقات تمريض غير منصرفة: ${money.format(provider.totalUnpaidCaregiverDues)} ج.م
+• الرصيد الافتتاحي المحجوز (36,000 − قرض ${money.format(provider.capitalLoanOutstanding)}): ${money.format(provider.effectiveCashReserveInTreasury)} ج.م
+• صافي الأرباح النقدية المحققة بالخزينة: *${money.format(provider.totalDistributableTreasuryCash)} ج.م*
+• أرباح مؤجلة عن أيام قادمة مدفوعة مقدم: ${money.format(provider.totalCompanyAdvanceMarginHeld)} ج.م
+• إجمالي الأرباح التراكمية (نقدي + حقوق بالخارج): *${money.format(provider.totalCumulativeEquityProfit)} ج.م*
 
 *📈 ملخص الأرباح والتشغيل:*
 • الحالات النشطة حالياً: ${provider.activeClients.length} حالة | إجمالي الكوادر: ${provider.caregivers.length}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
@@ -274,6 +275,10 @@ class FinancialReportsScreen extends StatelessWidget {
 
               // مؤشرات صافي الربح الدوري (اليومي، الأسبوعي، والشهري وفق دورة يوم 23)
               const PeriodicNetProfitCard(),
+              const SizedBox(height: 16),
+
+              // كارت الميزانية ومطابقة الخزينة والأرباح المحققة والمؤجلة لحظياً ⚖️
+              _buildLiveTreasuryReconciliationCard(provider),
               const SizedBox(height: 16),
 
               // 1. Treasury & Account Balances (البنك والمحفظة والكاش)
@@ -961,6 +966,152 @@ class FinancialReportsScreen extends StatelessWidget {
             child: Text(
               'الرصيد: ${current.toStringAsFixed(0)} ج.م',
               style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveTreasuryReconciliationCard(AppProvider provider) {
+    final money = NumberFormat('#,##0');
+    final treasury = provider.totalTreasuryBalance;
+    final clientAdv = provider.totalClientAdvancesHeldByCompany;
+    final nurseDue = provider.totalUnpaidCaregiverDues;
+    final cashReserve = provider.effectiveCashReserveInTreasury;
+    final capitalLoan = provider.capitalLoanOutstanding;
+    final cashProfit = provider.totalDistributableTreasuryCash;
+    final deferredMargin = provider.totalCompanyAdvanceMarginHeld;
+    final clientDebts = provider.totalClientDebtsOwedToCompany;
+    final partnerProfitAdv = provider.totalPartnerProfitAdvances;
+    final cumulativeProfit = provider.totalCumulativeEquityProfit;
+
+    Widget line(String label, String value, Color color, {bool bold = false, String? sub}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: bold ? 13 : 12,
+                      fontWeight: FontWeight.bold,
+                      color: bold ? AppTheme.primary : const Color(0xFF1E293B),
+                    ),
+                  ),
+                ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: bold ? 15 : 13,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+            if (sub != null)
+              Text(
+                sub,
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF0D9488), width: 1.5),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 3)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCCFBF1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.balance_rounded, color: Color(0xFF0F766E), size: 22),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'الميزانية ومطابقة الخزينة والأرباح حتى اليوم ⚖️',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.primary),
+                    ),
+                    Text(
+                      'فصل تام بين الرصيد الافتتاحي وأمانات العملاء ومستحقات التمريض والأرباح المحققة والمؤجلة',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 18),
+          line('💰 إجمالي رصيد الخزائن الفعلي الآن (بنك + محفظة + كاش):', '${money.format(treasury)} ج.م', const Color(0xFF1D4ED8), bold: true),
+          line(
+            '− أمانات الدفعات المقدمة للعملاء (شغل لم يتم بعد):',
+            '- ${money.format(clientAdv)} ج.م',
+            const Color(0xFFB45309),
+            sub: 'منها أمانة أجور تمريض: ${money.format(provider.totalNurseAdvanceEscrowHeld)} ج.م | وأرباح مؤجلة لم تُنفّذ بعد: ${money.format(deferredMargin)} ج.م',
+          ),
+          line('− مستحقات مقدمي الخدمة غير المنصرفة (معلقة لهم):', '- ${money.format(nurseDue)} ج.م', const Color(0xFFC2410C)),
+          line(
+            '− صافي الرصيد الافتتاحي المحجوز بالبنك:',
+            '- ${money.format(cashReserve)} ج.م',
+            const Color(0xFFB91C1C),
+            sub: 'إجمالي الرصيد الافتتاحي 36,000 ج − المتبقي من قرض رأس المال (${money.format(capitalLoan)} ج يُسدد 1,000 ج/شهر)',
+          ),
+          const Divider(height: 14, thickness: 1.5),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cashProfit >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: cashProfit >= 0 ? const Color(0xFF6EE7B7) : Colors.red.shade300),
+            ),
+            child: Column(
+              children: [
+                line(
+                  '✅ صافي أرباح الشركة النقدية المحققة بالخزينة حتى اليوم:',
+                  '${cashProfit >= 0 ? "+" : ""}${money.format(cashProfit)} ج.م',
+                  cashProfit >= 0 ? const Color(0xFF047857) : Colors.red.shade800,
+                  bold: true,
+                ),
+                const Divider(height: 10),
+                line(
+                  '📊 إجمالي الأرباح التراكمية (النقدية + حقوق عند العملاء ${money.format(clientDebts)} ج + سلف أرباح ${money.format(partnerProfitAdv)} ج):',
+                  '${cumulativeProfit >= 0 ? "+" : ""}${money.format(cumulativeProfit)} ج.م',
+                  const Color(0xFF0F766E),
+                  bold: true,
+                ),
+                const Divider(height: 10),
+                line(
+                  '⏳ أرباح مؤجلة مدفوعة مقدماً عن أيام قادمة (تتحقق تلقائياً مع التنفيذ):',
+                  '+${money.format(deferredMargin)} ج.م',
+                  const Color(0xFF1D4ED8),
+                ),
+              ],
             ),
           ),
         ],
