@@ -10,6 +10,7 @@ import 'partner_settlement_screen.dart';
 import '../widgets/periodic_net_profit_card.dart';
 import '../widgets/financial_reset_dialog.dart';
 import '../widgets/quick_access_hub_dialog.dart';
+import '../widgets/executive_kpi_drilldown_grid.dart';
 import '../services/pdf_print_service.dart';
 
 class FinancialReportsScreen extends StatelessWidget {
@@ -271,6 +272,10 @@ class FinancialReportsScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 16),
+
+              // لوحة الـ 7 مؤشرات التفاعلية القابلة للضغط (حالات نشطة، ربح يومي، مديونيات، تمريض، توقعات، شركاء، خزنة)
+              const ExecutiveKpiDrilldownGrid(),
               const SizedBox(height: 16),
 
               // مؤشرات صافي الربح الدوري (اليومي، الأسبوعي، والشهري وفق دورة يوم 23)

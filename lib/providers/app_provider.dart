@@ -705,6 +705,104 @@ class AppProvider extends ChangeNotifier {
             totalUnpaidCaregiverDues);
   }
 
+  /// قائمة الورديات الفعلية المنفذة اليوم (وفق جدول الأيام والتوزيع اليدوي بدون ازدواجية)
+  List<ServiceDayModel> get todayEffectiveShifts {
+    final todayKey = _dateKey(DateTime.now());
+    return allEffectiveServiceDays.where((d) => _dateKey(d.date) == todayKey).toList();
+  }
+
+  /// إجمالي ربح الشركة اليوم من فروق أسعار الورديات الفعلية المنفذة اليوم
+  double get todayGrossProfit {
+    return todayEffectiveShifts.fold(0.0, (sum, d) => sum + d.companyDayProfit);
+  }
+
+  /// توقعات الربح الشهري (30 يوماً) بناءً على الحالات النشطة حالياً وجدول أيام كل حالة، مع حساب أنصبة الشركاء المتوقعة
+  Map<String, dynamic> getMonthlyProfitForecast() {
+    final List<Map<String, dynamic>> breakdown = [];
+    double projectedMonthlyRevenue = 0.0;
+    double projectedMonthlyNurseCost = 0.0;
+    double projectedMonthlyProfit = 0.0;
+
+    for (final c in activeClients) {
+      final double monthlyDays = (c.serviceScheduleType == 'custom_days' && c.daysPerWeek > 0 && c.daysPerWeek < 7)
+          ? (c.daysPerWeek * (30.0 / 7.0))
+          : 30.0;
+      final bool isPriced = c.dailyPrice > 0;
+      final double dailyMargin = isPriced ? (c.dailyPrice - c.nurseDailyPrice) : 0.0;
+      final double clientMonthlyRev = isPriced ? (c.dailyPrice * monthlyDays) : 0.0;
+      final double clientMonthlyNurse = isPriced ? (c.nurseDailyPrice * monthlyDays) : 0.0;
+      final double clientMonthlyProfit = dailyMargin * monthlyDays;
+
+      projectedMonthlyRevenue += clientMonthlyRev;
+      projectedMonthlyNurseCost += clientMonthlyNurse;
+      projectedMonthlyProfit += clientMonthlyProfit;
+
+      breakdown.add({
+        'client': c,
+        'monthlyDays': monthlyDays,
+        'dailyMargin': dailyMargin,
+        'monthlyRevenue': clientMonthlyRev,
+        'monthlyNurseCost': clientMonthlyNurse,
+        'monthlyProfit': clientMonthlyProfit,
+        'isPriced': isPriced,
+      });
+    }
+
+    breakdown.sort((a, b) => ((b['monthlyProfit'] as double)).compareTo((a['monthlyProfit'] as double)));
+
+    final double distributableBase = projectedMonthlyProfit > 0 ? projectedMonthlyProfit : 0.0;
+    final double wahdanBase = distributableBase * 0.40;
+    final double shimaaBase = distributableBase * 0.40;
+    final double zezoBase = distributableBase * 0.20;
+
+    double shimaaSubsidy = 0.0;
+    double wahdanAdminDeduction = 0.0;
+    double zezoAdminDeduction = 0.0;
+    double wahdanFinal = wahdanBase;
+    double shimaaFinal = shimaaBase;
+    double zezoFinal = zezoBase;
+
+    if (distributableBase > 0 && shimaaBase < 6000.0) {
+      shimaaSubsidy = 6000.0 - shimaaBase;
+      shimaaFinal = 6000.0;
+      wahdanAdminDeduction = shimaaSubsidy * (40.0 / 60.0);
+      zezoAdminDeduction = shimaaSubsidy * (20.0 / 60.0);
+      wahdanFinal = (wahdanBase - wahdanAdminDeduction).clamp(0.0, double.infinity);
+      zezoFinal = (zezoBase - zezoAdminDeduction).clamp(0.0, double.infinity);
+    }
+
+    final double wahdanLoan = getPartnerMonthlyLoanDeduction('wahdan').clamp(0.0, wahdanFinal);
+    final double shimaaLoan = getPartnerMonthlyLoanDeduction('shimaa').clamp(0.0, shimaaFinal);
+    final double zezoLoan = getPartnerMonthlyLoanDeduction('zezo').clamp(0.0, zezoFinal);
+
+    final double wahdanNet = (wahdanFinal - wahdanLoan).clamp(0.0, double.infinity);
+    final double shimaaNet = (shimaaFinal - shimaaLoan).clamp(0.0, double.infinity);
+    final double zezoNet = (zezoFinal - zezoLoan).clamp(0.0, double.infinity);
+
+    return {
+      'activeCount': activeClients.length,
+      'projectedMonthlyRevenue': projectedMonthlyRevenue,
+      'projectedMonthlyNurseCost': projectedMonthlyNurseCost,
+      'projectedMonthlyProfit': projectedMonthlyProfit,
+      'breakdown': breakdown,
+      'wahdanBase': wahdanBase,
+      'wahdanAdminDeduction': wahdanAdminDeduction,
+      'wahdanFinal': wahdanFinal,
+      'wahdanLoan': wahdanLoan,
+      'wahdanNet': wahdanNet,
+      'shimaaBase': shimaaBase,
+      'shimaaSubsidy': shimaaSubsidy,
+      'shimaaFinal': shimaaFinal,
+      'shimaaLoan': shimaaLoan,
+      'shimaaNet': shimaaNet,
+      'zezoBase': zezoBase,
+      'zezoAdminDeduction': zezoAdminDeduction,
+      'zezoFinal': zezoFinal,
+      'zezoLoan': zezoLoan,
+      'zezoNet': zezoNet,
+    };
+  }
+
   // --- Periodic Net Profit Calculations (Daily, Weekly, Monthly Cycle 23) ---
 
   /// حساب ملخص مالي دقيق لأي فترة زمنية محددة
