@@ -57,7 +57,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
 
     // Calculations for the current / outgoing nurse
     final oldNurse = effectiveOldNurseName.trim();
-    final allShifts = provider.getClientServiceDays(widget.client.id).where((s) => provider.isNurseNameMatch(s.nurseName, oldNurse)).toList();
+    final allShifts = provider.getEffectiveClientServiceDays(widget.client).where((s) => provider.isNurseNameMatch(s.nurseName, oldNurse)).toList();
     final elapsedShifts = allShifts.where((s) {
       final dNorm = DateTime(s.date.year, s.date.month, s.date.day);
       return !dNorm.isAfter(_effectiveDate.subtract(const Duration(days: 1)));

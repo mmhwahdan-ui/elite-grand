@@ -264,6 +264,153 @@ class AppProvider extends ChangeNotifier {
   /// هل الحساب الحالي للاطلاع فقط على قاعدة بيانات مقدمي الخدمة (مثل أ/ زيزو)
   bool get isCaregiverViewerOnly => _currentUser?.username == 'zezo' || (!canManageCaregivers);
 
+  /// صلاحية توزيع الورديات اليومية للتمريض على الحالات (متاحة لزيزو وشيماء ووهدان والإدارة)
+  bool get canDistributeShifts =>
+      isManager ||
+      isAccountant ||
+      isFollowup ||
+      _currentUser?.username == 'zezo' ||
+      _currentUser?.username == 'shimaa' ||
+      _currentUser?.username == 'wahdan' ||
+      canStartService ||
+      canEditClient ||
+      canEditAnyData;
+
+  String _dateKey(DateTime d) {
+    final local = d.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+  }
+
+  /// هل يقع هذا التاريخ ضمن أيام الخدمة التعاقدية النشطة للعميل
+  bool isDateInClientContractSchedule(ClientModel client, DateTime date) {
+    if (client.startDate == null || client.dailyPrice <= 0) return false;
+    final eligibleStatus = client.status == 'active' ||
+        client.status == 'completed' ||
+        (client.status == 'stopped_by_accountant' && client.endDate != null);
+    if (!eligibleStatus) return false;
+
+    final startLocal = client.startDate!.toLocal();
+    final startNorm = DateTime(startLocal.year, startLocal.month, startLocal.day);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final DateTime endLimit;
+    if (client.endDate != null) {
+      final endLocal = client.endDate!.toLocal();
+      endLimit = DateTime(endLocal.year, endLocal.month, endLocal.day);
+    } else {
+      endLimit = today;
+    }
+
+    final dayLocal = date.toLocal();
+    final dayNorm = DateTime(dayLocal.year, dayLocal.month, dayLocal.day);
+    return !dayNorm.isBefore(startNorm) &&
+        !dayNorm.isAfter(endLimit) &&
+        client.isActiveOnWeekday(dayNorm.weekday);
+  }
+
+  /// جلب السجل اليدوي (بما في ذلك إجازة/بدون خدمة) لعميل في تاريخ محدد
+  ServiceDayModel? getLoggedDayForClientDate(String clientId, DateTime date) {
+    final key = _dateKey(date);
+    for (final d in _serviceDays) {
+      if (d.clientId == clientId && _dateKey(d.date) == key) {
+        return d;
+      }
+    }
+    return null;
+  }
+
+  /// المصدر المحاسبي الموحد لأيام الخدمة الفعلية لعميل محدد (يوم بيوم بدون أي ازدواجية أو فقدان أيام)
+  /// - أي يوم مسجل في دفتر الورديات (_serviceDays) يُعتمد بممرضته وأجرها الفعلي بدقة ويُستبعد منه الممرض التلقائي تماماً.
+  /// - أي يوم مُسجّل كـ 'day_off' (إجازة / بدون خدمة) يُحسب بـ 0 ج.م على العميل والممرض.
+  /// - أي يوم داخل مدة العقد النشط ولم يُوزّع يدوياً بعد يُحسب تلقائياً على ممرض العقد الافتراضي.
+  List<ServiceDayModel> getEffectiveClientServiceDays(ClientModel client) {
+    final explicitDays = _serviceDays.where((d) => d.clientId == client.id).toList();
+    final Map<String, List<ServiceDayModel>> loggedByDate = {};
+    for (final d in explicitDays) {
+      loggedByDate.putIfAbsent(_dateKey(d.date), () => []).add(d);
+    }
+
+    final List<ServiceDayModel> effective = [];
+
+    // 1. Add explicitly logged working shifts (skip day_off markers; deduplicate accidental duplicates on same date)
+    for (final entry in loggedByDate.entries) {
+      final daysOnDate = entry.value;
+      if (daysOnDate.any((d) => d.shiftType == 'day_off')) {
+        continue;
+      }
+      // Keep the most recently created record if duplicate entries exist for the exact same client & date
+      daysOnDate.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      effective.add(daysOnDate.first);
+    }
+
+    // 2. Fill remaining contractual working days that were not explicitly overridden
+    final eligibleStatus = client.status == 'active' ||
+        client.status == 'completed' ||
+        (client.status == 'stopped_by_accountant' && client.endDate != null);
+    if (eligibleStatus && client.startDate != null && client.dailyPrice > 0) {
+      final startLocal = client.startDate!.toLocal();
+      final startNorm = DateTime(startLocal.year, startLocal.month, startLocal.day);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final DateTime endLimit;
+      if (client.endDate != null) {
+        final endLocal = client.endDate!.toLocal();
+        endLimit = DateTime(endLocal.year, endLocal.month, endLocal.day);
+      } else {
+        endLimit = today;
+      }
+
+      if (!startNorm.isAfter(endLimit)) {
+        DateTime cur = startNorm;
+        final defaultNurse = (client.nurseAssigned != null && client.nurseAssigned!.trim().isNotEmpty)
+            ? client.nurseAssigned!.trim()
+            : 'ممرض غير محدد';
+        while (!cur.isAfter(endLimit)) {
+          if (client.isActiveOnWeekday(cur.weekday)) {
+            final key = _dateKey(cur);
+            if (!loggedByDate.containsKey(key)) {
+              effective.add(ServiceDayModel(
+                id: 'calc_${client.id}_$key',
+                clientId: client.id,
+                clientName: client.name,
+                date: cur,
+                nurseName: defaultNurse,
+                shiftType: client.serviceType,
+                clientPrice: client.dailyPrice,
+                nursePrice: client.nurseDailyPrice,
+                notes: 'محسوب تلقائياً من عقد الحالة (${client.scheduleDescriptionArabic})',
+                recordedBy: client.createdBy,
+                createdAt: client.createdAt,
+              ));
+            }
+          }
+          cur = cur.add(const Duration(days: 1));
+        }
+      }
+    }
+
+    effective.sort((a, b) => b.date.compareTo(a.date));
+    return effective;
+  }
+
+  /// المصدر المحاسبي الموحد لجميع أيام الخدمة الفعلية على مستوى الشركة بالكامل
+  List<ServiceDayModel> get allEffectiveServiceDays {
+    final List<ServiceDayModel> all = [];
+    final Set<String> clientIds = {};
+    for (final c in _clients) {
+      clientIds.add(c.id);
+      all.addAll(getEffectiveClientServiceDays(c));
+    }
+    // Include any orphan logged shifts whose client record was removed (excluding day_off)
+    for (final d in _serviceDays) {
+      if (!clientIds.contains(d.clientId) && d.shiftType != 'day_off') {
+        all.add(d);
+      }
+    }
+    all.sort((a, b) => b.date.compareTo(a.date));
+    return all;
+  }
+
   // Filtered Client Lists
   List<ClientModel> get activeClients =>
       _clients.where((c) => c.status == 'active').toList();
@@ -287,38 +434,26 @@ class AppProvider extends ChangeNotifier {
         .fold(0.0, (sum, p) => sum + p.amount);
   }
 
-  /// قائمة أيام الخدمة المسجلة لحالة معينة مرتبة من الأحدث للأقدم
+  /// قائمة أيام الخدمة الفعلية المسجلة لحالة معينة مرتبة من الأحدث للأقدم (تستبعد علامات الإجازة)
   List<ServiceDayModel> getClientServiceDays(String clientId) {
-    final list = _serviceDays.where((d) => d.clientId == clientId).toList();
+    final list = _serviceDays.where((d) => d.clientId == clientId && d.shiftType != 'day_off').toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
 
-  /// حساب عدد أيام الخدمة الفعلية للعميل (إذا تم تسجيل أيام منفصلة نعتمدها، وإلا الحساب بالتقويم)
+  /// حساب عدد أيام الخدمة الفعلية للعميل (بالمصدر الموحد يوم بيوم بدون ازدواجية)
   int getClientServedDaysCount(ClientModel client) {
-    final loggedDays = _serviceDays.where((d) => d.clientId == client.id);
-    if (loggedDays.isNotEmpty) {
-      return loggedDays.length;
-    }
-    return client.servedDays;
+    return getEffectiveClientServiceDays(client).length;
   }
 
   /// إجمالي المستحق على العميل للخدمة (إيرادات العميل الفعلية)
   double getClientAccruedCost(ClientModel client) {
-    final loggedDays = _serviceDays.where((d) => d.clientId == client.id);
-    if (loggedDays.isNotEmpty) {
-      return loggedDays.fold(0.0, (sum, d) => sum + d.clientPrice);
-    }
-    return client.totalServiceCost;
+    return getEffectiveClientServiceDays(client).fold(0.0, (sum, d) => sum + d.clientPrice);
   }
 
   /// إجمالي مستحقات التمريض لهذه الحالة
   double getClientNurseCost(ClientModel client) {
-    final loggedDays = _serviceDays.where((d) => d.clientId == client.id);
-    if (loggedDays.isNotEmpty) {
-      return loggedDays.fold(0.0, (sum, d) => sum + d.nursePrice);
-    }
-    return client.totalNurseCost;
+    return getEffectiveClientServiceDays(client).fold(0.0, (sum, d) => sum + d.nursePrice);
   }
 
   /// إجمالي ربح ومكسب الشركة من فروق الأسعار لهذه الحالة
@@ -326,10 +461,13 @@ class AppProvider extends ChangeNotifier {
     return getClientAccruedCost(client) - getClientNurseCost(client);
   }
 
-  /// تفصيل عدد الأيام لكل ممرض عمل مع هذا العميل
+  /// تفصيل عدد الأيام لكل ممرض عمل مع هذا العميل (شامل التوزيع اليدوي والأيام التعاقدية بدون ازدواجية)
   Map<String, int> getNurseDaysBreakdownForClient(String clientId) {
     final map = <String, int>{};
-    final days = _serviceDays.where((d) => d.clientId == clientId);
+    final client = _clients.where((c) => c.id == clientId).firstOrNull;
+    final days = client != null
+        ? getEffectiveClientServiceDays(client)
+        : _serviceDays.where((d) => d.clientId == clientId && d.shiftType != 'day_off').toList();
     for (var d in days) {
       final raw = d.nurseName.trim().isEmpty ? 'ممرض غير محدد' : d.nurseName.trim();
       final name = getCanonicalNurseName(raw);
@@ -338,10 +476,13 @@ class AppProvider extends ChangeNotifier {
     return map;
   }
 
-  /// تفصيل المستحقات المالية لكل ممرض عمل مع هذا العميل
+  /// تفصيل المستحقات المالية لكل ممرض عمل مع هذا العميل (بأجر كل ممرضة الفعلي لكل يوم)
   Map<String, double> getNurseCostBreakdownForClient(String clientId) {
     final map = <String, double>{};
-    final days = _serviceDays.where((d) => d.clientId == clientId);
+    final client = _clients.where((c) => c.id == clientId).firstOrNull;
+    final days = client != null
+        ? getEffectiveClientServiceDays(client)
+        : _serviceDays.where((d) => d.clientId == clientId && d.shiftType != 'day_off').toList();
     for (var d in days) {
       final raw = d.nurseName.trim().isEmpty ? 'ممرض غير محدد' : d.nurseName.trim();
       final name = getCanonicalNurseName(raw);
@@ -353,7 +494,7 @@ class AppProvider extends ChangeNotifier {
   /// إجمالي أيام عمل كل ممرض على مستوى جميع الحالات
   Map<String, int> get allNursesDaysCount {
     final map = <String, int>{};
-    for (var d in _serviceDays) {
+    for (var d in allEffectiveServiceDays) {
       final raw = d.nurseName.trim().isEmpty ? 'ممرض غير محدد' : d.nurseName.trim();
       final name = getCanonicalNurseName(raw);
       map[name] = (map[name] ?? 0) + 1;
@@ -364,7 +505,7 @@ class AppProvider extends ChangeNotifier {
   /// إجمالي مستحقات كل ممرض المالية على مستوى جميع الحالات
   Map<String, double> get allNursesAccruedDues {
     final map = <String, double>{};
-    for (var d in _serviceDays) {
+    for (var d in allEffectiveServiceDays) {
       final raw = d.nurseName.trim().isEmpty ? 'ممرض غير محدد' : d.nurseName.trim();
       final name = getCanonicalNurseName(raw);
       map[name] = (map[name] ?? 0) + d.nursePrice;
@@ -375,7 +516,7 @@ class AppProvider extends ChangeNotifier {
   /// قائمة جميع أيام الخدمة مجمعة حسب الممرض
   Map<String, List<ServiceDayModel>> get allNursesServiceDays {
     final map = <String, List<ServiceDayModel>>{};
-    for (var d in _serviceDays) {
+    for (var d in allEffectiveServiceDays) {
       final raw = d.nurseName.trim().isEmpty ? 'ممرض غير محدد' : d.nurseName.trim();
       final name = getCanonicalNurseName(raw);
       map.putIfAbsent(name, () => []).add(d);
@@ -518,56 +659,16 @@ class AppProvider extends ChangeNotifier {
 
     final sDay = DateTime(sDate.year, sDate.month, sDate.day);
     final eDay = DateTime(eDate.year, eDate.month, eDate.day);
-    final totalDaysInRange = eDay.difference(sDay).inDays + 1;
 
-    // حساب الإيرادات وتكلفة التمريض يوماً بيوم خلال الفترة
-    for (int i = 0; i < totalDaysInRange; i++) {
-      final currentDay = DateTime(sDay.year, sDay.month, sDay.day + i);
-
-      // 1. فحص الورديات المسجلة فعلياً في جدول _serviceDays لهذا اليوم باليوم والشهر والسنة
-      final daysLoggedForCurrentDay = _serviceDays.where((d) {
-        final dLocal = d.date.toLocal();
-        return dLocal.year == currentDay.year &&
-            dLocal.month == currentDay.month &&
-            dLocal.day == currentDay.day;
-      }).toList();
-
-      final Set<String> clientsHandledToday = {};
-
-      for (final loggedDay in daysLoggedForCurrentDay) {
-        revenues += loggedDay.clientPrice;
-        nurseCosts += loggedDay.nursePrice;
+    // حساب الإيرادات وتكلفة التمريض من المصدر الموحد بدون أي ازدواجية أو احتساب لأيام الإجازة
+    for (final day in allEffectiveServiceDays) {
+      final dLocal = day.date.toLocal();
+      final dDay = DateTime(dLocal.year, dLocal.month, dLocal.day);
+      if (!dDay.isBefore(sDay) && !dDay.isAfter(eDay)) {
+        revenues += day.clientPrice;
+        nurseCosts += day.nursePrice;
         shiftsCount++;
-        activeClientIds.add(loggedDay.clientId);
-        clientsHandledToday.add(loggedDay.clientId);
-      }
-
-      // 2. فحص الحالات النشطة التي تعمل في هذا اليوم ولم تُسجل ورديتها يدوياً بعد واحتساب يوميتها التعاقدية
-      for (final client in _clients) {
-        if (clientsHandledToday.contains(client.id)) continue;
-        if (client.startDate == null || client.dailyPrice <= 0) continue;
-
-        final cStart = client.startDate!.toLocal();
-        final cStartDay = DateTime(cStart.year, cStart.month, cStart.day);
-        final DateTime cEndDay;
-        if (client.endDate != null) {
-          final cEnd = client.endDate!.toLocal();
-          cEndDay = DateTime(cEnd.year, cEnd.month, cEnd.day);
-        } else {
-          final now = DateTime.now();
-          cEndDay = DateTime(now.year, now.month, now.day);
-        }
-
-        final curDayNorm = DateTime(currentDay.year, currentDay.month, currentDay.day);
-        if (!curDayNorm.isBefore(cStartDay) && !curDayNorm.isAfter(cEndDay)) {
-          if ((client.status == 'active' || client.status == 'completed') &&
-              client.isActiveOnWeekday(curDayNorm.weekday)) {
-            revenues += client.dailyPrice;
-            nurseCosts += client.nurseDailyPrice;
-            shiftsCount++;
-            activeClientIds.add(client.id);
-          }
-        }
+        activeClientIds.add(day.clientId);
       }
     }
 
@@ -1891,7 +1992,10 @@ class AppProvider extends ChangeNotifier {
     final client = _clients[clientIdx];
     final oldNurseName = (client.nurseAssigned ?? '').trim().isEmpty ? 'غير محدد' : client.nurseAssigned!.trim();
     final effectiveNorm = DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
-    final cleanNewNurse = newNurseName.trim();
+    final cleanNewNurse = getCanonicalNurseName(newNurseName.trim());
+
+    // 0. تثبيت الأيام المنقضية قبل تاريخ التبديل على اسم وأجر الممرض القديم حتى لا تُنسب للممرض الجديد أو تتكرر
+    _freezeUnloggedDaysBeforeDate(client, effectiveNorm, oldNurseName, client.nurseDailyPrice);
 
     // 1. تحديث بيانات العميل وملاحظات التبديل
     final swapAudit = '[تبديل ممرض ${DateFormat('yyyy/MM/dd').format(effectiveDate)}: من ($oldNurseName) إلى ($cleanNewNurse) بيومية ${newNurseDailyPrice.toStringAsFixed(0)} ج.م${reason != null && reason.trim().isNotEmpty ? " - السبب: ${reason.trim()}" : ""}]';
@@ -1907,7 +2011,7 @@ class AppProvider extends ChangeNotifier {
     if (updateUpcomingShifts) {
       for (int i = 0; i < _serviceDays.length; i++) {
         final d = _serviceDays[i];
-        if (d.clientId == clientId) {
+        if (d.clientId == clientId && d.shiftType != 'day_off') {
           final dayNorm = DateTime(d.date.year, d.date.month, d.date.day);
           if (!dayNorm.isBefore(effectiveNorm)) {
             _serviceDays[i] = d.copyWith(
@@ -2005,30 +2109,312 @@ class AppProvider extends ChangeNotifier {
 
   // --- Service Days Actions (أيام الخدمة والشفتات للعميل والممرض) ---
 
-  /// تعديل وردية مسجلة / تبديل ممرض أو تعديل أوقات وساعات العمل
-  Future<void> updateServiceDay(ServiceDayModel updatedDay) async {
-    final index = _serviceDays.indexWhere((d) => d.id == updatedDay.id);
-    if (index != -1) {
-      _serviceDays[index] = updatedDay;
-    } else {
-      // إذا كانت الوردية محسوبة آلياً من مدة التعاقد (calc_)، يتم تحويلها إلى يوم خدمة مسجل فعلياً
-      final concreteDay = updatedDay.copyWith(
-        id: updatedDay.id.startsWith('calc_') ? 'day_${_uuid.v4().substring(0, 8)}' : updatedDay.id,
-      );
-      _serviceDays.insert(0, concreteDay);
+  /// تثبيت الأيام المنقضية غير المسجلة يدوياً قبل تاريخ محدد على اسم وأجر الممرض السابق لمنع سرقة أو ازدواجية الأيام عند التبديل
+  void _freezeUnloggedDaysBeforeDate(
+    ClientModel client,
+    DateTime cutoffExclusive,
+    String oldNurseName,
+    double oldNursePrice,
+  ) {
+    if (client.startDate == null || client.dailyPrice <= 0) return;
+    final startLocal = client.startDate!.toLocal();
+    final startNorm = DateTime(startLocal.year, startLocal.month, startLocal.day);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final endCap = cutoffExclusive.subtract(const Duration(days: 1));
+    final limit = endCap.isAfter(today) ? today : endCap;
+    if (startNorm.isAfter(limit)) return;
+
+    final existingKeys = _serviceDays
+        .where((d) => d.clientId == client.id)
+        .map((d) => _dateKey(d.date))
+        .toSet();
+
+    DateTime cur = startNorm;
+    final cleanOld = getCanonicalNurseName(oldNurseName.trim());
+    while (!cur.isAfter(limit)) {
+      if (client.isActiveOnWeekday(cur.weekday)) {
+        final key = _dateKey(cur);
+        if (!existingKeys.contains(key)) {
+          _serviceDays.insert(
+            0,
+            ServiceDayModel(
+              id: 'day_${_uuid.v4().substring(0, 8)}',
+              clientId: client.id,
+              clientName: client.name,
+              date: cur,
+              nurseName: cleanOld,
+              shiftType: client.serviceType,
+              clientPrice: client.dailyPrice,
+              nursePrice: oldNursePrice,
+              notes: 'تثبيت تلقائي قبل تبديل مقدم الخدمة',
+              recordedBy: _currentUser?.username ?? 'system',
+              createdAt: DateTime.now(),
+            ),
+          );
+          existingKeys.add(key);
+        }
+      }
+      cur = cur.add(const Duration(days: 1));
     }
-    final timeStr = updatedDay.timeRangeDisplay.isNotEmpty ? ' (${updatedDay.timeRangeDisplay})' : '';
+  }
+
+  /// ضمان وجود سجل واحد فقط لكل (عميل + تاريخ) لمنع الازدواجية المحاسبية نهائياً
+  ServiceDayModel _upsertSingleShiftForDate(ServiceDayModel incoming) {
+    final targetKey = _dateKey(incoming.date);
+    final matchingIndices = <int>[];
+    for (int i = 0; i < _serviceDays.length; i++) {
+      final d = _serviceDays[i];
+      if (d.clientId == incoming.clientId && _dateKey(d.date) == targetKey) {
+        matchingIndices.add(i);
+      }
+    }
+
+    if (matchingIndices.isNotEmpty) {
+      final keepIdx = matchingIndices.first;
+      final keptId = _serviceDays[keepIdx].id;
+      final normalized = incoming.copyWith(id: keptId);
+      _serviceDays[keepIdx] = normalized;
+      // Remove and tombstone any extra duplicate records on the exact same client & date
+      for (int j = matchingIndices.length - 1; j >= 1; j--) {
+        final dupIdx = matchingIndices[j];
+        final dupId = _serviceDays[dupIdx].id;
+        if (!_deletedIds.contains(dupId)) {
+          _deletedIds.add(dupId);
+        }
+        _serviceDays.removeAt(dupIdx);
+      }
+      return normalized;
+    } else {
+      final concrete = incoming.id.startsWith('calc_')
+          ? incoming.copyWith(id: 'day_${_uuid.v4().substring(0, 8)}')
+          : incoming;
+      _serviceDays.insert(0, concrete);
+      return concrete;
+    }
+  }
+
+  /// توزيع أو تعديل وردية يوم واحد في «دفتر توزيع الورديات اليومي» (بأي تاريخ قديم أو حالي وبأجر مخصص للممرضة)
+  /// يضمن عدم تكرار حساب اليوم على ممرضتين إطلاقاً (يستبدل أي سجل سابق لنفس العميل في نفس اليوم).
+  Future<void> assignDailyShift({
+    required String clientId,
+    required DateTime date,
+    required String nurseName,
+    required double nursePrice,
+    double? clientPrice,
+    String? shiftType,
+    String notes = '',
+  }) async {
+    final clientIdx = _clients.indexWhere((c) => c.id == clientId);
+    if (clientIdx == -1) return;
+    final client = _clients[clientIdx];
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final cleanNurse = getCanonicalNurseName(
+      nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض غير محدد') : nurseName.trim(),
+    );
+
+    final day = ServiceDayModel(
+      id: 'day_${_uuid.v4().substring(0, 8)}',
+      clientId: client.id,
+      clientName: client.name,
+      date: normalizedDate,
+      nurseName: cleanNurse,
+      shiftType: (shiftType != null && shiftType.isNotEmpty) ? shiftType : client.serviceType,
+      clientPrice: clientPrice ?? client.dailyPrice,
+      nursePrice: nursePrice,
+      notes: notes.trim(),
+      recordedBy: _currentUser?.username ?? 'zezo',
+      createdAt: DateTime.now(),
+    );
+
+    _upsertSingleShiftForDate(day);
+    await storageService.saveDeletedIds(_deletedIds);
+
     await _logAction(
-      title: 'تعديل وردية / تبديل ممرض',
-      description: 'تم تعديل وردية العميل: ${updatedDay.clientName} - الممرض: ${updatedDay.nurseName} - ${updatedDay.shiftTypeArabic}$timeStr',
+      title: 'توزيع وردية يومية',
+      description:
+          'تم توزيع يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) للعميل: ${client.name} على الممرضة: $cleanNurse (أجر الممرضة: ${nursePrice.toStringAsFixed(0)} ج.م | سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م)',
       actionType: 'service_days',
-      metadata: {'clientId': updatedDay.clientId, 'nurseName': updatedDay.nurseName},
+      metadata: {
+        'clientId': client.id,
+        'clientName': client.name,
+        'nurseName': cleanNurse,
+        'nursePrice': nursePrice,
+        'clientPrice': day.clientPrice,
+        'date': _dateKey(normalizedDate),
+      },
     );
     await _persistAndSync();
     notifyListeners();
   }
 
-  /// تسجيل يوم خدمة فردي
+  /// توزيع سريع لعدة أيام دفعة واحدة لممرضة واحدة بأجر محدد (بدون أي ازدواجية)
+  Future<int> assignBatchDailyShifts({
+    required String clientId,
+    required List<DateTime> dates,
+    required String nurseName,
+    required double nursePrice,
+    double? clientPrice,
+    String? shiftType,
+    String notes = '',
+  }) async {
+    final clientIdx = _clients.indexWhere((c) => c.id == clientId);
+    if (clientIdx == -1 || dates.isEmpty) return 0;
+    final client = _clients[clientIdx];
+    final cleanNurse = getCanonicalNurseName(
+      nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض غير محدد') : nurseName.trim(),
+    );
+    final effectiveClientPrice = clientPrice ?? client.dailyPrice;
+    final effectiveShiftType = (shiftType != null && shiftType.isNotEmpty) ? shiftType : client.serviceType;
+
+    final Set<String> seenKeys = {};
+    int appliedCount = 0;
+    for (final rawDate in dates) {
+      final normalizedDate = DateTime(rawDate.year, rawDate.month, rawDate.day);
+      final key = _dateKey(normalizedDate);
+      if (seenKeys.contains(key)) continue;
+      seenKeys.add(key);
+
+      final day = ServiceDayModel(
+        id: 'day_${_uuid.v4().substring(0, 8)}',
+        clientId: client.id,
+        clientName: client.name,
+        date: normalizedDate,
+        nurseName: cleanNurse,
+        shiftType: effectiveShiftType,
+        clientPrice: effectiveClientPrice,
+        nursePrice: nursePrice,
+        notes: notes.trim(),
+        recordedBy: _currentUser?.username ?? 'zezo',
+        createdAt: DateTime.now(),
+      );
+      _upsertSingleShiftForDate(day);
+      appliedCount++;
+    }
+
+    await storageService.saveDeletedIds(_deletedIds);
+    await _logAction(
+      title: 'توزيع حزمة ورديات يومية',
+      description:
+          'تم توزيع $appliedCount أيام للعميل: ${client.name} على الممرضة: $cleanNurse (أجر الممرضة: ${nursePrice.toStringAsFixed(0)} ج.م/يوم)',
+      actionType: 'service_days',
+      metadata: {
+        'clientId': client.id,
+        'clientName': client.name,
+        'nurseName': cleanNurse,
+        'nursePrice': nursePrice,
+        'daysCount': appliedCount,
+      },
+    );
+    await _persistAndSync();
+    notifyListeners();
+    return appliedCount;
+  }
+
+  /// تسجيل يوم إجازة / بدون خدمة للعميل (0 ج.م على العميل و 0 ج.م للممرضة بدون أن يعيد الحساب التلقائي احتسابه)
+  Future<void> markClientDayOff({
+    required String clientId,
+    required DateTime date,
+    String notes = 'إجازة / لم تعمل الحالة في هذا اليوم',
+  }) async {
+    final clientIdx = _clients.indexWhere((c) => c.id == clientId);
+    if (clientIdx == -1) return;
+    final client = _clients[clientIdx];
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+
+    if (isDateInClientContractSchedule(client, normalizedDate)) {
+      final dayOff = ServiceDayModel(
+        id: 'day_${_uuid.v4().substring(0, 8)}',
+        clientId: client.id,
+        clientName: client.name,
+        date: normalizedDate,
+        nurseName: '',
+        shiftType: 'day_off',
+        clientPrice: 0.0,
+        nursePrice: 0.0,
+        notes: notes.trim(),
+        recordedBy: _currentUser?.username ?? 'zezo',
+        createdAt: DateTime.now(),
+      );
+      _upsertSingleShiftForDate(dayOff);
+    } else {
+      // Outside contractual schedule: simply remove & tombstone any explicit logged shift on that date
+      final key = _dateKey(normalizedDate);
+      final toRemove = _serviceDays.where((d) => d.clientId == client.id && _dateKey(d.date) == key).toList();
+      for (final d in toRemove) {
+        if (!_deletedIds.contains(d.id)) {
+          _deletedIds.add(d.id);
+        }
+      }
+      _serviceDays.removeWhere((d) => d.clientId == client.id && _dateKey(d.date) == key);
+    }
+
+    await storageService.saveDeletedIds(_deletedIds);
+    await _logAction(
+      title: 'تسجيل يوم إجازة / بدون خدمة',
+      description: 'تم تسجيل يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) بدون خدمة (0 ج.م) للعميل: ${client.name}',
+      actionType: 'service_days',
+      metadata: {'clientId': client.id, 'date': _dateKey(normalizedDate)},
+    );
+    await _persistAndSync();
+    notifyListeners();
+  }
+
+  /// إعادة يوم للوضع التلقائي من عقد العميل (حذف التعديل اليدوي أو الإجازة لهذا التاريخ)
+  Future<void> revertShiftToContractDefault({
+    required String clientId,
+    required DateTime date,
+  }) async {
+    final key = _dateKey(date);
+    final toRemove = _serviceDays.where((d) => d.clientId == clientId && _dateKey(d.date) == key).toList();
+    if (toRemove.isEmpty) return;
+    for (final d in toRemove) {
+      if (!_deletedIds.contains(d.id)) {
+        _deletedIds.add(d.id);
+      }
+    }
+    _serviceDays.removeWhere((d) => d.clientId == clientId && _dateKey(d.date) == key);
+    await storageService.saveDeletedIds(_deletedIds);
+    await _persistAndSync();
+    notifyListeners();
+  }
+
+  /// تعديل وردية مسجلة / تبديل ممرض أو تعديل أوقات وساعات العمل (مع ضمان عدم التكرار في نفس التاريخ)
+  Future<void> updateServiceDay(ServiceDayModel updatedDay) async {
+    final cleanNurse = updatedDay.shiftType == 'day_off'
+        ? ''
+        : getCanonicalNurseName(updatedDay.nurseName.trim());
+    final normalized = updatedDay.copyWith(nurseName: cleanNurse);
+
+    final index = _serviceDays.indexWhere((d) => d.id == normalized.id);
+    if (index != -1) {
+      _serviceDays[index] = normalized;
+      // Remove any other duplicate on the exact same client & date
+      final key = _dateKey(normalized.date);
+      final dups = _serviceDays
+          .where((d) => d.id != normalized.id && d.clientId == normalized.clientId && _dateKey(d.date) == key)
+          .toList();
+      for (final dup in dups) {
+        if (!_deletedIds.contains(dup.id)) _deletedIds.add(dup.id);
+      }
+      _serviceDays.removeWhere(
+          (d) => d.id != normalized.id && d.clientId == normalized.clientId && _dateKey(d.date) == key);
+    } else {
+      _upsertSingleShiftForDate(normalized);
+    }
+    await storageService.saveDeletedIds(_deletedIds);
+    final timeStr = normalized.timeRangeDisplay.isNotEmpty ? ' (${normalized.timeRangeDisplay})' : '';
+    await _logAction(
+      title: 'تعديل وردية / تبديل ممرض',
+      description: 'تم تعديل وردية العميل: ${normalized.clientName} - الممرض: ${normalized.nurseName} - ${normalized.shiftTypeArabic}$timeStr',
+      actionType: 'service_days',
+      metadata: {'clientId': normalized.clientId, 'nurseName': normalized.nurseName},
+    );
+    await _persistAndSync();
+    notifyListeners();
+  }
+
+  /// تسجيل يوم خدمة فردي (يستبدل أي سجل سابق لنفس العميل في نفس التاريخ لمنع التكرار المحاسبي)
   Future<void> recordServiceDay({
     required String clientId,
     required DateTime date,
@@ -2046,12 +2432,15 @@ class AppProvider extends ChangeNotifier {
     DateTime? checkInAt,
   }) async {
     final client = _clients.firstWhere((c) => c.id == clientId);
+    final cleanNurse = getCanonicalNurseName(
+      nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض') : nurseName.trim(),
+    );
     final day = ServiceDayModel(
       id: 'day_${_uuid.v4().substring(0, 8)}',
       clientId: clientId,
       clientName: client.name,
-      date: date,
-      nurseName: nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض') : nurseName.trim(),
+      date: DateTime(date.year, date.month, date.day),
+      nurseName: cleanNurse,
       shiftType: shiftType,
       clientPrice: clientPrice,
       nursePrice: nursePrice,
@@ -2067,14 +2456,15 @@ class AppProvider extends ChangeNotifier {
       checkInAt: checkInAt,
     );
 
-    _serviceDays.insert(0, day);
-    final timeStr = day.timeRangeDisplay.isNotEmpty ? ' (${day.timeRangeDisplay})' : '';
-    final gpsStr = day.hasGpsCheckIn ? ' [موقع جغرافي مثبت 📍]' : '';
+    final savedDay = _upsertSingleShiftForDate(day);
+    await storageService.saveDeletedIds(_deletedIds);
+    final timeStr = savedDay.timeRangeDisplay.isNotEmpty ? ' (${savedDay.timeRangeDisplay})' : '';
+    final gpsStr = savedDay.hasGpsCheckIn ? ' [موقع جغرافي مثبت 📍]' : '';
     await _logAction(
       title: 'تسجيل يوم خدمة',
-      description: 'تم تسجيل يوم خدمة (${DateFormat('yyyy/MM/dd').format(date)}) للعميل: ${client.name} - التمريض: ${day.nurseName} - ${day.shiftTypeArabic}$timeStr$gpsStr',
+      description: 'تم تسجيل يوم خدمة (${DateFormat('yyyy/MM/dd').format(date)}) للعميل: ${client.name} - التمريض: ${savedDay.nurseName} - ${savedDay.shiftTypeArabic}$timeStr$gpsStr',
       actionType: 'service_days',
-      metadata: {'clientId': clientId, 'clientName': client.name, 'nurseName': day.nurseName},
+      metadata: {'clientId': clientId, 'clientName': client.name, 'nurseName': savedDay.nurseName},
     );
     await _persistAndSync();
   }
@@ -2143,21 +2533,16 @@ class AppProvider extends ChangeNotifier {
     double? hoursCount,
   }) async {
     final client = _clients.firstWhere((c) => c.id == clientId);
+    final cleanNurse = getCanonicalNurseName(
+      nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض') : nurseName.trim(),
+    );
     for (final date in dates) {
-      final existingIndex = _serviceDays.indexWhere(
-        (d) => d.clientId == clientId &&
-               d.date.year == date.year &&
-               d.date.month == date.month &&
-               d.date.day == date.day &&
-               (d.nurseName.trim() == nurseName.trim() || d.shiftType == shiftType)
-      );
-
       final day = ServiceDayModel(
-        id: existingIndex != -1 ? _serviceDays[existingIndex].id : 'day_${_uuid.v4().substring(0, 8)}',
+        id: 'day_${_uuid.v4().substring(0, 8)}',
         clientId: clientId,
         clientName: client.name,
-        date: date,
-        nurseName: nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض') : nurseName.trim(),
+        date: DateTime(date.year, date.month, date.day),
+        nurseName: cleanNurse,
         shiftType: shiftType,
         clientPrice: clientPrice,
         nursePrice: nursePrice,
@@ -2169,12 +2554,9 @@ class AppProvider extends ChangeNotifier {
         hoursCount: hoursCount,
       );
 
-      if (existingIndex != -1) {
-        _serviceDays[existingIndex] = day;
-      } else {
-        _serviceDays.insert(0, day);
-      }
+      _upsertSingleShiftForDate(day);
     }
+    await storageService.saveDeletedIds(_deletedIds);
     final timeStr = (startTime != null && endTime != null) ? ' (من $startTime إلى $endTime)' : '';
     await _logAction(
       title: 'تسجيل أيام الخدمة',
@@ -2201,21 +2583,20 @@ class AppProvider extends ChangeNotifier {
     if (clientIndex == -1 || selectedDates.isEmpty) return 0;
     final client = _clients[clientIndex];
 
+    final cleanNurseForWeekly = getCanonicalNurseName(
+      nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض') : nurseName.trim(),
+    );
     int createdCount = 0;
     for (final date in selectedDates) {
       final normalizedDate = DateTime(date.year, date.month, date.day);
-      final existingIndex = _serviceDays.indexWhere((d) =>
-          d.clientId == clientId &&
-          d.date.year == normalizedDate.year &&
-          d.date.month == normalizedDate.month &&
-          d.date.day == normalizedDate.day);
+      final existedBefore = _serviceDays.any((d) => d.clientId == clientId && _dateKey(d.date) == _dateKey(normalizedDate));
 
       final dayModel = ServiceDayModel(
-        id: existingIndex != -1 ? _serviceDays[existingIndex].id : 'day_${_uuid.v4().substring(0, 8)}',
+        id: 'day_${_uuid.v4().substring(0, 8)}',
         clientId: clientId,
         clientName: client.name,
         date: normalizedDate,
-        nurseName: nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض') : nurseName.trim(),
+        nurseName: cleanNurseForWeekly,
         shiftType: shiftType ?? client.serviceType,
         clientPrice: clientPrice,
         nursePrice: nursePrice,
@@ -2224,13 +2605,10 @@ class AppProvider extends ChangeNotifier {
         createdAt: DateTime.now(),
       );
 
-      if (existingIndex != -1) {
-        _serviceDays[existingIndex] = dayModel;
-      } else {
-        _serviceDays.insert(0, dayModel);
-        createdCount++;
-      }
+      _upsertSingleShiftForDate(dayModel);
+      if (!existedBefore) createdCount++;
     }
+    await storageService.saveDeletedIds(_deletedIds);
 
     // Ensure client status is active and nurse is assigned with confirmed rates
     final updatedClient = client.copyWith(
@@ -3168,81 +3546,23 @@ class AppProvider extends ChangeNotifier {
     return list;
   }
 
-  /// كشف ورديات ممرض معين مرتبة من الأحدث للأقدم
+  /// كشف ورديات ممرض معين مرتبة من الأحدث للأقدم (من المصدر الموحد يوم بيوم بدون أي ازدواجية)
   List<ServiceDayModel> getNurseShifts(String nurseName) {
-    final list = _serviceDays.where((d) => isNurseNameMatch(d.nurseName, nurseName)).toList();
-
-    // If client is assigned to this nurse but has no logged days, construct shifts from determined duration
-    for (var c in _clients) {
-      if (isNurseNameMatch(c.nurseAssigned, nurseName)) {
-        final clientLogged = _serviceDays.where((d) => d.clientId == c.id);
-        if (clientLogged.isEmpty && c.startDate != null) {
-          final startNorm = DateTime(c.startDate!.year, c.startDate!.month, c.startDate!.day);
-          final now = DateTime.now();
-          final today = DateTime(now.year, now.month, now.day);
-          final endLimit = c.endDate != null ? DateTime(c.endDate!.year, c.endDate!.month, c.endDate!.day) : today;
-
-          DateTime cur = startNorm;
-          int i = 0;
-          while (!cur.isAfter(endLimit)) {
-            bool isActiveDay = true;
-            if (c.serviceScheduleType == 'custom_days' && c.activeWeekdays.isNotEmpty) {
-              isActiveDay = c.activeWeekdays.contains(cur.weekday);
-            }
-            if (isActiveDay) {
-              list.add(ServiceDayModel(
-                id: 'calc_${c.id}_$i',
-                clientId: c.id,
-                clientName: c.name,
-                date: cur,
-                nurseName: c.nurseAssigned ?? nurseName,
-                shiftType: c.serviceType,
-                clientPrice: c.dailyPrice,
-                nursePrice: c.nurseDailyPrice,
-                notes: 'حساب طبقاً للمدة وجدول الخدمة الأسبوعي (${c.scheduleDescriptionArabic})',
-                recordedBy: c.createdBy,
-                createdAt: c.createdAt,
-              ));
-              i++;
-            }
-            cur = cur.add(const Duration(days: 1));
-          }
-        }
-      }
-    }
-
+    final list = allEffectiveServiceDays
+        .where((d) => isNurseNameMatch(d.nurseName, nurseName))
+        .toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
 
-  /// عدد أيام العمل المنفذة لهذا الممرض (سواء مسجلة في الشفتات أو من واقع المدة المحددة للعميل)
+  /// عدد أيام العمل المنفذة لهذا الممرض (من المصدر الموحد يوم بيوم بدون أي ازدواجية)
   int getNurseDaysCount(String nurseName) {
-    int count = _serviceDays.where((d) => isNurseNameMatch(d.nurseName, nurseName)).length;
-    for (var c in _clients) {
-      if (isNurseNameMatch(c.nurseAssigned, nurseName)) {
-        final clientLogged = _serviceDays.where((d) => d.clientId == c.id);
-        if (clientLogged.isEmpty) {
-          count += getClientServedDaysCount(c);
-        }
-      }
-    }
-    return count;
+    return getNurseShifts(nurseName).length;
   }
 
-  /// إجمالي مستحقات الممرض من واقع أسعار الأيام والورديات والمدة المحددة للعملاء
+  /// إجمالي مستحقات الممرض من واقع أسعار الأيام والورديات الفعلية لكل يوم (بأجر كل ممرضة على حدة)
   double getNurseTotalEarned(String nurseName) {
-    double earned = _serviceDays
-        .where((d) => isNurseNameMatch(d.nurseName, nurseName))
-        .fold(0.0, (sum, d) => sum + d.nursePrice);
-
-    for (var c in _clients) {
-      if (isNurseNameMatch(c.nurseAssigned, nurseName)) {
-        final clientLogged = _serviceDays.where((d) => d.clientId == c.id);
-        if (clientLogged.isEmpty) {
-          earned += getClientNurseCost(c);
-        }
-      }
-    }
+    double earned = getNurseShifts(nurseName).fold(0.0, (sum, d) => sum + d.nursePrice);
 
     // رصيد سابق مستحق للممرض (خدمة قديمة سابقة لم يحصلها)
     final cg = _caregivers.where((c) => isNurseNameMatch(c.name, nurseName)).firstOrNull;
@@ -3293,13 +3613,13 @@ class AppProvider extends ChangeNotifier {
     return getNurseTotalEarned(nurseName) - getNurseTotalReceived(nurseName);
   }
 
-  /// الورديات المنقضية المنفذة حتى تاريخ اليوم أو تاريخ محدد لمقدم الخدمة
+  /// الورديات المنقضية المنفذة حتى تاريخ اليوم أو تاريخ محدد لمقدم الخدمة (من المصدر الموحد بدون ازدواجية)
   List<ServiceDayModel> getNurseElapsedShifts(String nurseName, {DateTime? asOfDate}) {
     final cutoff = asOfDate ?? DateTime.now();
     final cutoffDate = DateTime(cutoff.year, cutoff.month, cutoff.day);
-    return _serviceDays.where((d) {
-      if (!isNurseNameMatch(d.nurseName, nurseName)) return false;
-      final dNorm = DateTime(d.date.year, d.date.month, d.date.day);
+    return getNurseShifts(nurseName).where((d) {
+      final dLocal = d.date.toLocal();
+      final dNorm = DateTime(dLocal.year, dLocal.month, dLocal.day);
       return !dNorm.isAfter(cutoffDate);
     }).toList();
   }
@@ -3308,16 +3628,6 @@ class AppProvider extends ChangeNotifier {
   double getNurseElapsedEarned(String nurseName, {DateTime? asOfDate}) {
     final elapsedShifts = getNurseElapsedShifts(nurseName, asOfDate: asOfDate);
     double earned = elapsedShifts.fold(0.0, (sum, d) => sum + d.nursePrice);
-
-    // احتساب الحالات المسندة للممرض التي لم تُسجل وردياتها يدوياً في جدول الأيام بعد
-    for (final c in _clients) {
-      if (isNurseNameMatch(c.nurseAssigned, nurseName)) {
-        final hasLogged = _serviceDays.any((d) => d.clientId == c.id);
-        if (!hasLogged) {
-          earned += getClientNurseCost(c);
-        }
-      }
-    }
 
     final cg = findCaregiverByName(nurseName);
     if (cg != null && cg.openingBalance > 0) {
@@ -3333,25 +3643,21 @@ class AppProvider extends ChangeNotifier {
     return getNurseElapsedEarned(nurseName, asOfDate: asOfDate) - getNurseTotalReceived(nurseName);
   }
 
-  /// تكلفة الأيام المنقضية المنفذة على العميل حتى تاريخ اليوم
+  /// تكلفة الأيام المنقضية المنفذة على العميل حتى تاريخ اليوم (من المصدر الموحد بدون ازدواجية)
   double getClientElapsedAccruedCost(String clientId, {DateTime? asOfDate}) {
     final cutoff = asOfDate ?? DateTime.now();
     final cutoffNorm = DateTime(cutoff.year, cutoff.month, cutoff.day);
 
-    final allClientDays = _serviceDays.where((d) => d.clientId == clientId).toList();
-    if (allClientDays.isNotEmpty) {
-      final elapsedDays = allClientDays.where((d) {
-        final dNorm = DateTime(d.date.year, d.date.month, d.date.day);
-        return !dNorm.isAfter(cutoffNorm);
-      });
-      return elapsedDays.fold(0.0, (sum, d) => sum + d.clientPrice);
-    }
-
     final clientMatch = _clients.where((c) => c.id == clientId).firstOrNull;
-    if (clientMatch != null) {
-      return clientMatch.totalServiceCost;
-    }
-    return 0.0;
+    final allClientDays = clientMatch != null
+        ? getEffectiveClientServiceDays(clientMatch)
+        : _serviceDays.where((d) => d.clientId == clientId && d.shiftType != 'day_off').toList();
+
+    return allClientDays.where((d) {
+      final dLocal = d.date.toLocal();
+      final dNorm = DateTime(dLocal.year, dLocal.month, dLocal.day);
+      return !dNorm.isAfter(cutoffNorm);
+    }).fold(0.0, (sum, d) => sum + d.clientPrice);
   }
 
   /// رصيد العميل عن الأيام المنقضية حتى تاريخ اليوم
@@ -3462,17 +3768,22 @@ class AppProvider extends ChangeNotifier {
     final client = _clients[clientIndex];
 
     final effectiveNorm = DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
+    final cleanNewNurse = getCanonicalNurseName(newNurseName.trim());
+
+    // 0. تثبيت الأيام المنقضية قبل تاريخ التبديل على اسم وأجر الممرض القديم لمنع ضياعها أو تكرارها
+    _freezeUnloggedDaysBeforeDate(client, effectiveNorm, oldNurseName, client.nurseDailyPrice);
+
     int modifiedDaysCount = 0;
 
     for (int i = 0; i < _serviceDays.length; i++) {
       final day = _serviceDays[i];
-      if (day.clientId == clientId) {
+      if (day.clientId == clientId && day.shiftType != 'day_off') {
         final dNorm = DateTime(day.date.year, day.date.month, day.date.day);
         if (!dNorm.isBefore(effectiveNorm) && isNurseNameMatch(day.nurseName, oldNurseName)) {
           _serviceDays[i] = day.copyWith(
-            nurseName: newNurseName.trim(),
+            nurseName: cleanNewNurse,
             nursePrice: newNurseDailyPrice ?? day.nursePrice,
-            notes: (day.notes.isNotEmpty ? day.notes + ' | ' : '') + 'تم التبديل من $oldNurseName إلى $newNurseName بتاريخ ${DateFormat('yyyy/MM/dd').format(effectiveDate)} ($reason)',
+            notes: (day.notes.isNotEmpty ? day.notes + ' | ' : '') + 'تم التبديل من $oldNurseName إلى $cleanNewNurse بتاريخ ${DateFormat('yyyy/MM/dd').format(effectiveDate)} ($reason)',
           );
           modifiedDaysCount++;
         }
@@ -3484,7 +3795,7 @@ class AppProvider extends ChangeNotifier {
     final todayNorm = DateTime(today.year, today.month, today.day);
     if (!effectiveNorm.isAfter(todayNorm)) {
       _clients[clientIndex] = client.copyWith(
-        nurseAssigned: newNurseName.trim(),
+        nurseAssigned: cleanNewNurse,
         nurseDailyPrice: newNurseDailyPrice ?? client.nurseDailyPrice,
         updatedAt: DateTime.now(),
       );
@@ -3600,41 +3911,15 @@ class AppProvider extends ChangeNotifier {
     final List<ClientSettlementItem> clientItems = [];
 
     for (var client in _clients) {
-      final allLoggedDays = getClientServiceDays(client.id);
-      final periodLoggedDays = allLoggedDays.where((d) {
-        final dt = DateTime(d.date.year, d.date.month, d.date.day);
+      final effectiveClientDays = getEffectiveClientServiceDays(client);
+      final periodDays = effectiveClientDays.where((d) {
+        final dLocal = d.date.toLocal();
+        final dt = DateTime(dLocal.year, dLocal.month, dLocal.day);
         return !dt.isBefore(startNorm) && !dt.isAfter(endNorm);
       }).toList();
 
-      int daysInPeriod = 0;
-      double periodAccrued = 0.0;
-
-      if (periodLoggedDays.isNotEmpty) {
-        daysInPeriod = periodLoggedDays.length;
-        periodAccrued = periodLoggedDays.fold(0.0, (sum, d) => sum + d.clientPrice);
-      } else if (client.startDate != null) {
-        final cStart = DateTime(client.startDate!.year, client.startDate!.month, client.startDate!.day);
-        final now = DateTime.now();
-        final cEnd = client.endDate != null ? DateTime(client.endDate!.year, client.endDate!.month, client.endDate!.day) : DateTime(now.year, now.month, now.day);
-
-        final effectiveStart = cStart.isAfter(startNorm) ? cStart : startNorm;
-        final effectiveEnd = cEnd.isBefore(endNorm) ? cEnd : endNorm;
-
-        if (!effectiveStart.isAfter(effectiveEnd)) {
-          DateTime cur = effectiveStart;
-          while (!cur.isAfter(effectiveEnd)) {
-            bool isActiveDay = true;
-            if (client.serviceScheduleType == 'custom_days' && client.activeWeekdays.isNotEmpty) {
-              isActiveDay = client.activeWeekdays.contains(cur.weekday);
-            }
-            if (isActiveDay) {
-              daysInPeriod++;
-            }
-            cur = cur.add(const Duration(days: 1));
-          }
-          periodAccrued = daysInPeriod * client.dailyPrice;
-        }
-      }
+      final int daysInPeriod = periodDays.length;
+      final double periodAccrued = periodDays.fold(0.0, (sum, d) => sum + d.clientPrice);
 
       final periodPayments = _payments.where((p) {
         final d = DateTime(p.paymentDate.year, p.paymentDate.month, p.paymentDate.day);
@@ -4008,34 +4293,16 @@ class AppProvider extends ChangeNotifier {
     if (customNetProfit != null) {
       profit = customNetProfit;
     } else {
-      // 1. Calculate profit strictly from executed service days during the period
-      final periodDays = _serviceDays.where((d) =>
-          d.date.isAfter(startDate.subtract(const Duration(seconds: 1))) &&
-          d.date.isBefore(endDate.add(const Duration(seconds: 1)))).toList();
+      // 1. Calculate gross profit strictly from unified effective service days during Cycle 23 (zero duplication & respects per-nurse daily wages!)
+      final startDay = DateTime(startDate.year, startDate.month, startDate.day);
+      final endDay = DateTime(endDate.year, endDate.month, endDate.day);
+      final periodDays = allEffectiveServiceDays.where((d) {
+        final dLocal = d.date.toLocal();
+        final dDay = DateTime(dLocal.year, dLocal.month, dLocal.day);
+        return !dDay.isBefore(startDay) && !dDay.isAfter(endDay);
+      }).toList();
 
       grossProfit = periodDays.fold(0.0, (s, d) => s + d.companyDayProfit);
-
-      // If active/completed clients have dates in this cycle not individually logged in _serviceDays, calculate from executed duration
-      for (var c in _clients) {
-        if (c.status != 'active' && c.status != 'completed') continue;
-        if (c.dailyPrice <= 0) continue;
-        final clientLogged = periodDays.where((d) => d.clientId == c.id);
-        if (clientLogged.isEmpty && c.startDate != null) {
-          final cStart = DateTime(c.startDate!.year, c.startDate!.month, c.startDate!.day);
-          final cEnd = c.endDate != null ? DateTime(c.endDate!.year, c.endDate!.month, c.endDate!.day) : DateTime.now();
-          final effectiveStart = cStart.isAfter(startDate) ? cStart : startDate;
-          final effectiveEnd = cEnd.isBefore(endDate) ? cEnd : endDate;
-          if (!effectiveStart.isAfter(effectiveEnd)) {
-            final days = effectiveEnd.difference(effectiveStart).inDays + 1;
-            for (int i = 0; i < days; i++) {
-              final cur = effectiveStart.add(Duration(days: i));
-              if (c.isActiveOnWeekday(cur.weekday)) {
-                grossProfit += (c.dailyPrice - c.nurseDailyPrice);
-              }
-            }
-          }
-        }
-      }
 
       // 2. Period operating expenses (excluding partner payouts/loans AND nurse payouts/advances to prevent double deduction!)
       final periodExpenses = _expenses.where((e) =>

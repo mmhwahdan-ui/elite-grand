@@ -84,6 +84,8 @@ class ServiceDayModel {
         return 'وردية 8 ساعات';
       case 'custom':
         return hoursCount != null ? 'وردية ${hoursCount!.toStringAsFixed(0)} ساعة' : 'ساعات مخصصة';
+      case 'day_off':
+        return 'إجازة / بدون خدمة';
       default:
         return 'وردية 12 ساعة';
     }

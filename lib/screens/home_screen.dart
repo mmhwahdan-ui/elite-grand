@@ -21,6 +21,7 @@ import 'caregivers_screen.dart';
 import 'team_chat_screen.dart';
 import 'nurse_portal_screen.dart';
 import 'case_offers_screen.dart';
+import 'shift_distribution_screen.dart';
 import '../widgets/management_instructions_dialog.dart';
 import '../widgets/all_users_passwords_dialog.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
@@ -821,6 +822,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 badgeColor: const Color(0xFFF59E0B),
                 isDrawer: isDrawer,
               ),
+              if (provider.canDistributeShifts)
+                _buildActionTile(
+                  icon: Icons.edit_calendar_rounded,
+                  title: 'دفتر توزيع الورديات 📅',
+                  color: const Color(0xFF2DD4BF),
+                  badgeText: 'يوم بيوم',
+                  badgeColor: const Color(0xFF0F766E),
+                  onTap: () {
+                    if (isDrawer) Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
+                    );
+                  },
+                ),
 
               const SizedBox(height: 8),
 

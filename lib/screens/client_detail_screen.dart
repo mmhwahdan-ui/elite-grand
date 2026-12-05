@@ -15,6 +15,7 @@ import '../widgets/add_service_day_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
 import '../widgets/edit_service_day_dialog.dart';
 import '../widgets/swap_caregiver_dialog.dart';
+import 'shift_distribution_screen.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
 
 class ClientDetailScreen extends StatelessWidget {
@@ -64,6 +65,19 @@ class ClientDetailScreen extends StatelessWidget {
                 );
               },
             ),
+            if (provider.canDistributeShifts)
+              IconButton(
+                icon: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF0F766E)),
+                tooltip: 'دفتر توزيع الورديات اليومي 📅',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
+                    ),
+                  );
+                },
+              ),
             if (provider.isManager || provider.isAccountant || provider.canEditAnyData)
               IconButton(
                 icon: const Icon(Icons.swap_horiz_rounded),
@@ -781,6 +795,34 @@ class ClientDetailScreen extends StatelessWidget {
                           }).toList(),
                         ),
                         const SizedBox(height: 14),
+                      ],
+
+                      if (provider.canDistributeShifts) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0F766E),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+                            label: const Text(
+                              'فتح دفتر توزيع الورديات اليومي (تبديل الممرضات يوم بيوم بأجور مختلفة) 📅',
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                       ],
 
                       // Days List or Empty info
