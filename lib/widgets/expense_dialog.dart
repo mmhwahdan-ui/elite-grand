@@ -20,7 +20,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
   late TextEditingController _amountController;
   late TextEditingController _notesController;
   late DateTime _expenseDate;
-  String _category = 'nurse_salary';
+  String _category = 'marketing';
   String _paymentChannel = 'bank'; // 'bank', 'wallet', 'cash' - الافتراضي الحساب البنكي
   ClientModel? _selectedClient;
 
@@ -115,11 +115,12 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                       prefixIcon: Icon(Icons.category_outlined),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'nurse_salary', child: Text('رواتب ويوميات تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'marketing', child: Text('إعلانات وتسويق 📣', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'admin', child: Text('مصاريف إدارية ومقر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                       DropdownMenuItem(value: 'transportation', child: Text('انتقالات ومواصلات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                       DropdownMenuItem(value: 'medical_supplies', child: Text('مستلزمات وأدوات طبية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      DropdownMenuItem(value: 'nurse_salary', child: Text('رواتب ويوميات تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                       DropdownMenuItem(value: 'advances', child: Text('سلف وعُهد تمريض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                      DropdownMenuItem(value: 'admin', child: Text('مصاريف إدارية ومقر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                       DropdownMenuItem(value: 'other', child: Text('مصروفات أخرى', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
                     ],
                     onChanged: (val) {

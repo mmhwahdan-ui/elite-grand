@@ -1614,14 +1614,14 @@ class AppProvider extends ChangeNotifier {
       await storageService.saveServiceDays(_serviceDays);
     }
 
-    // 6. Reset caregivers current client assignment
-    if (resetClientStartDates) {
+    // 6. Reset caregivers opening balances & current client assignment according to selected options
+    if (resetClientStartDates || resetClientOpeningBalances) {
       for (int i = 0; i < _caregivers.length; i++) {
         final cg = _caregivers[i];
         _caregivers[i] = cg.copyWith(
-          isCurrentlyWorking: false,
-          clearCurrentClient: true,
-          openingBalance: 0.0,
+          isCurrentlyWorking: resetClientStartDates ? false : cg.isCurrentlyWorking,
+          clearCurrentClient: resetClientStartDates,
+          openingBalance: resetClientOpeningBalances ? 0.0 : cg.openingBalance,
           updatedAt: now,
         );
       }
@@ -2032,7 +2032,7 @@ class AppProvider extends ChangeNotifier {
       if (otherClients.isEmpty) {
         _caregivers[oldCgIdx] = _caregivers[oldCgIdx].copyWith(
           isCurrentlyWorking: false,
-          currentClientName: null,
+          clearCurrentClient: true,
         );
       }
     }
@@ -2824,6 +2824,17 @@ class AppProvider extends ChangeNotifier {
         if (_partnerLoans.any((l) => l.id == loanId)) {
           _partnerLoans.removeWhere((l) => l.id == loanId);
           if (!_deletedIds.contains(loanId)) _deletedIds.add(loanId);
+        }
+      } else if (targetCategory == 'partner_settlement') {
+        final settleId = 'settle_$suffix';
+        final matchingSettle = _partnerSettlements.where((s) => s.id == settleId).firstOrNull;
+        if (matchingSettle != null) {
+          // Reverse loan deductions applied during that settlement
+          _reverseLoanRepayment('wahdan', matchingSettle.wahdanLoanDeduction);
+          _reverseLoanRepayment('shimaa', matchingSettle.shimaaLoanDeduction);
+          _reverseLoanRepayment('zezo', matchingSettle.zezoLoanDeduction);
+          _partnerSettlements.removeWhere((s) => s.id == settleId);
+          if (!_deletedIds.contains(settleId)) _deletedIds.add(settleId);
         }
       }
     }
@@ -3806,7 +3817,7 @@ class AppProvider extends ChangeNotifier {
     if (oldCg != null) {
       final oldCgIdx = _caregivers.indexWhere((c) => c.id == oldCg.id);
       if (oldCgIdx != -1) {
-        _caregivers[oldCgIdx] = oldCg.copyWith(isCurrentlyWorking: false, updatedAt: DateTime.now());
+        _caregivers[oldCgIdx] = oldCg.copyWith(isCurrentlyWorking: false, clearCurrentClient: true, updatedAt: DateTime.now());
       }
     }
 
@@ -3879,10 +3890,10 @@ class AppProvider extends ChangeNotifier {
       }).toList();
 
       final cg = findCaregiverByName(nurse);
-      final cgOpEarned = (cg != null && cg.openingBalance > 0) ? cg.openingBalance : 0.0;
-      final cgOpAdvance = (cg != null && cg.openingBalance < 0) ? cg.openingBalance.abs() : 0.0;
-      final earned = periodShifts.fold(0.0, (sum, s) => sum + s.nursePrice) + cgOpEarned;
-      final advances = periodTrans.where((t) => t.type == 'advance').fold(0.0, (sum, t) => sum + t.amount) + cgOpAdvance;
+      // الفترة تحسب ورديات وسلف ومنصرفات الفترة فقط لمنع تكرار الرصيد الافتتاحي في كل أسبوع وتشويه ربح الأسبوع
+      // أما الرصيد التراكمي (allTimeRem) فيشمل الرصيد الافتتاحي وكامل الحساب التاريخي بدقة
+      final earned = periodShifts.fold(0.0, (sum, s) => sum + s.nursePrice);
+      final advances = periodTrans.where((t) => t.type == 'advance').fold(0.0, (sum, t) => sum + t.amount);
       final payouts = periodTrans.where((t) => t.type == 'payout').fold(0.0, (sum, t) => sum + t.amount);
       final periodNetDue = earned - advances - payouts;
       final allTimeRem = getNurseRemainingBalance(nurse);
@@ -4093,7 +4104,7 @@ class AppProvider extends ChangeNotifier {
       if (resetOpeningBalance) {
         _caregivers[cgIdx] = _caregivers[cgIdx].copyWith(
           openingBalance: 0.0,
-          currentClientName: unassignFromClients ? '' : _caregivers[cgIdx].currentClientName,
+          clearCurrentClient: unassignFromClients,
           isCurrentlyWorking: unassignFromClients ? false : _caregivers[cgIdx].isCurrentlyWorking,
           updatedAt: DateTime.now(),
         );
@@ -4105,7 +4116,7 @@ class AppProvider extends ChangeNotifier {
       for (int i = 0; i < _clients.length; i++) {
         if (isNurseNameMatch(_clients[i].nurseAssigned, cleanNurse)) {
           _clients[i] = _clients[i].copyWith(
-            nurseAssigned: null,
+            clearNurseAssigned: true,
             updatedAt: DateTime.now(),
           );
         }
@@ -4493,6 +4504,22 @@ class AppProvider extends ChangeNotifier {
         );
         remainingToDeduct -= deduction;
         if (remainingToDeduct <= 0) break;
+      }
+    }
+  }
+
+  void _reverseLoanRepayment(String username, double amountToRestore) {
+    if (amountToRestore <= 0) return;
+    double remaining = amountToRestore;
+    for (int i = _partnerLoans.length - 1; i >= 0; i--) {
+      if (_partnerLoans[i].partnerUsername == username && _partnerLoans[i].paidAmount > 0) {
+        final currentLoan = _partnerLoans[i];
+        final restore = remaining > currentLoan.paidAmount ? currentLoan.paidAmount : remaining;
+        _partnerLoans[i] = currentLoan.copyWith(
+          paidAmount: (currentLoan.paidAmount - restore).clamp(0.0, currentLoan.totalAmount),
+        );
+        remaining -= restore;
+        if (remaining <= 0) break;
       }
     }
   }

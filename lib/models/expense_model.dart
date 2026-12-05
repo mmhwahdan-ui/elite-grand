@@ -25,8 +25,15 @@ class ExpenseModel {
 
   String get categoryArabic {
     switch (category) {
+      case 'marketing':
+      case 'ads':
+        return 'إعلانات وتسويق';
       case 'nurse_salary':
         return 'رواتب تمريض';
+      case 'nurse_dues':
+        return 'صرف مستحقات تمريض';
+      case 'nurse_advance':
+        return 'سلفة تمريض';
       case 'transportation':
         return 'انتقالات ومواصلات';
       case 'medical_supplies':
@@ -35,6 +42,10 @@ class ExpenseModel {
         return 'سلف وعُهد تمريض';
       case 'admin':
         return 'مصاريف إدارية ومقر';
+      case 'partner_loan':
+        return 'سلفة شريك';
+      case 'partner_settlement':
+        return 'تصفية أرباح الشركاء';
       default:
         return 'مصروفات أخرى';
     }

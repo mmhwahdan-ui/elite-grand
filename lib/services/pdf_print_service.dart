@@ -322,7 +322,7 @@ class PdfPrintService {
       <td class="num pos">${_m((cycle23['wahdanNet'] as num?)?.toDouble() ?? 0.0)}</td>
       <td class="num pos">${_m((cycle23['shimaaNet'] as num?)?.toDouble() ?? 0.0)}</td>
       <td class="num pos">${_m((cycle23['zezoNet'] as num?)?.toDouble() ?? 0.0)}</td>
-      <td class="num">${_m((cycle23['netProfit'] as num?)?.toDouble() ?? 0.0)}</td>
+      <td class="num">${_m((cycle23['profit'] as num?)?.toDouble() ?? 0.0)}</td>
     </tr>
   </tbody>
 </table>
@@ -830,7 +830,7 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
       <td class="num">-</td>
       <td class="num">${_m((cycle23['grossProfit'] as num?)?.toDouble() ?? 0)}</td>
       <td class="num">${_m((cycle23['totalExpenses'] as num?)?.toDouble() ?? 0)}</td>
-      <td class="num pos">${_m((cycle23['netProfit'] as num?)?.toDouble() ?? 0)}</td>
+      <td class="num pos">${_m((cycle23['profit'] as num?)?.toDouble() ?? 0)}</td>
     </tr>
   </tbody>
 </table>
