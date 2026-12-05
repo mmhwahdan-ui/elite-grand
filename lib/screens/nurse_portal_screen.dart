@@ -12,6 +12,7 @@ import '../models/case_offer_model.dart';
 import '../services/location_service.dart';
 import '../services/sound_service.dart';
 import '../widgets/management_instructions_dialog.dart';
+import '../widgets/font_size_dialog.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
@@ -934,6 +935,14 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             ],
           ),
           actions: [
+            // Font Size Quick Control for Caregivers
+            IconButton(
+              icon: const Icon(Icons.format_size_rounded, color: Colors.white, size: 21),
+              tooltip: 'التحكم في حجم الخط 🅰️',
+              onPressed: () {
+                showDialog(context: context, builder: (_) => const FontSizeDialog());
+              },
+            ),
             // Admin Impersonation Controls (Quick Return & Live Map)
             if (provider.isImpersonating) ...[
               if (caregiver != null && caregiver.hasLocation && !isMobile)

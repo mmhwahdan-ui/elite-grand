@@ -13,6 +13,7 @@ import 'add_edit_caregiver_dialog.dart';
 import 'add_edit_client_dialog.dart';
 import 'daily_reconciliation_dialog.dart';
 import 'expense_dialog.dart';
+import 'font_size_dialog.dart';
 import 'payment_dialog.dart';
 
 /// نافذة الوصول السريع + مركز الطباعة وحفظ PDF الطوارئ + إرسال التقارير وكشوفات التمريض واتساب
@@ -284,6 +285,16 @@ class _QuickAccessHubDialogState extends State<QuickAccessHubDialog> with Single
         onTap: () {
           Navigator.pop(context);
           showDialog(context: context, builder: (_) => const DailyReconciliationDialog());
+        },
+      ),
+      _buildQuickTile(
+        icon: Icons.format_size_rounded,
+        title: 'حجم الخط 🅰️ (${(provider.fontScale * 100).round()}%)',
+        subtitle: 'تكبير أو تصغير خط البرنامج بالكامل',
+        color: const Color(0xFF0284C7),
+        onTap: () {
+          Navigator.pop(context);
+          showDialog(context: context, builder: (_) => const FontSizeDialog());
         },
       ),
     ];

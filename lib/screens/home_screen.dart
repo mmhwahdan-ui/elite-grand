@@ -23,6 +23,7 @@ import 'nurse_portal_screen.dart';
 import 'case_offers_screen.dart';
 import 'shift_distribution_screen.dart';
 import '../widgets/quick_access_hub_dialog.dart';
+import '../widgets/font_size_dialog.dart';
 import '../widgets/management_instructions_dialog.dart';
 import '../widgets/all_users_passwords_dialog.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
@@ -257,6 +258,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               SizedBox(width: isMobile ? 2 : 8),
             ],
+
+            // Font Size Quick Control Button (1-tap from any screen)
+            IconButton(
+              icon: const Icon(Icons.format_size_rounded, color: Colors.white, size: 21),
+              tooltip: 'التحكم في حجم الخط 🅰️ (${provider.fontScaleLabel})',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const FontSizeDialog(),
+                );
+              },
+            ),
+            SizedBox(width: isMobile ? 2 : 4),
 
             // Quick Access, Emergency PDF & Management WhatsApp Hub Button
             InkWell(
@@ -878,6 +894,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () {
                   if (isDrawer) Navigator.pop(context);
                   showDialog(context: context, builder: (_) => const QuickAccessHubDialog(initialTab: 0));
+                },
+              ),
+              _buildActionTile(
+                icon: Icons.format_size_rounded,
+                title: 'التحكم في حجم الخط 🅰️',
+                color: const Color(0xFF38BDF8),
+                badgeText: '${(provider.fontScale * 100).round()}%',
+                badgeColor: const Color(0xFF0284C7),
+                onTap: () {
+                  if (isDrawer) Navigator.pop(context);
+                  showDialog(context: context, builder: (_) => const FontSizeDialog());
                 },
               ),
               _buildActionTile(

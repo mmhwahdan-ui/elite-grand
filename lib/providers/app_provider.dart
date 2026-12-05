@@ -81,6 +81,7 @@ class AppProvider extends ChangeNotifier {
   String _companyName = 'إيليت هوم كير';
   String _companySubtitle = 'تمريض منزلي ورعاية صحية متكاملة';
   String? _companyLogoUrl;
+  double _fontScale = 1.0;
 
   AppProvider({required this.storageService}) {
     cloudSyncService = CloudSyncService(
@@ -96,6 +97,23 @@ class AppProvider extends ChangeNotifier {
   String get companyName => _companyName;
   String get companySubtitle => _companySubtitle;
   String? get companyLogoUrl => _companyLogoUrl;
+  double get fontScale => _fontScale;
+
+  String get fontScaleLabel {
+    final pct = (_fontScale * 100).round();
+    if (pct <= 93) return 'صغير ($pct%)';
+    if (pct <= 105) return 'عادي ($pct%)';
+    if (pct <= 118) return 'كبير ($pct%)';
+    return 'كبير جداً ($pct%)';
+  }
+
+  Future<void> setFontScale(double scale) async {
+    final clamped = double.parse(scale.clamp(0.85, 1.30).toStringAsFixed(2));
+    if ((_fontScale - clamped).abs() < 0.001) return;
+    _fontScale = clamped;
+    await storageService.saveFontScale(_fontScale);
+    notifyListeners();
+  }
   List<LeakageAlertModel> get leakageAlerts => List.unmodifiable(_leakageAlerts);
   List<LeakageAlertModel> get activeLeakageAlerts => _leakageAlerts.where((a) => !a.isDismissed).toList();
   int get activeLeakageAlertsCount => activeLeakageAlerts.length;
@@ -1035,6 +1053,7 @@ class AppProvider extends ChangeNotifier {
     _companyName = storageService.loadCompanyName();
     _companySubtitle = storageService.loadCompanySubtitle();
     _companyLogoUrl = storageService.loadCompanyLogoUrl();
+    _fontScale = storageService.loadFontScale();
     final deletedSet = _deletedIds.toSet();
 
     _clients = storageService.loadClients().where((c) => !deletedSet.contains(c.id)).toList();

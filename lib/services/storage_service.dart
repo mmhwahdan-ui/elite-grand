@@ -41,6 +41,7 @@ class StorageService {
   static const String _keyCompanySubtitle = 'eg_company_subtitle';
   static const String _keyCompanyLogoUrl = 'eg_company_logo_url';
   static const String _keyLeakageAlerts = 'eg_leakage_alerts_data';
+  static const String _keyFontScale = 'eg_font_scale_pref';
 
   final SharedPreferences prefs;
 
@@ -456,6 +457,16 @@ class StorageService {
 
   Future<void> saveLastThursdayAlertDate(String dateStr) async {
     await prefs.setString(_keyLastThursdayAlertDate, dateStr);
+  }
+
+  double loadFontScale() {
+    final val = prefs.getDouble(_keyFontScale);
+    if (val == null || val.isNaN) return 1.0;
+    return val.clamp(0.85, 1.30);
+  }
+
+  Future<void> saveFontScale(double scale) async {
+    await prefs.setDouble(_keyFontScale, scale.clamp(0.85, 1.30));
   }
 
   bool loadPendingOfflineSync() {

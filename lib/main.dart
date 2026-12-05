@@ -47,8 +47,10 @@ class EliteGrandApp extends StatelessWidget {
       ],
       builder: (context, child) {
         final mq = MediaQuery.of(context);
+        final fontScale = context.select<AppProvider, double>((p) => p.fontScale);
         return MediaQuery(
           data: mq.copyWith(
+            textScaler: TextScaler.linear(fontScale),
             boldText: true,
             highContrast: true,
           ),
