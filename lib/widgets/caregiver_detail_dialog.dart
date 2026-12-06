@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import 'add_edit_caregiver_dialog.dart';
 import 'nurse_account_dialog.dart';
 import '../services/location_service.dart';
+import '../services/pdf_print_service.dart';
+import '../services/whatsapp_service.dart';
 import '../screens/nurse_portal_screen.dart';
 
 class CaregiverDetailDialog extends StatelessWidget {
@@ -25,14 +27,19 @@ class CaregiverDetailDialog extends StatelessWidget {
     final pastClients = provider.getCaregiverPastClients(caregiver.name);
     final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Container(
-        width: 680,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
-        ),
-        padding: const EdgeInsets.all(24),
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Dialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 24, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Container(
+          width: 680,
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
+          ),
+          padding: EdgeInsets.all(isMobile ? 14 : 22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,13 +91,15 @@ class CaregiverDetailDialog extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             caregiver.name,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                            style: TextStyle(fontSize: isMobile ? 16 : 19, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                           ),
-                          const SizedBox(width: 8),
                           // Code Badge
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -136,9 +145,11 @@ class CaregiverDetailDialog extends StatelessWidget {
                   children: [
                     Icon(Icons.visibility, color: Colors.amber, size: 18),
                     SizedBox(width: 8),
-                    Text(
-                      'وضع الاطلاع فقط: مصرح لحساب أ/ زيزو الاطلاع والمراجعة الكاملة بدون تعديل.',
-                      style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        'وضع الاطلاع فقط: مصرح لحساب أ/ زيزو الاطلاع والمراجعة الكاملة بدون تعديل.',
+                        style: TextStyle(fontSize: 12, fontFamily: 'Cairo', color: Color(0xFF78350F), fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ],
                 ),
@@ -653,16 +664,18 @@ class CaregiverDetailDialog extends StatelessWidget {
             ),
             const Divider(height: 24),
 
-            // Dialog Footer Actions
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Dialog Footer Actions (Responsive Wrap - Zero Overflow on Mobile & Large Fonts)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (canEdit && !isZezo) ...[
-                  // Block / Unblock Button
+                if (canEdit && !isZezo)
                   OutlinedButton.icon(
                     onPressed: () async {
-                      Navigator.pop(context);
                       if (caregiver.isBlocked) {
+                        Navigator.pop(context);
                         await provider.toggleCaregiverBlock(caregiver.id, isBlocked: false);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -673,75 +686,91 @@ class CaregiverDetailDialog extends StatelessWidget {
                           );
                         }
                       } else {
+                        // Open confirmation BEFORE popping detail dialog so context stays mounted!
                         _showBlockConfirmDialog(context, provider, caregiver);
                       }
                     },
                     icon: Icon(caregiver.isBlocked ? Icons.check_circle : Icons.block, size: 16),
                     label: Text(
                       caregiver.isBlocked ? 'إلغاء الحظر' : 'حظر لمشاكل',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: caregiver.isBlocked ? Colors.green : Colors.red,
                       side: BorderSide(color: caregiver.isBlocked ? Colors.green : Colors.red),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     ),
                   ),
-                ] else ...[
-                  const SizedBox.shrink(),
-                ],
-
-                Row(
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(context);
-                        await provider.loginAsCaregiver(caregiver);
-                        if (context.mounted) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const NursePortalScreen()),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.remove_red_eye_rounded, size: 16),
-                      label: const Text('دخول ومعاينة الشاشة 👁️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
+                ElevatedButton.icon(
+                  onPressed: () => WhatsAppService.shareDetailedCaregiverStatement(
+                    context: context,
+                    provider: provider,
+                    nurseName: caregiver.name,
+                  ),
+                  icon: const Icon(Icons.chat_rounded, size: 15),
+                  label: const Text('حسابه واتساب 📲', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => PdfPrintService.printNurseAccountStatementPdf(provider, caregiver.name),
+                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFB91C1C)),
+                  label: const Text('كشف PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: Colors.red.shade300),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    await provider.loginAsCaregiver(caregiver);
+                    if (context.mounted) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NursePortalScreen()),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.remove_red_eye_rounded, size: 15),
+                  label: const Text('معاينة شاشته 👁️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+                if (canEdit && !isZezo)
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      showDialog(
+                        context: context,
+                        builder: (_) => AddEditCaregiverDialog(caregiver: caregiver),
+                      );
+                    },
+                    icon: const Icon(Icons.edit, size: 15),
+                    label: const Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     ),
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                    ),
-                    if (canEdit && !isZezo) ...[
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          showDialog(
-                            context: context,
-                            builder: (_) => AddEditCaregiverDialog(caregiver: caregiver),
-                          );
-                        },
-                        icon: const Icon(Icons.edit, size: 16),
-                        label: const Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildInfoCard({
@@ -791,42 +820,46 @@ class CaregiverDetailDialog extends StatelessWidget {
     final reasonController = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning, color: Colors.red),
-            SizedBox(width: 8),
-            Text('تأكيد حظر مقدم الخدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('هل أنت متأكد من حظر: ${caregiver.name}؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'نوع المشكلة وسبب الحظر *',
-                border: OutlineInputBorder(),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.warning, color: Colors.red),
+              SizedBox(width: 8),
+              Expanded(child: Text('تأكيد حظر مقدم الخدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('هل أنت متأكد من حظر: ${caregiver.name}؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'نوع المشكلة وسبب الحظر *',
+                  border: OutlineInputBorder(),
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+            ElevatedButton(
+              onPressed: () async {
+                final reason = reasonController.text.trim();
+                if (reason.isEmpty) return;
+                Navigator.pop(ctx);
+                if (context.mounted) Navigator.pop(context);
+                await provider.toggleCaregiverBlock(caregiver.id, isBlocked: true, reason: reason);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+              child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-          ElevatedButton(
-            onPressed: () async {
-              final reason = reasonController.text.trim();
-              if (reason.isEmpty) return;
-              Navigator.pop(ctx);
-              await provider.toggleCaregiverBlock(caregiver.id, isBlocked: true, reason: reason);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }

@@ -554,20 +554,21 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Row(
+                                            Text(
+                                              caregiver.name,
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                fontFamily: 'Cairo',
+                                                color: Color(0xFF0F172A),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 4,
+                                              crossAxisAlignment: WrapCrossAlignment.center,
                                               children: [
-                                                Flexible(
-                                                  child: Text(
-                                                    caregiver.name,
-                                                    style: const TextStyle(
-                                                      fontSize: 17,
-                                                      fontWeight: FontWeight.bold,
-                                                      fontFamily: 'Cairo',
-                                                      color: Color(0xFF0F172A),
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
                                                 // Code badge (تكويد مقدم الخدمة)
                                                 Container(
                                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -586,8 +587,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                     ),
                                                   ),
                                                 ),
-                                                if (caregiver.isOnline) ...[
-                                                  const SizedBox(width: 6),
+                                                if (caregiver.isOnline)
                                                   Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                                     decoration: BoxDecoration(
@@ -612,15 +612,14 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                       ],
                                                     ),
                                                   ),
-                                                ],
-                                                const SizedBox(width: 6),
                                                 // Rating stars
                                                 Row(
+                                                  mainAxisSize: MainAxisSize.min,
                                                   children: List.generate(5, (starIdx) {
                                                     return Icon(
                                                       starIdx < caregiver.rating.floor() ? Icons.star : Icons.star_border,
                                                       color: Colors.amber.shade700,
-                                                      size: 15,
+                                                      size: 14,
                                                     );
                                                   }),
                                                 ),
@@ -864,15 +863,19 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                              children: [
                                                Row(
                                                  children: [
-                                                   Text(
-                                                     caregiver.hasLocation
-                                                         ? 'موقع هاتف الممرض (GPS موثق) 📍'
-                                                         : 'لم يسجل حضور بالـ GPS من هاتفه بعد ⏳',
-                                                     style: TextStyle(
-                                                       fontFamily: 'Cairo',
-                                                       fontSize: 11,
-                                                       fontWeight: FontWeight.bold,
-                                                       color: caregiver.hasLocation ? Colors.green.shade900 : const Color(0xFF92400E),
+                                                   Flexible(
+                                                     child: Text(
+                                                       caregiver.hasLocation
+                                                           ? 'موقع هاتف الممرض (GPS موثق) 📍'
+                                                           : 'لم يسجل حضور بالـ GPS من هاتفه بعد ⏳',
+                                                       maxLines: 1,
+                                                       overflow: TextOverflow.ellipsis,
+                                                       style: TextStyle(
+                                                         fontFamily: 'Cairo',
+                                                         fontSize: 11,
+                                                         fontWeight: FontWeight.bold,
+                                                         color: caregiver.hasLocation ? Colors.green.shade900 : const Color(0xFF92400E),
+                                                       ),
                                                      ),
                                                    ),
                                                    if (caregiver.hasLocation && caregiver.lastLocationAccuracy != null) ...[
@@ -1067,11 +1070,15 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                   const SizedBox(height: 10),
                                   const Divider(height: 1),
                                   const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 6,
                                     children: [
                                       if (caregiver.hasLoginAccount) ...[
                                         Row(
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
                                             const Icon(Icons.verified_user, color: Colors.teal, size: 16),
                                             const SizedBox(width: 4),
@@ -1093,6 +1100,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                         ),
                                       ] else ...[
                                         const Row(
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Icon(Icons.no_accounts_outlined, color: Colors.grey, size: 16),
                                             SizedBox(width: 4),
@@ -1311,6 +1319,28 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                             '${caregiver.dailyPrice.toStringAsFixed(0)} ج/يوم',
                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
                           ),
+                        Builder(builder: (_) {
+                          final rem = provider.getNurseRemainingBalance(caregiver.name);
+                          if (rem.abs() < 0.01) return const SizedBox.shrink();
+                          final isDue = rem > 0;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: isDue ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: isDue ? const Color(0xFF6EE7B7) : Colors.red.shade300),
+                            ),
+                            child: Text(
+                              isDue ? 'له: ${NumberFormat('#,##0').format(rem)} ج' : 'عليه: ${NumberFormat('#,##0').format(rem.abs())} ج',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: isDue ? const Color(0xFF047857) : Colors.red.shade800,
+                              ),
+                            ),
+                          );
+                        }),
                         if (caregiver.residenceArea.isNotEmpty)
                           Text(
                             '• ${caregiver.residenceArea}',
@@ -1321,7 +1351,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   ],
                 ),
               ),
-              // Quick WhatsApp + Details Icon
+              // Quick WhatsApp + Full Actions Menu
               if (caregiver.phone.trim().isNotEmpty)
                 IconButton(
                   icon: const Icon(Icons.chat_rounded, color: Color(0xFF16A34A), size: 20),
@@ -1329,18 +1359,73 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _showCaregiverWhatsAppSheet(context, provider, caregiver),
                 ),
-              if (canManage && !isZezo)
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, color: AppTheme.primary, size: 19),
-                  tooltip: 'تعديل',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => AddEditCaregiverDialog(caregiver: caregiver),
-                    );
-                  },
-                ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert_rounded, color: AppTheme.primary, size: 20),
+                tooltip: 'خيارات الكادر',
+                onSelected: (val) async {
+                  if (val == 'details') {
+                    showDialog(context: context, builder: (_) => CaregiverDetailDialog(caregiver: caregiver));
+                  } else if (val == 'wa_statement') {
+                    WhatsAppService.shareDetailedCaregiverStatement(context: context, provider: provider, nurseName: caregiver.name);
+                  } else if (val == 'pdf_statement') {
+                    PdfPrintService.printNurseAccountStatementPdf(provider, caregiver.name);
+                  } else if (val == 'preview') {
+                    await provider.loginAsCaregiver(caregiver);
+                    if (context.mounted) {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const NursePortalScreen()));
+                    }
+                  } else if (val == 'account') {
+                    showDialog(context: context, builder: (_) => NurseAccountDialog(caregiver: caregiver));
+                  } else if (val == 'edit') {
+                    showDialog(context: context, builder: (_) => AddEditCaregiverDialog(caregiver: caregiver));
+                  } else if (val == 'block') {
+                    if (caregiver.isBlocked) {
+                      await provider.toggleCaregiverBlock(caregiver.id, isBlocked: false);
+                    } else {
+                      _showBlockDialog(context, provider, caregiver);
+                    }
+                  } else if (val == 'delete') {
+                    _showDeleteDialog(context, provider, caregiver);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'details',
+                    child: Row(children: [Icon(Icons.badge_outlined, size: 18, color: AppTheme.primary), SizedBox(width: 8), Text('عرض الملف الكامل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'wa_statement',
+                    child: Row(children: [Icon(Icons.chat_rounded, size: 18, color: Color(0xFF15803D)), SizedBox(width: 8), Text('إرسال كشف حسابه واتساب 📲', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'pdf_statement',
+                    child: Row(children: [Icon(Icons.picture_as_pdf_rounded, size: 18, color: Color(0xFFB91C1C)), SizedBox(width: 8), Text('طباعة كشف حسابه PDF 📄', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'preview',
+                    child: Row(children: [Icon(Icons.remove_red_eye_rounded, size: 18, color: Color(0xFF4F46E5)), SizedBox(width: 8), Text('دخول ومعاينة شاشته 👁️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),
+                  ),
+                  if (canManage && !isZezo) ...[
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'account',
+                      child: Row(children: [const Icon(Icons.sms_outlined, size: 18, color: Colors.teal), const SizedBox(width: 8), Text(caregiver.hasLoginAccount ? 'حساب الدخول + SMS' : 'إنشاء حساب دخول + SMS', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.teal))]),
+                    ),
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Row(children: [Icon(Icons.edit_outlined, size: 18, color: Colors.blue), SizedBox(width: 8), Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),
+                    ),
+                    PopupMenuItem(
+                      value: 'block',
+                      child: Row(children: [Icon(caregiver.isBlocked ? Icons.check_circle : Icons.block, size: 18, color: caregiver.isBlocked ? Colors.green : Colors.red), const SizedBox(width: 8), Text(caregiver.isBlocked ? 'إلغاء الحظر' : 'حظر لمشاكل', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Row(children: [Icon(Icons.delete_outline, size: 18, color: Colors.red), SizedBox(width: 8), Text('حذف من السجل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.red))]),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
@@ -1483,42 +1568,45 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     final reasonController = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.block, color: Colors.red),
-            SizedBox(width: 8),
-            Text('حظر مقدم الخدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('هل تريد حظر: ${caregiver.name} بسبب مشاكل؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'نوع المشكلة وسبب الحظر *',
-                border: OutlineInputBorder(),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.block, color: Colors.red),
+              SizedBox(width: 8),
+              Expanded(child: Text('حظر مقدم الخدمة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('هل تريد حظر: ${caregiver.name} بسبب مشاكل؟', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'نوع المشكلة وسبب الحظر *',
+                  border: OutlineInputBorder(),
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+            ElevatedButton(
+              onPressed: () async {
+                final reason = reasonController.text.trim();
+                if (reason.isEmpty) return;
+                Navigator.pop(ctx);
+                await provider.toggleCaregiverBlock(caregiver.id, isBlocked: true, reason: reason);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+              child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-          ElevatedButton(
-            onPressed: () async {
-              final reason = reasonController.text.trim();
-              if (reason.isEmpty) return;
-              Navigator.pop(ctx);
-              await provider.toggleCaregiverBlock(caregiver.id, isBlocked: true, reason: reason);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('تأكيد الحظر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }
