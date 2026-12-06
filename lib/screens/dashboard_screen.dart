@@ -8,7 +8,8 @@ import '../services/whatsapp_service.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
-import '../widgets/add_service_day_dialog.dart';
+import 'shift_distribution_screen.dart';
+import 'client_detail_screen.dart';
 import 'case_offers_screen.dart';
 import 'team_chat_screen.dart';
 import 'caregivers_screen.dart';
@@ -36,20 +37,33 @@ class DashboardScreen extends StatelessWidget {
     final activeClients = allClients.where((c) => c.status == 'active').toList();
     final pendingPricingClients = allClients.where((c) => c.status == 'pending_pricing' || c.status == 'pending').toList();
 
-    // Today's service days
-    final todayLoggedDays = provider.serviceDays.where((d) {
+    // Today's effective shifts (auto-confirmed for active cases unless marked day_off or modified by accountant)
+    final todayNorm = DateTime(now.year, now.month, now.day);
+    final todayEffectiveShifts = provider.todayEffectiveShifts;
+    final todayExplicitDays = provider.serviceDays.where((d) {
       final dl = d.date.toLocal();
       return dl.year == now.year && dl.month == now.month && dl.day == now.day;
     }).toList();
 
-    final loggedClientIds = todayLoggedDays.map((d) => d.clientId).toSet();
-    final confirmedCount = todayLoggedDays.length;
-    final pendingConfirmClients = activeClients.where((c) => !loggedClientIds.contains(c.id)).toList();
+    final Map<String, ServiceDayModel> todayEffectiveByClient = {
+      for (final d in todayEffectiveShifts) d.clientId: d,
+    };
+    final Map<String, ServiceDayModel> todayExplicitByClient = {};
+    for (final d in todayExplicitDays) {
+      final prev = todayExplicitByClient[d.clientId];
+      if (prev == null || d.createdAt.isAfter(prev.createdAt)) {
+        todayExplicitByClient[d.clientId] = d;
+      }
+    }
 
-    // Financial summaries
-    final drawerCash = provider.openingBalances['cash'] ?? 0.0;
-    final bankBalance = provider.openingBalances['bank'] ?? 0.0;
-    final walletBalance = provider.openingBalances['wallet'] ?? 0.0;
+    final int dayOffTodayCount = todayExplicitByClient.values.where((d) => d.shiftType == 'day_off').length;
+    final int modifiedTodayCount = todayExplicitByClient.values.where((d) => d.shiftType != 'day_off').length;
+
+    // Live financial balances (NOT static opening balances!)
+    final drawerCash = provider.currentCashBalance;
+    final bankBalance = provider.currentBankBalance;
+    final walletBalance = provider.currentWalletBalance;
+    final totalTreasury = provider.totalTreasuryBalance;
 
     double totalDebtsOwed = 0.0;
     for (final c in allClients) {
@@ -60,8 +74,11 @@ class DashboardScreen extends StatelessWidget {
     final dailySummary = provider.getDailyNetProfitSummary();
     final monthlySummary = provider.getMonthlyNetProfitSummary();
 
-    // Caregivers on shift today
-    final activeNursesToday = todayLoggedDays.map((d) => d.nurseName).toSet();
+    // Caregivers actually working on today's effective shifts
+    final activeNursesToday = todayEffectiveShifts
+        .map((d) => d.nurseName.trim())
+        .where((n) => n.isNotEmpty && n != 'ممرض غير محدد')
+        .toSet();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -90,12 +107,13 @@ class DashboardScreen extends StatelessWidget {
                 isMobile: isMobile,
                 activeCount: activeClients.length,
                 pendingPricingCount: pendingPricingClients.length,
-                confirmedShifts: confirmedCount,
-                totalActiveForShifts: activeClients.length,
-                pendingConfirmClients: pendingConfirmClients,
+                effectiveShiftsCount: todayEffectiveShifts.length,
+                dayOffTodayCount: dayOffTodayCount,
+                modifiedTodayCount: modifiedTodayCount,
                 drawerCash: drawerCash,
                 bankBalance: bankBalance,
                 walletBalance: walletBalance,
+                totalTreasury: totalTreasury,
                 totalDebtsOwed: totalDebtsOwed,
                 todayProfit: dailySummary.netProfit,
                 cycleProfit: monthlySummary.netProfit,
@@ -109,7 +127,9 @@ class DashboardScreen extends StatelessWidget {
                 context,
                 provider,
                 activeClients: activeClients,
-                todayLoggedDays: todayLoggedDays,
+                todayEffectiveByClient: todayEffectiveByClient,
+                todayExplicitByClient: todayExplicitByClient,
+                todayNorm: todayNorm,
                 isMobile: isMobile,
               ),
               const SizedBox(height: 16),
@@ -379,12 +399,13 @@ class DashboardScreen extends StatelessWidget {
     required bool isMobile,
     required int activeCount,
     required int pendingPricingCount,
-    required int confirmedShifts,
-    required int totalActiveForShifts,
-    required List<ClientModel> pendingConfirmClients,
+    required int effectiveShiftsCount,
+    required int dayOffTodayCount,
+    required int modifiedTodayCount,
     required double drawerCash,
     required double bankBalance,
     required double walletBalance,
+    required double totalTreasury,
     required double totalDebtsOwed,
     required double todayProfit,
     required double cycleProfit,
@@ -407,48 +428,45 @@ class DashboardScreen extends StatelessWidget {
           mainAxisSpacing: 12,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: isMobile ? 1.65 : 1.55,
+          childAspectRatio: isMobile ? 1.55 : 1.50,
           children: [
-            // Window 1: موقف ورديات اليوم (الموقف الصباحي)
+            // Window 1: موقف ورديات اليوم (مؤكدة تلقائياً للحالات النشطة — التعديل عند التغيير فقط)
             _buildWindowCard(
               title: 'شباك ورديات اليوم والتشغيل ☀️',
-              badge: confirmedShifts == totalActiveForShifts && totalActiveForShifts > 0
-                  ? 'مكتمل بنسبة 100% ✓'
-                  : '$confirmedShifts من $totalActiveForShifts وردية',
-              badgeColor: confirmedShifts == totalActiveForShifts && totalActiveForShifts > 0
-                  ? const Color(0xFF059669)
-                  : const Color(0xFFD97706),
+              badge: effectiveShiftsCount > 0 ? 'مؤكدة تلقائياً ✓' : 'لا توجد ورديات اليوم',
+              badgeColor: effectiveShiftsCount > 0 ? const Color(0xFF059669) : const Color(0xFF64748B),
               icon: Icons.wb_sunny_rounded,
-              iconColor: const Color(0xFFD97706),
-              primaryStat: '$confirmedShifts / $totalActiveForShifts',
-              primaryLabel: 'ورديات مؤكدة حضورها اليوم',
+              iconColor: const Color(0xFF059669),
+              primaryStat: '$effectiveShiftsCount وردية',
+              primaryLabel: 'ورديات نشطة ومؤكدة تلقائياً اليوم',
               subStats: [
-                'المتبقي للتأكيد: ${pendingConfirmClients.length} حالة',
+                (dayOffTodayCount > 0 || modifiedTodayCount > 0)
+                    ? 'تعديلات اليوم: $modifiedTodayCount معدّلة • $dayOffTodayCount إجازة'
+                    : 'تُحتسب تلقائياً — التعديل عند التغيير فقط',
                 'الكوادر العاملة: $activeNursesCount كادر',
               ],
-              actionLabel: pendingConfirmClients.isNotEmpty ? '⚡ تأكيد ورديات اليوم للكل' : 'استعراض الورديات',
-              actionColor: pendingConfirmClients.isNotEmpty ? const Color(0xFF0D9488) : const Color(0xFF64748B),
-              onAction: () async {
-                if (pendingConfirmClients.isNotEmpty) {
-                  _confirmAllTodayShifts(context, provider, pendingConfirmClients);
-                } else if (onNavigateTab != null) {
-                  onNavigateTab!(1); // Go to clients
-                }
+              actionLabel: '📅 دفتر تغيير وتوزيع الورديات',
+              actionColor: const Color(0xFF0D9488),
+              onAction: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
+                );
               },
             ),
 
             // Window 2: نبض الخزينة والسيولة النقدية 💵
             _buildWindowCard(
               title: 'شباك الخزينة والسيولة النقدية 💵',
-              badge: 'مطابق اليوم ✓',
+              badge: 'رصيد حي ✓',
               badgeColor: const Color(0xFF0F766E),
               icon: Icons.account_balance_wallet_rounded,
               iconColor: const Color(0xFF0F766E),
-              primaryStat: '${currencyFormat.format(drawerCash)} ج',
-              primaryLabel: 'كاش الدرج المتوفر حالياً',
+              primaryStat: '${currencyFormat.format(totalTreasury)} ج',
+              primaryLabel: 'إجمالي السيولة الفعلية بالخزينة',
               subStats: [
                 'البنك والمحفظة: ${currencyFormat.format(bankBalance + walletBalance)} ج',
-                'أرباح اليوم: ${currencyFormat.format(todayProfit)} ج',
+                'الكاش: ${currencyFormat.format(drawerCash)} ج • ربح اليوم: ${currencyFormat.format(todayProfit)} ج',
               ],
               actionLabel: '🔒 مطابقة وتقفيل الدرج اليومي',
               actionColor: const Color(0xFF0F766E),
@@ -697,7 +715,18 @@ class DashboardScreen extends StatelessWidget {
           // Sub stats
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: subStats.map((s) => Text(s, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold))).toList(),
+            children: subStats
+                .map(
+                  (s) => Flexible(
+                    child: Text(
+                      s,
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
           ),
           const SizedBox(height: 8),
 
@@ -735,10 +764,12 @@ class DashboardScreen extends StatelessWidget {
     BuildContext context,
     AppProvider provider, {
     required List<ClientModel> activeClients,
-    required List<ServiceDayModel> todayLoggedDays,
+    required Map<String, ServiceDayModel> todayEffectiveByClient,
+    required Map<String, ServiceDayModel> todayExplicitByClient,
+    required DateTime todayNorm,
     required bool isMobile,
   }) {
-    final loggedClientIds = todayLoggedDays.map((d) => d.clientId).toSet();
+    final canEditShift = provider.canDistributeShifts || provider.isAccountant || provider.isManager;
 
     return Container(
       decoration: BoxDecoration(
@@ -777,12 +808,33 @@ class DashboardScreen extends StatelessWidget {
                       style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                     ),
                     Text(
-                      'تأكيد ورديات اليوم وتواصل واتساب مباشر ومتابعة المديونيات',
+                      'ورديات الحالات النشطة مؤكدة وتُحتسب تلقائياً — عدّل أو سجّل إجازة فقط عند حدوث تغيير',
                       style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
               ),
+              if (canEditShift) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.edit_calendar_rounded, size: 14),
+                  label: const Text('دفتر الورديات', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0F766E),
+                    side: const BorderSide(color: Color(0xFF0F766E)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -798,146 +850,165 @@ class DashboardScreen extends StatelessWidget {
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: activeClients.length > 5 ? 5 : activeClients.length,
+              itemCount: activeClients.length > 6 ? 6 : activeClients.length,
               separatorBuilder: (_, __) => const Divider(height: 14, color: Color(0xFFF1F5F9)),
               itemBuilder: (ctx, idx) {
                 final client = activeClients[idx];
-                final isConfirmed = loggedClientIds.contains(client.id);
+                final effectiveShift = todayEffectiveByClient[client.id];
+                final explicitShift = todayExplicitByClient[client.id];
+                final bool isDayOffToday = explicitShift != null && explicitShift.shiftType == 'day_off';
+                final bool isModifiedToday = explicitShift != null && explicitShift.shiftType != 'day_off';
+                final bool isScheduledToday = effectiveShift != null;
+
+                final String todayNurseName = effectiveShift?.nurseName.isNotEmpty == true
+                    ? effectiveShift!.nurseName
+                    : ((client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned! : 'لم يحدد');
+                final double todayClientPrice = effectiveShift?.clientPrice ?? client.dailyPrice;
+
                 final balance = provider.getClientBalance(client);
                 final isDebt = balance < 0;
 
-                return Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: isConfirmed ? const Color(0xFF059669) : const Color(0xFFD97706),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
+                final Color dotColor;
+                final Color badgeBg;
+                final Color badgeText;
+                final String badgeLabel;
 
-                    // Client details
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                client.name,
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                if (isDayOffToday) {
+                  dotColor = const Color(0xFF64748B);
+                  badgeBg = const Color(0xFFF1F5F9);
+                  badgeText = const Color(0xFF475569);
+                  badgeLabel = 'إجازة اليوم (0 ج)';
+                } else if (!isScheduledToday) {
+                  dotColor = const Color(0xFF94A3B8);
+                  badgeBg = const Color(0xFFF1F5F9);
+                  badgeText = const Color(0xFF475569);
+                  badgeLabel = 'يوم راحة مجدول';
+                } else if (isModifiedToday) {
+                  dotColor = const Color(0xFF0284C7);
+                  badgeBg = const Color(0xFFE0F2FE);
+                  badgeText = const Color(0xFF0369A1);
+                  badgeLabel = 'معدّلة ومؤكدة ✓';
+                } else {
+                  dotColor = const Color(0xFF059669);
+                  badgeBg = const Color(0xFFDCFCE7);
+                  badgeText = const Color(0xFF166534);
+                  badgeLabel = 'مؤكدة تلقائياً ✓';
+                }
+
+                return InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id)),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: dotColor,
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: isConfirmed ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  isConfirmed ? 'مؤكدة ✓' : 'بانتظار التأكيد',
-                                  style: TextStyle(
-                                    fontFamily: 'Cairo',
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    color: isConfirmed ? const Color(0xFF166534) : const Color(0xFFB45309),
+                            ),
+                            const SizedBox(width: 10),
+
+                            // Client details
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        client.name,
+                                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: badgeBg,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          badgeLabel,
+                                          style: TextStyle(
+                                            fontFamily: 'Cairo',
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: badgeText,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isDayOffToday
+                                        ? 'لا توجد وردية اليوم • تم تسجيلها كإجازة'
+                                        : 'الممرض: $todayNurseName • ${todayClientPrice.toStringAsFixed(0)} ج/يوم',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            if (!isMobile) ...[
+                              _buildClientRowActions(
+                                context: context,
+                                provider: provider,
+                                client: client,
+                                balance: balance,
+                                isDebt: isDebt,
+                                isDayOffToday: isDayOffToday,
+                                canEditShift: canEditShift,
+                                todayNorm: todayNorm,
                               ),
                             ],
-                          ),
-                          Text(
-                            'الممرض: ${(client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned! : "لم يحدد"} • ${client.dailyPrice.toStringAsFixed(0)} ج/يوم',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
+                          ],
+                        ),
+                        if (isMobile) ...[
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 18),
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: _buildClientRowActionWidgets(
+                                context: context,
+                                provider: provider,
+                                client: client,
+                                balance: balance,
+                                isDebt: isDebt,
+                                isDayOffToday: isDayOffToday,
+                                canEditShift: canEditShift,
+                                todayNorm: todayNorm,
+                              ),
+                            ),
                           ),
                         ],
-                      ),
+                      ],
                     ),
-
-                    // Financial balance pill
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      decoration: BoxDecoration(
-                        color: isDebt ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        isDebt ? '${balance.abs().toInt()} ج مستحق' : 'خالص (0 ج)',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: isDebt ? const Color(0xFFDC2626) : const Color(0xFF475569),
-                        ),
-                      ),
-                    ),
-
-                    // WhatsApp 1-Click Button
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF25D366).withOpacity(0.14),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.chat_bubble_rounded, size: 15, color: Color(0xFF15803D)),
-                      ),
-                      tooltip: 'إرسال كشف حساب بالواتساب',
-                      onPressed: () {
-                        WhatsAppService.shareAccountStatement(
-                          context: context,
-                          phone: client.phone,
-                          clientName: client.name,
-                          serviceType: client.serviceType,
-                          dailyPrice: client.dailyPrice,
-                          daysCount: client.servedDays,
-                          totalDue: balance < 0 ? (-balance) : 0.0,
-                          totalPaid: 0.0,
-                          remainingBalance: balance,
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 6),
-
-                    // Action: Confirm Shift or Details
-                    if (!isConfirmed)
-                      ElevatedButton(
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (_) => AddServiceDayDialog(client: client),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F766E),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('تأكيد الوردية', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold)),
-                      )
-                    else
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        icon: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                        onPressed: () {
-                          if (onNavigateTab != null) onNavigateTab!(1);
-                        },
-                      ),
-                  ],
+                  ),
                 );
               },
             ),
 
-          if (activeClients.length > 5) ...[
+          if (activeClients.length > 6) ...[
             const SizedBox(height: 10),
             Center(
               child: TextButton(
@@ -949,6 +1020,199 @@ class DashboardScreen extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildClientRowActions({
+    required BuildContext context,
+    required AppProvider provider,
+    required ClientModel client,
+    required double balance,
+    required bool isDebt,
+    required bool isDayOffToday,
+    required bool canEditShift,
+    required DateTime todayNorm,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: _buildClientRowActionWidgets(
+        context: context,
+        provider: provider,
+        client: client,
+        balance: balance,
+        isDebt: isDebt,
+        isDayOffToday: isDayOffToday,
+        canEditShift: canEditShift,
+        todayNorm: todayNorm,
+      ),
+    );
+  }
+
+  List<Widget> _buildClientRowActionWidgets({
+    required BuildContext context,
+    required AppProvider provider,
+    required ClientModel client,
+    required double balance,
+    required bool isDebt,
+    required bool isDayOffToday,
+    required bool canEditShift,
+    required DateTime todayNorm,
+  }) {
+    return [
+      // Financial balance pill
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: isDebt ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          isDebt
+              ? '${balance.abs().toInt()} ج مستحق'
+              : (balance > 0 ? 'له ${balance.toInt()} ج مقدم' : 'خالص (0 ج)'),
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: isDebt ? const Color(0xFFDC2626) : (balance > 0 ? const Color(0xFF047857) : const Color(0xFF475569)),
+          ),
+        ),
+      ),
+
+      // WhatsApp 1-Click Button
+      IconButton(
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        icon: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF25D366).withOpacity(0.14),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.chat_bubble_rounded, size: 15, color: Color(0xFF15803D)),
+        ),
+        tooltip: 'إرسال كشف حساب بالواتساب',
+        onPressed: () {
+          WhatsAppService.shareAccountStatement(
+            context: context,
+            phone: client.phone,
+            clientName: client.name,
+            serviceType: client.serviceType,
+            dailyPrice: client.dailyPrice,
+            daysCount: provider.getClientServedDaysCount(client),
+            totalDue: provider.getClientAccruedCost(client),
+            totalPaid: provider.getClientTotalPaid(client.id),
+            remainingBalance: balance,
+          );
+        },
+      ),
+      const SizedBox(width: 4),
+
+      // Optional change / day-off actions (ONLY if accountant needs to modify today's auto-confirmed shift)
+      if (canEditShift) ...[
+        OutlinedButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
+              ),
+            );
+          },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF0F766E),
+            side: const BorderSide(color: Color(0xFF0F766E)),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold)),
+        ),
+        const SizedBox(width: 4),
+        TextButton(
+          onPressed: () => _toggleDayOffToday(context, provider, client, todayNorm, isDayOffToday),
+          style: TextButton.styleFrom(
+            foregroundColor: isDayOffToday ? const Color(0xFF059669) : const Color(0xFF64748B),
+            backgroundColor: isDayOffToday ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child: Text(
+            isDayOffToday ? 'استعادة' : 'إجازة',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  void _toggleDayOffToday(
+    BuildContext context,
+    AppProvider provider,
+    ClientModel client,
+    DateTime todayNorm,
+    bool isCurrentlyDayOff,
+  ) {
+    final todayStr = DateFormat('yyyy/MM/dd').format(todayNorm);
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            isCurrentlyDayOff ? 'استعادة وردية اليوم' : 'تسجيل إجازة لليوم (0 ج.م)',
+            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          content: Text(
+            isCurrentlyDayOff
+                ? 'هل تريد إلغاء إجازة اليوم ($todayStr) لحالة «${client.name}» وإعادة احتساب الوردية تلقائياً حسب العقد؟'
+                : 'هل لم تعمل وردية اليوم ($todayStr) لحالة «${client.name}»؟\nسيتم استبعاد اليوم من حساب العميل والممرض (0 ج.م).',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                if (isCurrentlyDayOff) {
+                  await provider.revertShiftToContractDefault(clientId: client.id, date: todayNorm);
+                } else {
+                  await provider.markClientDayOff(clientId: client.id, date: todayNorm, notes: 'إجازة مسجلة من شباك المتابعة اليومية');
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isCurrentlyDayOff
+                            ? 'تمت استعادة وردية اليوم لحالة «${client.name}» تلقائياً ✓'
+                            : 'تم تسجيل اليوم كإجازة (0 ج.م) لحالة «${client.name}» ✓',
+                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                      ),
+                      backgroundColor: const Color(0xFF0F766E),
+                    ),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isCurrentlyDayOff ? const Color(0xFF059669) : const Color(0xFF475569),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(
+                isCurrentlyDayOff ? 'استعادة الوردية' : 'تأكيد الإجازة',
+                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1157,65 +1421,6 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // 1-Click confirmation of all pending today shifts
-  void _confirmAllTodayShifts(BuildContext context, AppProvider provider, List<ClientModel> pendingClients) {
-    final now = DateTime.now();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('تأكيد جميع ورديات اليوم بضغطة واحدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16)),
-          content: Text(
-            'سيتم تأكيد وتسجيل وردية اليوم (${DateFormat('yyyy/MM/dd').format(now)}) لجميع الحالات الجارية المتبقية وعددهم (${pendingClients.length}) حالة بالأسعار واليوميات المحددة.\nهل أنت متأكد؟',
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                int recorded = 0;
-                for (final client in pendingClients) {
-                  final nurseName = (client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned! : 'مقدم خدمة';
-                  await provider.recordServiceDay(
-                    clientId: client.id,
-                    date: DateTime(now.year, now.month, now.day),
-                    clientPrice: client.dailyPrice,
-                    nursePrice: client.nurseDailyPrice,
-                    nurseName: nurseName,
-                    notes: 'تسجيل وتأكيد جماعي من لوحة القيادة',
-                    shiftType: client.serviceType,
-                  );
-                  recorded++;
-                }
-
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('تم تأكيد $recorded وردية لليوم بنجاح ✓', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                      backgroundColor: const Color(0xFF0F766E),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F766E),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('تأكيد الكل الآن', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
       ),
     );
   }

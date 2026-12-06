@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
-import '../models/client_model.dart';
-import '../models/service_day_model.dart';
-import '../theme/app_theme.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
+import '../screens/shift_distribution_screen.dart';
 
 class MorningCockpitWidget extends StatefulWidget {
   const MorningCockpitWidget({super.key});
@@ -23,14 +21,8 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
     final activeClients = provider.clients.where((c) => c.status == 'active').toList();
 
     final now = DateTime.now();
-    final todayLoggedDays = provider.serviceDays.where((d) {
-      final dl = d.date.toLocal();
-      return dl.year == now.year && dl.month == now.month && dl.day == now.day;
-    }).toList();
-
-    final loggedClientIds = todayLoggedDays.map((d) => d.clientId).toSet();
-    final confirmedCount = todayLoggedDays.length;
-    final pendingClients = activeClients.where((c) => !loggedClientIds.contains(c.id)).toList();
+    final todayEffectiveShifts = provider.todayEffectiveShifts;
+    final confirmedCount = todayEffectiveShifts.length;
 
     double totalDebtsOwed = 0.0;
     for (final c in provider.clients) {
@@ -84,24 +76,27 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                       children: [
                         Row(
                           children: [
-                            const Text(
-                              'الموقف الصباحي والتشغيلي اليومي',
-                              style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                            const Flexible(
+                              child: Text(
+                                'الموقف الصباحي والتشغيلي اليومي',
+                                style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: pendingClients.isEmpty ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                                color: const Color(0xFFDCFCE7),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                pendingClients.isEmpty ? 'جميع الورديات مؤكدة ✓' : '${pendingClients.length} ورديات بانتظار التأكيد',
-                                style: TextStyle(
+                                '$confirmedCount وردية مؤكدة تلقائياً ✓',
+                                style: const TextStyle(
                                   fontFamily: 'Cairo',
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: pendingClients.isEmpty ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                                  color: Color(0xFF15803D),
                                 ),
                               ),
                             ),
@@ -132,7 +127,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
               children: [
                 Expanded(
                   child: _buildMetricItem(
-                    label: 'حالات اليوم',
+                    label: 'حالات نشطة',
                     value: '${activeClients.length}',
                     color: const Color(0xFF2563EB),
                     icon: Icons.personal_injury_rounded,
@@ -141,7 +136,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildMetricItem(
-                    label: 'حضور مؤكد',
+                    label: 'ورديات اليوم',
                     value: '$confirmedCount',
                     color: const Color(0xFF16A34A),
                     icon: Icons.check_circle_outline_rounded,
@@ -159,8 +154,8 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildMetricItem(
-                    label: 'الخزينة (كاش)',
-                    value: '${provider.currentCashBalance.toStringAsFixed(0)} ج',
+                    label: 'السيولة الكلية',
+                    value: '${provider.totalTreasuryBalance.toStringAsFixed(0)} ج',
                     color: const Color(0xFF0F766E),
                     icon: Icons.account_balance_wallet_outlined,
                   ),
@@ -169,7 +164,7 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
             ),
           ),
 
-          // Expanded Details & Bulk Action
+          // Expanded Details
           if (_isExpanded) ...[
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
             Container(
@@ -194,8 +189,8 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                         color: const Color(0xFF0A2540),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Row(
-                        children: const [
+                      child: const Row(
+                        children: [
                           Icon(Icons.balance_rounded, color: Colors.amberAccent, size: 16),
                           SizedBox(width: 8),
                           Expanded(
@@ -210,85 +205,45 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
                     ),
                   ),
 
-                  // Pending shift confirmation section
-                  if (pendingClients.isNotEmpty) ...[
-                    Row(
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
                       children: [
-                        const Icon(Icons.pending_actions_rounded, size: 15, color: Color(0xFFD97706)),
-                        const SizedBox(width: 6),
-                        Text(
-                          'حالات منتظمة لم تُسجل ورديتها اليوم (${pendingClients.length}):',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                        Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 18),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'جميع ورديات الحالات النشطة مؤكدة وتُحتسب تلقائياً اليوم. عدّل من دفتر الورديات فقط عند تغيير الممرض أو تسجيل إجازة.',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    ...pendingClients.take(4).map((c) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.circle, size: 6, color: Color(0xFF94A3B8)),
-                          const SizedBox(width: 6),
-                          Text(c.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 6),
-                          Text(
-                            '• التمريض: ${(c.nurseAssigned?.isNotEmpty == true) ? c.nurseAssigned : "غير محدد"}',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${c.dailyPrice.toStringAsFixed(0)} ج',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
-                          ),
-                        ],
-                      ),
-                    )),
-                    if (pendingClients.length > 4)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          '... وعدد ${pendingClients.length - 4} حالات أخرى',
-                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-
-                    // Quick Bulk Confirm Button
-                    ElevatedButton.icon(
-                      onPressed: () => _confirmBulkShifts(context, provider, pendingClients),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D9488),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      icon: const Icon(Icons.done_all_rounded, size: 16),
-                      label: Text(
-                        'تأكيد وتسجيل ورديات اليوم لجميع الحالات (${pendingClients.length}) بضغطة واحدة',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0D9488),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                  ] else ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFDF5),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: const [
-                          Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 18),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'ممتاز! تم تسجيل وتأكيد ورديات اليوم لجميع الحالات النشطة بنجاح.',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
-                            ),
-                          ),
-                        ],
-                      ),
+                    icon: const Icon(Icons.edit_calendar_rounded, size: 16),
+                    label: const Text(
+                      'فتح دفتر تغيير وتوزيع الورديات اليومي 📅',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -334,105 +289,6 @@ class _MorningCockpitWidgetState extends State<MorningCockpitWidget> {
             overflow: TextOverflow.ellipsis,
           ),
         ],
-      ),
-    );
-  }
-
-  void _confirmBulkShifts(BuildContext context, AppProvider provider, List<ClientModel> pendingClients) {
-    final now = DateTime.now();
-    final todayFormatted = DateFormat('yyyy/MM/dd').format(now);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: const [
-              Icon(Icons.done_all_rounded, color: Color(0xFF0D9488)),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text('تأكيد ورديات اليوم للجميع', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'هل أنت متأكد من تسجيل وتأكيد وردية اليوم ($todayFormatted) لعدد (${pendingClients.length}) حالات؟',
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                constraints: const BoxConstraints(maxHeight: 180),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: pendingClients.length,
-                  separatorBuilder: (_, __) => const Divider(height: 6),
-                  itemBuilder: (_, idx) {
-                    final c = pendingClients[idx];
-                    return Text(
-                      '${idx + 1}. ${c.name} - تمريض: ${(c.nurseAssigned?.isNotEmpty == true) ? c.nurseAssigned : "مقدم خدمة"} (${c.dailyPrice.toStringAsFixed(0)} ج)',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'سيتم احتساب الإيراد ومستحق التمريض وتحديث الحسابات فوراً.',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                int count = 0;
-                for (final client in pendingClients) {
-                  final nurseName = (client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned! : 'مقدم خدمة';
-                  await provider.recordServiceDay(
-                    clientId: client.id,
-                    date: DateTime(now.year, now.month, now.day),
-                    clientPrice: client.dailyPrice,
-                    nursePrice: client.nurseDailyPrice,
-                    nurseName: nurseName,
-                    notes: 'تسجيل وتأكيد جماعي من لوحة الموقف الصباحي',
-                    shiftType: client.serviceType,
-                  );
-                  count++;
-                }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('تم تسجيل وتأكيد $count ورديات لليوم بنجاح ✓', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                      backgroundColor: const Color(0xFF0D9488),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0D9488),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('تأكيد وتسجيل الكل', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
       ),
     );
   }

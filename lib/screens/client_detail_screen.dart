@@ -836,19 +836,19 @@ class ClientDetailScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: Colors.amber.shade50.withValues(alpha: 0.6),
+                            color: const Color(0xFFECFDF5),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.amber.shade200),
+                            border: Border.all(color: const Color(0xFFA7F3D0)),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.info_outline, color: Colors.amber.shade900, size: 20),
+                              const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF059669), size: 20),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'يتم احتساب أيام الخدمة لهذه الحالة تلقائياً وفق التقويم (${client.servedDays} يوم).\nإذا كان العميل يحتاج أياماً متغيرة (مثل 4 أيام في أسبوع و 5 أيام في أسبوع آخر) أو تمريض متغير، اضغط على زر "تسجيل ورديات / أيام" أعلاه لتحديد الأيام بدقة.',
-                                  style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF78350F), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                  'ورديات هذه الحالة مؤكدة وتُحتسب تلقائياً كل يوم وفق التقويم ($servedDaysCount يوم حتى الآن) بدون حاجة لأي تأكيد يومي.\nعند حدوث تغيير في الممرض أو الأجر أو يوم إجازة فقط، افتح «دفتر توزيع الورديات اليومي» أعلاه لتعديل ذلك اليوم.',
+                                  style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF065F46), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
