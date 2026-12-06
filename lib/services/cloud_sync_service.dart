@@ -80,6 +80,18 @@ class CloudSyncService {
   DateTime? lastSyncTime;
   Timer? _periodicTimer;
   String? _lastKnownRemoteTimestamp;
+  void Function(String ts)? onRemoteTimestampUpdated;
+  String? get lastKnownRemoteTimestamp => _lastKnownRemoteTimestamp;
+  void setInitialRemoteTimestamp(String? ts) {
+    if (ts != null && ts.isNotEmpty) {
+      _lastKnownRemoteTimestamp = ts;
+    }
+  }
+  void _updateRemoteTimestamp(String ts) {
+    if (ts.isEmpty) return;
+    _lastKnownRemoteTimestamp = ts;
+    onRemoteTimestampUpdated?.call(ts);
+  }
   bool _isAutoSyncRunning = false;
   bool _hasAttachedVisibilityListener = false;
 
@@ -424,7 +436,7 @@ class CloudSyncService {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         status = SyncStatus.success;
         lastSyncTime = DateTime.now();
-        _lastKnownRemoteTimestamp = nowIso;
+        _updateRemoteTimestamp(nowIso);
         return true;
       } else {
         status = SyncStatus.error;
@@ -441,8 +453,10 @@ class CloudSyncService {
     final endpoint = effectiveEndpoint;
 
     try {
-      // 1. Lightweight subkey check on Firebase (30 bytes instead of 150KB) to prevent UI frame drops
-      if (!force && endpoint.contains('firebaseio.com')) {
+      // 1. Lightweight subkey check on Firebase (30 bytes instead of ~120KB) ONLY when we already
+      //    have a cached timestamp locally; on a brand-new device (_lastKnownRemoteTimestamp == null),
+      //    skip the extra roundtrip and fetch the full payload directly in one single request!
+      if (!force && _lastKnownRemoteTimestamp != null && endpoint.contains('firebaseio.com')) {
         final tsUrl = endpoint.endsWith('.json')
             ? endpoint.replaceAll('.json', '/lastUpdated.json')
             : '$endpoint/lastUpdated.json';
@@ -485,7 +499,7 @@ class CloudSyncService {
 
         final remoteTs = data['lastUpdated']?.toString();
         if (remoteTs != null && remoteTs.isNotEmpty) {
-          _lastKnownRemoteTimestamp = remoteTs;
+          _updateRemoteTimestamp(remoteTs);
         }
 
         List<String>? remoteDeletedIds;

@@ -42,6 +42,7 @@ class StorageService {
   static const String _keyCompanyLogoUrl = 'eg_company_logo_url';
   static const String _keyLeakageAlerts = 'eg_leakage_alerts_data';
   static const String _keyFontScale = 'eg_font_scale_pref';
+  static const String _keyLastRemoteTs = 'eg_last_remote_ts';
 
   final SharedPreferences prefs;
 
@@ -467,6 +468,19 @@ class StorageService {
 
   Future<void> saveFontScale(double scale) async {
     await prefs.setDouble(_keyFontScale, scale.clamp(0.85, 1.30));
+  }
+
+  String? loadLastRemoteTimestamp() {
+    final ts = prefs.getString(_keyLastRemoteTs);
+    return (ts != null && ts.isNotEmpty) ? ts : null;
+  }
+
+  Future<void> saveLastRemoteTimestamp(String? ts) async {
+    if (ts == null || ts.isEmpty) {
+      await prefs.remove(_keyLastRemoteTs);
+    } else {
+      await prefs.setString(_keyLastRemoteTs, ts);
+    }
   }
 
   bool loadPendingOfflineSync() {

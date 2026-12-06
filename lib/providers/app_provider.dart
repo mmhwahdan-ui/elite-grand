@@ -1085,13 +1085,15 @@ class AppProvider extends ChangeNotifier {
       _knownLeakageAlertIds.add(a.id);
     }
 
-    // تنظيف أي إحداثيات موقع غير صالحة أو صفرية قديمة لجميع الكوادر التمريضية
+    // تنظيف أي إحداثيات موقع غير صالحة أو صفرية قديمة لجميع الكوادر التمريضية (حفظ فقط عند وجود تعديل فعلي)
+    bool caregiversChangedOnInit = false;
     for (var i = 0; i < _caregivers.length; i++) {
       final c = _caregivers[i];
       final bool hasInvalidLat = c.lastLatitude != null && (c.lastLatitude == 0.0 || c.lastLatitude!.abs() < 0.001);
       final bool hasInvalidLoginLat = c.lastLoginLatitude != null && (c.lastLoginLatitude == 0.0 || c.lastLoginLatitude!.abs() < 0.001);
       if (hasInvalidLat || hasInvalidLoginLat) {
         _caregivers[i] = c.clearLocation();
+        caregiversChangedOnInit = true;
       } else if (c.lastLatitude != null && c.lastLocationSource == null) {
         final hasRealShiftGps = _serviceDays.any((d) =>
             isNurseNameMatch(d.nurseName, c.name) &&
@@ -1100,21 +1102,37 @@ class AppProvider extends ChangeNotifier {
             d.checkInLatitude == c.lastLatitude);
         if (!hasRealShiftGps) {
           _caregivers[i] = c.clearLocation();
+          caregiversChangedOnInit = true;
         }
       }
     }
 
     // مزامنة إحداثيات الـ GPS لمقدمي الخدمة من آخر وردية تم تسجيلها جغرافياً من هاتف الممرض
     _syncCaregiverLocationsFromServiceDays();
-    storageService.saveCaregivers(_caregivers);
+    if (caregiversChangedOnInit) {
+      storageService.saveCaregivers(_caregivers);
+    }
 
-    // Ensure administrative default users have 123 as password if not set
+    // Ensure administrative default users have 123 as password if not set (save only if changed)
+    bool usersChangedOnInit = false;
     for (var u in _users) {
       if (u.roleType != 'nurse' && (u.password.isEmpty || u.password == '123456')) {
         u.password = '123';
+        usersChangedOnInit = true;
       }
     }
-    storageService.saveUsers(_users);
+    if (usersChangedOnInit) {
+      storageService.saveUsers(_users);
+    }
+
+    // Restore persisted cloud timestamp when local data is already cached so repeat opens
+    // skip downloading ~120 KB if nothing changed on Firebase (30-byte check only!)
+    cloudSyncService.onRemoteTimestampUpdated = (ts) {
+      storageService.saveLastRemoteTimestamp(ts);
+    };
+    if (_clients.isNotEmpty || _caregivers.isNotEmpty) {
+      cloudSyncService.setInitialRemoteTimestamp(storageService.loadLastRemoteTimestamp());
+    }
 
     final savedUserId = storageService.getCurrentUserId();
     if (savedUserId != null) {
@@ -1128,14 +1146,16 @@ class AppProvider extends ChangeNotifier {
       _currentUser = null;
     }
 
-    // Auto sync
-    cloudSyncService.startAutoSync(() async {
-      await syncWithCloud(silent: true);
-    });
+    // Defer cloud sync & alert checks until right after the first frame paints for instant startup
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      cloudSyncService.startAutoSync(() async {
+        await syncWithCloud(silent: true);
+      });
 
-    if (_currentUser != null && (isAdmin || isManager || isFollowup || isAccountant)) {
-      checkThursdayWeeklySettlementAlert();
-    }
+      if (_currentUser != null && (isAdmin || isManager || isFollowup || isAccountant)) {
+        checkThursdayWeeklySettlementAlert();
+      }
+    });
 
     notifyListeners();
   }
@@ -3530,6 +3550,9 @@ class AppProvider extends ChangeNotifier {
           }
         }
         _statusMessage = 'تمت المزامنة بنجاح';
+        if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty) {
+          await storageService.saveLastRemoteTimestamp(result.lastUpdated);
+        }
         SoundService.syncSwContext(
           role: isNurse ? 'nurse' : (_currentUser != null ? 'admin' : 'unknown'),
           lastUpdated: result.lastUpdated,

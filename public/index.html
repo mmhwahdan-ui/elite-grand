@@ -1,14 +1,21 @@
 <!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
   <base href="/">
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="description" content="نظام إدارة ومتابعة وحسابات شركة إيليت جراند للتمريض المنزلي">
+
+  <!-- Early DNS & TLS Preconnects (parallel connection to Firebase & Fonts) -->
+  <link rel="preconnect" href="https://elite-grand-8a6c3-default-rtdb.firebaseio.com" crossorigin>
+  <link rel="dns-prefetch" href="https://elite-grand-8a6c3-default-rtdb.firebaseio.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <!-- Start fetching Flutter bootstrap immediately at highest priority -->
+  <link rel="preload" href="flutter_bootstrap.js" as="script">
+  <script src="flutter_bootstrap.js" defer></script>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -21,9 +28,9 @@
 
   <title>إيليت جراند للتمريض المنزلي</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&display=swap">
+  <!-- Non-render-blocking Cairo font load -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&display=swap"></noscript>
   <style>
     body {
       background-color: #0A2540;
@@ -294,22 +301,26 @@
       return 'unavailable';
     };
 
-    // Service Worker for 100% Offline Capability (safe registration without reload loop)
+    // Remove splash container cleanly once Flutter paints its first frame
+    window.addEventListener('flutter-first-frame', function() {
+      const loader = document.getElementById('loading-container');
+      if (loader) {
+        loader.style.transition = 'opacity 0.2s ease-out';
+        loader.style.opacity = '0';
+        setTimeout(function() { if (loader.parentNode) loader.remove(); }, 220);
+      }
+    });
+
+    // Single fast Service Worker (no conflict with Flutter's deprecated SW)
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
-        navigator.serviceWorker.register('sw.js').then(function(reg) {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function(reg) {
           console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
-          try { reg.update(); } catch (_) {}
         }).catch(function(err) {
           console.warn('[PWA] ServiceWorker registration failed:', err);
         });
       });
     }
-
-    const bootstrapScript = document.createElement('script');
-    bootstrapScript.src = 'flutter_bootstrap.js';
-    bootstrapScript.async = true;
-    document.body.appendChild(bootstrapScript);
   </script>
 </body>
 </html>

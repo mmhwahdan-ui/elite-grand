@@ -10,6 +10,10 @@ function copyRecursiveSync(src, dest) {
       fs.mkdirSync(dest, { recursive: true });
     }
     fs.readdirSync(src).forEach((childItemName) => {
+      // Skip large debug symbol files (~8.4 MB) that browsers never download in production
+      if (childItemName.endsWith('.symbols') || childItemName.endsWith('.map')) {
+        return;
+      }
       copyRecursiveSync(path.join(src, childItemName), path.join(dest, childItemName));
     });
   } else {
@@ -17,16 +21,32 @@ function copyRecursiveSync(src, dest) {
   }
 }
 
+function removeLegacyDebugFiles(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      removeLegacyDebugFiles(full);
+    } else if (entry.name.endsWith('.symbols') || entry.name.endsWith('.map')) {
+      try { fs.unlinkSync(full); } catch (_) {}
+    }
+  }
+}
+
 console.log('Copying build/web to docs/ and public/...');
 if (fs.existsSync('web/sw.js')) {
   fs.copyFileSync('web/sw.js', 'build/web/sw.js');
-  fs.copyFileSync('web/sw.js', 'build/web/flutter_service_worker.js');
 }
 copyRecursiveSync('build/web', 'docs');
 copyRecursiveSync('build/web', 'public');
+removeLegacyDebugFiles('docs');
+removeLegacyDebugFiles('public');
+
 if (fs.existsSync('web/sw.js')) {
   fs.copyFileSync('web/sw.js', 'docs/sw.js');
   fs.copyFileSync('web/sw.js', 'public/sw.js');
+  // Keep flutter_service_worker.js identical to sw.js ONLY as a safety fallback for older tabs
+  // still migrating off Flutter's legacy SW; new flutter_bootstrap.js uses --pwa-strategy=none
   fs.copyFileSync('web/sw.js', 'docs/flutter_service_worker.js');
   fs.copyFileSync('web/sw.js', 'public/flutter_service_worker.js');
 }

@@ -1,38 +1,23 @@
-const CACHE_NAME = 'elite-grand-v34';
+const APP_CACHE = 'elite-grand-app-v35';
+const IMMUTABLE_CACHE = 'elite-grand-static-v1';
 
-// Core assets to pre-cache on install for 100% offline standalone operation
-const PRECACHE_ASSETS = [
+// Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
+// with the app's startup bandwidth. Heavy renderer WASM & fonts are cached
+// on-demand into IMMUTABLE_CACHE and survive all future app updates!
+const PRECACHE_SHELL = [
   './',
   'index.html',
   'manifest.json',
   'favicon.png',
-  'flutter.js',
-  'flutter_bootstrap.js',
-  'flutter_service_worker.js',
-  'sw.js',
-  'main.dart.js',
-  'version.json',
-  'canvaskit/canvaskit.js',
-  'canvaskit/canvaskit.wasm',
-  'canvaskit/chromium/canvaskit.wasm',
-  'canvaskit/webparagraph/canvaskit.wasm',
-  'icons/Icon-192.png',
-  'icons/Icon-512.png',
-  'icons/Icon-maskable-192.png',
-  'icons/Icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      for (const asset of PRECACHE_ASSETS) {
-        try {
-          await cache.add(asset);
-        } catch (e) {
-          console.warn('[SW] Precache skipped for:', asset, e);
-        }
-      }
+    caches.open(APP_CACHE).then(async (cache) => {
+      await Promise.allSettled(
+        PRECACHE_SHELL.map((asset) => cache.add(asset).catch(() => {}))
+      );
     })
   );
 });
@@ -42,8 +27,9 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((name) => {
-          if (name !== CACHE_NAME) {
-            console.log('[SW] Purging old cache:', name);
+          // Keep current APP_CACHE and permanent IMMUTABLE_CACHE (WASM + fonts + icons)
+          if (name !== APP_CACHE && name !== IMMUTABLE_CACHE) {
+            console.log('[SW] Purging old app cache:', name);
             return caches.delete(name);
           }
         })
@@ -52,10 +38,44 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isImmutableAsset(url) {
+  const p = url.pathname;
+  return (
+    url.hostname.includes('fonts.googleapis.com') ||
+    url.hostname.includes('fonts.gstatic.com') ||
+    p.includes('/canvaskit/') ||
+    p.includes('/assets/fonts/') ||
+    p.includes('/assets/images/') ||
+    p.includes('/icons/') ||
+    p.endsWith('.ttf') ||
+    p.endsWith('.otf') ||
+    p.endsWith('.woff2') ||
+    p.endsWith('.png') ||
+    p.endsWith('.jpg') ||
+    p.endsWith('.svg')
+  );
+}
+
+function isAppBundleAsset(event, url) {
+  const p = url.pathname;
+  return (
+    event.request.mode === 'navigate' ||
+    p.endsWith('/') ||
+    p.endsWith('index.html') ||
+    p.endsWith('flutter_bootstrap.js') ||
+    p.endsWith('flutter.js') ||
+    p.endsWith('main.dart.js') ||
+    p.endsWith('main.dart.wasm') ||
+    p.endsWith('main.dart.mjs') ||
+    p.endsWith('version.json') ||
+    p.endsWith('manifest.json')
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // 1. NEVER cache Firebase RTDB or local backend APIs - let them fail naturally when offline
+  // 1. NEVER cache Firebase RTDB, local APIs, or non-GET requests
   if (
     url.hostname.includes('firebaseio.com') ||
     url.pathname.includes('/api/') ||
@@ -64,104 +84,121 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Intercept any external CanvasKit CDN requests and serve local cached CanvasKit instead!
+  // 2. Intercept external CanvasKit CDN requests and serve local cached version
   if (url.hostname.includes('gstatic.com') && url.pathname.includes('canvaskit')) {
     const filename = url.pathname.split('/').pop();
     event.respondWith(
-      caches.match(`canvaskit/${filename}`, { ignoreSearch: true }).then((cached) => {
+      caches.open(IMMUTABLE_CACHE).then(async (cache) => {
+        const cached =
+          (await cache.match(`canvaskit/${filename}`, { ignoreSearch: true })) ||
+          (await cache.match(event.request, { ignoreSearch: true }));
         if (cached) return cached;
-        return caches.match('canvaskit/canvaskit.wasm', { ignoreSearch: true }).then((fallback) => {
-          return fallback || fetch(event.request);
-        });
+        const res = await fetch(event.request);
+        if (res && res.status === 200) {
+          cache.put(event.request, res.clone());
+        }
+        return res;
       })
     );
     return;
   }
 
-  // 3. Cache Google Fonts (Cairo)
-  if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
+  // 3. Immutable static assets (CanvasKit/Skwasm WASM, Google Fonts, Icons, Images):
+  //    Strict Cache-First in IMMUTABLE_CACHE (0 ms on repeat visits, survives app updates!)
+  if (isImmutableAsset(url)) {
     event.respondWith(
-      caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+      caches.open(IMMUTABLE_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request, { ignoreSearch: true });
         if (cached) return cached;
-        return fetch(event.request).then((res) => {
+        try {
+          const res = await fetch(event.request);
           if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            cache.put(event.request, res.clone());
           }
           return res;
-        }).catch(() => {
-          // If offline and font css fails, return empty css response rather than failing
-          return new Response('', { status: 200, headers: { 'Content-Type': 'text/css' } });
-        });
+        } catch (err) {
+          if (url.hostname.includes('fonts.googleapis.com')) {
+            return new Response('', { status: 200, headers: { 'Content-Type': 'text/css' } });
+          }
+          throw err;
+        }
       })
     );
     return;
   }
 
-  // 4. Navigation, HTML, and core Flutter app scripts: Network-first with Cache-fallback
-  // Note: NEVER pass an init object to fetch(event.request) when mode === 'navigate' (throws TypeError in Chrome!)
-  if (
-    event.request.mode === 'navigate' ||
-    url.pathname.endsWith('index.html') ||
-    url.pathname.endsWith('/') ||
-    url.pathname.endsWith('main.dart.js') ||
-    url.pathname.endsWith('flutter_bootstrap.js') ||
-    url.pathname.endsWith('flutter.js') ||
-    url.pathname.endsWith('version.json')
-  ) {
+  // 4. App shell & compiled bundle (index.html, flutter_bootstrap.js, main.dart.js / .wasm / .mjs):
+  //    - If URL has explicit ?v= cache-buster on navigation, use Network-First so update links load fresh immediately.
+  //    - Otherwise: Instant Cache-First + Silent Background Revalidation (Stale-While-Revalidate)
+  //      so repeat opens boot in < 1 second without waiting to re-download 5+ MB!
+  if (isAppBundleAsset(event, url)) {
+    const forceNetwork = event.request.mode === 'navigate' && url.searchParams.has('v');
+
+    if (forceNetwork) {
+      event.respondWith(
+        caches.open(APP_CACHE).then(async (cache) => {
+          try {
+            const netRes = await fetch(event.request);
+            if (netRes && netRes.status === 200) {
+              cache.put('index.html', netRes.clone());
+              cache.put('./', netRes.clone());
+            }
+            return netRes;
+          } catch (_) {
+            return (
+              (await cache.match('index.html', { ignoreSearch: true })) ||
+              (await cache.match('./', { ignoreSearch: true })) ||
+              fetch(event.request)
+            );
+          }
+        })
+      );
+      return;
+    }
+
     event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-          }
-          return networkResponse;
-        })
-        .catch(async () => {
-          const cachedResponse = await caches.match(event.request, { ignoreSearch: true });
-          if (cachedResponse) return cachedResponse;
-          if (event.request.mode === 'navigate') {
-            const fallback = await caches.match('index.html', { ignoreSearch: true });
-            if (fallback) return fallback;
-            return caches.match('./', { ignoreSearch: true });
-          }
-          const filename = url.pathname.split('/').pop();
-          if (filename) {
-            const byName = await caches.match(filename, { ignoreSearch: true });
-            if (byName) return byName;
-          }
-          return fetch(event.request);
-        })
+      caches.open(APP_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request, { ignoreSearch: true });
+        const networkPromise = fetch(event.request)
+          .then((netRes) => {
+            if (netRes && netRes.status === 200) {
+              cache.put(event.request, netRes.clone());
+            }
+            return netRes;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          // Serve instantaneously from local disk while updating cache silently in background
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+
+        const netRes = await networkPromise;
+        if (netRes) return netRes;
+
+        if (event.request.mode === 'navigate') {
+          const fallback =
+            (await cache.match('index.html', { ignoreSearch: true })) ||
+            (await cache.match('./', { ignoreSearch: true }));
+          if (fallback) return fallback;
+        }
+        return fetch(event.request);
+      })
     );
     return;
   }
 
-  // 5. All static scripts, bootstrap, flutter, WASM, images: Cache-first with ignoreSearch: true
+  // 5. Any other GET asset: Cache-First with network fallback
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
+    caches.open(APP_CACHE).then(async (cache) => {
+      const cached = await cache.match(event.request, { ignoreSearch: true });
+      if (cached) return cached;
+      const res = await fetch(event.request);
+      if (res && res.status === 200) {
+        cache.put(event.request, res.clone());
       }
-
-      // If not in cache, fetch from network and store in cache for offline use
-      return fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-          }
-          return networkResponse;
-        })
-        .catch(async (err) => {
-          // Fallback for bootstrap or main scripts matching by filename
-          const filename = url.pathname.split('/').pop();
-          if (filename) {
-            const fallback = await caches.match(filename, { ignoreSearch: true });
-            if (fallback) return fallback;
-          }
-          throw err;
-        });
+      return res;
     })
   );
 });
