@@ -16,6 +16,7 @@ import '../widgets/caregiver_status_dates_dialog.dart';
 import '../widgets/client_matrix_ledger_dialog.dart';
 import '../widgets/caregiver_matrix_ledger_dialog.dart';
 import '../widgets/daily_profit_table_dialog.dart';
+import '../widgets/distributable_profit_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
 import '../widgets/leakage_radar_dialog.dart';
@@ -436,10 +437,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _kpiTile(
               title: 'الربح القابل للتوزيع ✨',
               value: _fmtMoney(distributableCash),
-              subtitle: 'سلف الشركاء: ${_fmtMoney(partnerShortAdvances)} • دورة 23',
+              subtitle: 'قبل الخصم ${_fmtMoney(provider.distributableProfitBreakdown['grossBeforeDeductions'] ?? 0)} • اضغط للتفصيل',
               icon: Icons.pie_chart_rounded,
               color: distributableCash >= 0 ? const Color(0xFF047857) : const Color(0xFFB91C1C),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSettlementScreen())),
+              onTap: () => showDialog(context: context, builder: (_) => const DistributableProfitDialog()),
             ),
             _kpiTile(
               title: 'مديونية مصاريف التأسيس 🏛️',

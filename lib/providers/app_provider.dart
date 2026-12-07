@@ -827,13 +827,52 @@ class AppProvider extends ChangeNotifier {
     return total;
   }
 
-  /// صافي الأرباح النقدية المحققة فعلياً داخل الخزينة حتى اليوم (الآمنة 100% للتوزيع):
-  /// رصيد الخزائن - أمانات العملاء المقدمة (شاملة أرباح الشغل غير المنفذ) - مستحقات التمريض المتبقية - صافي الرصيد الافتتاحي النقدي
+  /// تفصيل معادلة «الربح القابل للتوزيع» (مطابق تماماً لشيت الإكسيل توزيع الأرباح B42:B49):
+  /// 1. إجمالي الأصول قبل أي خصم = رصيد الخزائن + سلف الشركاء من آخر توزيع + متأخرات العملاء + سلف التمريض الزائدة
+  /// 2. − مستحقات التمريض المتبقية حتى اليوم (بعد خصم سلفهم)
+  /// 3. − أجر التمريض المستقبلي عن الأيام المدفوعة مقدماً من العملاء
+  /// 4. = صافي الفلوس المتاحة قبل الاحتياطي
+  /// 5. − الاحتياطي النقدي المحجوز (36,000 − باقي قرض رأس المال)
+  /// 6. = صافي الربح القابل للتوزيع (B49)
+  Map<String, double> get distributableProfitBreakdown {
+    final treasury = totalTreasuryBalance;
+    final partnerAdvances = totalPartnerProfitAdvances;
+    final clientDebts = totalClientDebtsOwedToCompany;
+    final nurseOverpaid = totalCaregiverOverpaidAdvances;
+    final grossBeforeDeductions = treasury + partnerAdvances + clientDebts + nurseOverpaid;
+
+    final unpaidCaregivers = totalUnpaidCaregiverDues;
+    final nurseAdvanceEscrow = totalNurseAdvanceEscrowHeld;
+    final totalNurseLiability = unpaidCaregivers + nurseAdvanceEscrow;
+    final clientAdvancesTotal = totalClientAdvancesHeldByCompany;
+    final companyAdvanceMargin = totalCompanyAdvanceMarginHeld;
+
+    final netAvailableBeforeReserve = grossBeforeDeductions - totalNurseLiability;
+    final cashReserve = effectiveCashReserveInTreasury;
+    final distributableProfit = netAvailableBeforeReserve - cashReserve;
+    final conservativeEarnedOnly = distributableProfit - companyAdvanceMargin;
+
+    return {
+      'treasury': treasury,
+      'partnerAdvances': partnerAdvances,
+      'clientDebts': clientDebts,
+      'nurseOverpaid': nurseOverpaid,
+      'grossBeforeDeductions': grossBeforeDeductions,
+      'unpaidCaregivers': unpaidCaregivers,
+      'nurseAdvanceEscrow': nurseAdvanceEscrow,
+      'totalNurseLiability': totalNurseLiability,
+      'clientAdvancesTotal': clientAdvancesTotal,
+      'companyAdvanceMargin': companyAdvanceMargin,
+      'netAvailableBeforeReserve': netAvailableBeforeReserve,
+      'cashReserve': cashReserve,
+      'distributableProfit': distributableProfit,
+      'conservativeEarnedOnly': conservativeEarnedOnly,
+    };
+  }
+
+  /// صافي الربح القابل للتوزيع وفق معادلة شيت الإكسيل المعتمدة (توزيع الأرباح B49)
   double get totalDistributableTreasuryCash {
-    return totalTreasuryBalance -
-        totalClientAdvancesHeldByCompany -
-        totalUnpaidCaregiverDues -
-        effectiveCashReserveInTreasury;
+    return distributableProfitBreakdown['distributableProfit'] ?? 0.0;
   }
 
   /// إجمالي أرباح الشركة التراكمية المتحققة حتى اليوم (النقدي بالخزينة + حقوق الشركة عند العملاء والشركاء والتمريض)
@@ -5407,33 +5446,30 @@ class AppProvider extends ChangeNotifier {
     double grossProfit = 0.0;
     double totalExpenses = 0.0;
 
+    // 1. Always compute period accrued service profit for informational transparency
+    final startDay = DateTime(startDate.year, startDate.month, startDate.day);
+    final endDay = DateTime(endDate.year, endDate.month, endDate.day);
+    final periodDays = allEffectiveServiceDays.where((d) {
+      final dLocal = d.date.toLocal();
+      final dDay = DateTime(dLocal.year, dLocal.month, dLocal.day);
+      return !dDay.isBefore(startDay) && !dDay.isAfter(endDay);
+    }).toList();
+    grossProfit = periodDays.fold(0.0, (s, d) => s + d.companyDayProfit);
+
+    final periodExpenses = _expenses.where((e) =>
+        !isNonOperatingExpenseCategory(e.category) &&
+        e.expenseDate.isAfter(startDate.subtract(const Duration(seconds: 1))) &&
+        e.expenseDate.isBefore(endDate.add(const Duration(seconds: 1))));
+    totalExpenses = periodExpenses.fold(0.0, (s, e) => s + e.amount);
+
+    final breakdown = distributableProfitBreakdown;
+    final double excelDistributable = (breakdown['distributableProfit'] ?? 0.0);
+
     if (customNetProfit != null) {
       profit = customNetProfit;
     } else {
-      // 1. Calculate gross profit strictly from unified effective service days during Cycle 23 (zero duplication & respects per-nurse daily wages!)
-      final startDay = DateTime(startDate.year, startDate.month, startDate.day);
-      final endDay = DateTime(endDate.year, endDate.month, endDate.day);
-      final periodDays = allEffectiveServiceDays.where((d) {
-        final dLocal = d.date.toLocal();
-        final dDay = DateTime(dLocal.year, dLocal.month, dLocal.day);
-        return !dDay.isBefore(startDay) && !dDay.isAfter(endDay);
-      }).toList();
-
-      grossProfit = periodDays.fold(0.0, (s, d) => s + d.companyDayProfit);
-
-      // 2. Period operating expenses (excluding partner payouts/loans AND nurse payouts/advances to prevent double deduction!)
-      final periodExpenses = _expenses.where((e) =>
-          !isNonOperatingExpenseCategory(e.category) &&
-          e.expenseDate.isAfter(startDate.subtract(const Duration(seconds: 1))) &&
-          e.expenseDate.isBefore(endDate.add(const Duration(seconds: 1))));
-
-      totalExpenses = periodExpenses.fold(0.0, (s, e) => s + e.amount);
-
-      // Distributable profit strictly decoupled from client collection debt
-      profit = (grossProfit - totalExpenses);
-      if (profit < 0) {
-        profit = 0.0;
-      }
+      // Exact Excel B49 distributable profit (reconciled with treasury + client debts + partner advances - nurse liabilities - cash reserve)
+      profit = excelDistributable > 0 ? excelDistributable : 0.0;
     }
 
     // 1. Base percentages: Wahdan 40%, Shimaa 40%, Zezo 20%
@@ -5497,10 +5533,16 @@ class AppProvider extends ChangeNotifier {
     final unpaidCaregiverDues = totalUnpaidCaregiverDues;
     final nurseAdvanceEscrow = totalNurseAdvanceEscrowHeld;
     final companyAdvanceMargin = totalCompanyAdvanceMarginHeld;
-    // صافي الأرباح النقدية المتاحة فعلياً للتوزيع من الخزينة بعد حجز الرصيد الافتتاحي وأمانات العملاء ومستحقات التمريض غير المنصرفة
-    final safeTreasuryCash = treasuryBefore - reserve - clientAdvances - unpaidCaregiverDues;
+    final totalNurseLiability = unpaidCaregiverDues + nurseAdvanceEscrow;
+    // صافي الربح القابل للتوزيع وفق معادلة شيت الإكسيل (B49):
+    // الخزينة + سلف الشركاء + متأخرات العملاء + سلف التمريض الزائدة − التزامات التمريض (المتبقي + المقدم) − الاحتياطي النقدي
+    final safeTreasuryCash = excelDistributable;
     final isTreasurySufficient = safeTreasuryCash >= totalDisbursed;
-    final safeRemainingTreasury = remainingTreasury - reserve - clientAdvances - unpaidCaregiverDues;
+    final safeRemainingTreasury = (treasuryBefore - totalDisbursed) +
+        totalClientDebtsOwedToCompany +
+        totalCaregiverOverpaidAdvances -
+        totalNurseLiability -
+        nextMonthCashReserve;
 
     return {
       'startDate': startDate,

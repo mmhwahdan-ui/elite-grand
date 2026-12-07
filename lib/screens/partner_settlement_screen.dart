@@ -6,6 +6,7 @@ import '../models/partner_loan_model.dart';
 import '../theme/app_theme.dart';
 import '../services/export_service.dart';
 import '../widgets/establishment_debt_dialog.dart';
+import '../widgets/distributable_profit_dialog.dart';
 
 class PartnerSettlementScreen extends StatefulWidget {
   const PartnerSettlementScreen({super.key});
@@ -535,14 +536,19 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('صافي أرباح الخدمات المنفذة فعلياً (أساس الاستحقاق):', style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        const Text('الربح القابل للتوزيع (مطابق شيت الإكسيل):', style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         Row(
                           children: [
                             Text(
                               '${totalProfit.toStringAsFixed(0)} ج.م',
                               style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              icon: const Icon(Icons.fact_check_outlined, color: Colors.amberAccent, size: 20),
+                              tooltip: 'عرض شباك التفصيل قبل وبعد كل خصم',
+                              onPressed: () => showDialog(context: context, builder: (_) => const DistributableProfitDialog()),
+                            ),
                             IconButton(
                               icon: Icon(_useCustomProfit ? Icons.check_circle : Icons.tune, color: Colors.white70, size: 20),
                               tooltip: 'تعديل أو تحديد صافي أرباح يدوي',
@@ -630,20 +636,20 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: _buildDarkStat(
-                                  '⏳ أمانات العملاء + مستحق التمريض',
-                                  '${(((calc['totalClientAdvances'] as num? ?? 0) + (calc['unpaidCaregiverDues'] as num? ?? 0))).toStringAsFixed(0)} ج.م',
+                                  '🩺 التزامات التمريض (المتبقي + المقدم)',
+                                  '${(((calc['unpaidCaregiverDues'] as num? ?? 0) + (calc['nurseAdvanceEscrow'] as num? ?? 0))).toStringAsFixed(0)} ج.م',
                                   const Color(0xFFFBBF24),
-                                  subtext: 'عملاء: ${(calc['totalClientAdvances'] as num? ?? 0).toStringAsFixed(0)} ج | تمريض: ${(calc['unpaidCaregiverDues'] as num? ?? 0).toStringAsFixed(0)} ج',
+                                  subtext: 'حتى اليوم: ${(calc['unpaidCaregiverDues'] as num? ?? 0).toStringAsFixed(0)} | مقدم: ${(calc['nurseAdvanceEscrow'] as num? ?? 0).toStringAsFixed(0)} ج',
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: _buildDarkStat(
-                                  '✨ الأرباح النقدية بالخزينة',
+                                  '✨ الربح القابل للتوزيع (B49)',
                                   '${(calc['safeTreasuryCash'] as num? ?? 0).toStringAsFixed(0)} ج.م',
                                   (calc['safeTreasuryCash'] as double? ?? 0) >= 0 ? const Color(0xFF34D399) : const Color(0xFFEF4444),
                                   isHighlight: true,
-                                  subtext: 'الخزينة − العملاء − التمريض − الافتتاحي',
+                                  subtext: 'الخزينة + المتأخرات + سلف الشركاء − التمريض − الاحتياطي',
                                 ),
                               ),
                             ],

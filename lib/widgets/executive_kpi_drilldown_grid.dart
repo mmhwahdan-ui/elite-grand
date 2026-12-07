@@ -1245,38 +1245,41 @@ class ExecutiveKpiDrilldownGrid extends StatelessWidget {
     );
   }
 
-  // Level-2 Sub-Dialog C: Realized & Deferred Profits Details
+  // Level-2 Sub-Dialog C: Distributable Profit Details (Exact Excel B49)
   void _showProfitsSubDialog(BuildContext context, AppProvider provider) {
-    final cashProfit = provider.totalDistributableTreasuryCash;
-    final clientDebts = provider.totalClientDebtsOwedToCompany;
-    final partnerAdv = provider.totalPartnerProfitAdvances;
-    final nurseOverpaid = provider.totalCaregiverOverpaidAdvances;
-    final cumulative = provider.totalCumulativeEquityProfit;
-    final deferred = provider.totalCompanyAdvanceMarginHeld;
+    final b = provider.distributableProfitBreakdown;
+    final treasury = b['treasury'] ?? 0.0;
+    final partnerAdv = b['partnerAdvances'] ?? 0.0;
+    final clientDebts = b['clientDebts'] ?? 0.0;
+    final nurseOverpaid = b['nurseOverpaid'] ?? 0.0;
+    final grossBefore = b['grossBeforeDeductions'] ?? 0.0;
+    final unpaidCaregivers = b['unpaidCaregivers'] ?? 0.0;
+    final nurseEscrow = b['nurseAdvanceEscrow'] ?? 0.0;
+    final cashReserve = b['cashReserve'] ?? 0.0;
+    final distributable = b['distributableProfit'] ?? 0.0;
+    final conservative = b['conservativeEarnedOnly'] ?? 0.0;
+    final deferred = b['companyAdvanceMargin'] ?? 0.0;
 
     _openDetailDialog(
       context: context,
-      title: 'تفصيل أرباح الشركة حتى اليوم ✅',
-      subtitle: 'الأرباح النقدية بالخزينة + الحقوق بالخارج + الأرباح المؤجلة',
+      title: 'تفصيل الربح القابل للتوزيع (قبل وبعد كل خصم) ✅',
+      subtitle: 'مطابق 100% لمعادلة شيت الإكسيل (توزيع الأرباح B42:B49)',
       icon: Icons.verified_rounded,
       headerColor: const Color(0xFF047857),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _kvRow('💰 رصيد الخزائن الفعلي الآن:', _fmtMoney(provider.totalTreasuryBalance), AppTheme.primary),
-          _kvRow('− أمانات الدفعات المقدمة للعملاء:', '- ${_fmtMoney(provider.totalClientAdvancesHeldByCompany)}', const Color(0xFFB45309)),
-          _kvRow('− مستحقات مقدمي الخدمة غير المنصرفة:', '- ${_fmtMoney(provider.totalUnpaidCaregiverDues)}', const Color(0xFFC2410C)),
-          _kvRow('− صافي الرصيد الافتتاحي المحجوز بالبنك:', '- ${_fmtMoney(provider.effectiveCashReserveInTreasury)}', Colors.red.shade700),
+          _kvRow('💰 رصيد الخزائن الفعلي الآن:', '+ ${_fmtMoney(treasury)}', AppTheme.primary),
+          _kvRow('+ سلف الشركاء من آخر توزيع:', '+ ${_fmtMoney(partnerAdv)}', const Color(0xFF7C3AED)),
+          _kvRow('+ متأخرات مستحقة على العملاء:', '+ ${_fmtMoney(clientDebts)}', const Color(0xFF1D4ED8)),
+          if (nurseOverpaid > 0) _kvRow('+ سلف زائدة عند التمريض:', '+ ${_fmtMoney(nurseOverpaid)}', const Color(0xFF0F766E)),
+          _kvRow('= إجمالي الأصول قبل أي خصم:', _fmtMoney(grossBefore), AppTheme.primary, bold: true),
+          const Divider(height: 14),
+          _kvRow('− مستحقات التمريض المتبقية حتى اليوم:', '− ${_fmtMoney(unpaidCaregivers)}', const Color(0xFFC2410C)),
+          _kvRow('− أجر التمريض عن الأيام المدفوعة مقدماً:', '− ${_fmtMoney(nurseEscrow)}', const Color(0xFFB45309)),
+          _kvRow('− الاحتياطي النقدي المحجوز بالبنك:', '− ${_fmtMoney(cashReserve)}', Colors.red.shade700),
           const Divider(height: 16, thickness: 1.5),
-          _kvRow('✅ صافي الأرباح النقدية المحققة بالخزينة:', '${cashProfit >= 0 ? "+" : ""}${_fmtMoney(cashProfit)}', const Color(0xFF047857), bold: true),
-          const SizedBox(height: 10),
-          const Text('➕ حقوق الشركة المحققة خارج الخزينة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: AppTheme.primary)),
-          const SizedBox(height: 4),
-          _kvRow('• مديونيات مستحقة عند العملاء:', '+ ${_fmtMoney(clientDebts)}', const Color(0xFF1D4ED8)),
-          _kvRow('• سلف أرباح عادية عند الشركاء:', '+ ${_fmtMoney(partnerAdv)}', const Color(0xFF7C3AED)),
-          if (nurseOverpaid > 0) _kvRow('• سلف زائدة عند التمريض:', '+ ${_fmtMoney(nurseOverpaid)}', const Color(0xFF0F766E)),
-          const Divider(height: 16, thickness: 1.5),
-          _kvRow('📊 إجمالي الأرباح التراكمية المتحققة حتى اليوم:', '${cumulative >= 0 ? "+" : ""}${_fmtMoney(cumulative)}', const Color(0xFF0F766E), bold: true),
+          _kvRow('✨ الربح القابل للتوزيع (مطابق الإكسيل B49):', '${distributable >= 0 ? "+" : ""}${_fmtMoney(distributable)}', const Color(0xFF047857), bold: true),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(10),
@@ -1285,7 +1288,12 @@ class ExecutiveKpiDrilldownGrid extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFF93C5FD)),
             ),
-            child: _kvRow('⏳ أرباح مؤجلة مدفوعة مقدماً عن أيام قادمة:', '+ ${_fmtMoney(deferred)}', const Color(0xFF1D4ED8), bold: true),
+            child: Column(
+              children: [
+                _kvRow('⏳ يشمل هامش ربح مقدم عن أيام قادمة:', '+ ${_fmtMoney(deferred)}', const Color(0xFF1D4ED8)),
+                _kvRow('🔒 المحقق عن الأيام المنقضية فقط (بدون المقدم):', _fmtMoney(conservative), const Color(0xFF0F766E), bold: true),
+              ],
+            ),
           ),
         ],
       ),
