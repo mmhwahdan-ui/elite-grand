@@ -5,6 +5,7 @@ import '../providers/app_provider.dart';
 import '../models/partner_loan_model.dart';
 import '../theme/app_theme.dart';
 import '../services/export_service.dart';
+import '../widgets/establishment_debt_dialog.dart';
 
 class PartnerSettlementScreen extends StatefulWidget {
   const PartnerSettlementScreen({super.key});
@@ -438,6 +439,16 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
             style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.account_balance_rounded),
+              tooltip: 'مديونية مصاريف التأسيس 🏛️',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => const EstablishmentDebtDialog(),
+                );
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.download),
               tooltip: 'تصدير تصفية الشركاء لإكسيل',

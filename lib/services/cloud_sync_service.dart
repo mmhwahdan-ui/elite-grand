@@ -17,6 +17,7 @@ import '../models/caregiver_model.dart';
 import '../models/chat_message_model.dart';
 import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
+import '../models/establishment_debt_model.dart';
 
 enum SyncStatus {
   idle,
@@ -46,6 +47,7 @@ class SyncResult {
   final List<ManagementInstructionModel>? managementInstructions;
   final List<String>? deletedIds;
   final Map<String, double>? openingBalances;
+  final EstablishmentDebtLedger? establishmentDebt;
 
   SyncResult({
     required this.success,
@@ -67,6 +69,7 @@ class SyncResult {
     this.managementInstructions,
     this.deletedIds,
     this.openingBalances,
+    this.establishmentDebt,
   });
 }
 
@@ -176,6 +179,7 @@ class CloudSyncService {
     List<ManagementInstructionModel> managementInstructions = const [],
     List<String> deletedIds = const [],
     Map<String, double>? openingBalances,
+    EstablishmentDebtLedger? establishmentDebt,
     bool isFinancialReset = false,
     bool resetServiceDays = false,
   }) async {
@@ -419,6 +423,7 @@ class CloudSyncService {
         'caseOffers': mergedCaseOffers.map((o) => o.toMap()).toList(),
         'notifications': mergedNotifications.take(150).map((n) => n.toMap()).toList(),
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
+        if (establishmentDebt != null) 'establishmentDebt': establishmentDebt.toMap(),
       };
 
       final uri = Uri.parse(endpoint);
@@ -622,6 +627,13 @@ class CloudSyncService {
               .toList();
         }
 
+        EstablishmentDebtLedger? remoteEstablishmentDebt;
+        if (data['establishmentDebt'] is Map) {
+          remoteEstablishmentDebt = EstablishmentDebtLedger.fromMap(
+            Map<String, dynamic>.from(data['establishmentDebt'] as Map),
+          );
+        }
+
         status = SyncStatus.success;
         lastSyncTime = DateTime.now();
 
@@ -645,6 +657,7 @@ class CloudSyncService {
           managementInstructions: remoteInstructions,
           deletedIds: remoteDeletedIds,
           openingBalances: remoteOpeningBalances,
+          establishmentDebt: remoteEstablishmentDebt,
         );
       } else {
         status = SyncStatus.error;

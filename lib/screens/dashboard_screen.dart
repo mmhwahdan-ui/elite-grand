@@ -3,43 +3,65 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
 import '../models/client_model.dart';
+import '../models/expense_model.dart';
+import '../models/payment_model.dart';
 import '../models/service_day_model.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
 import '../widgets/treasury_movements_dialog.dart';
+import '../widgets/quick_excel_transaction_dialog.dart';
+import '../widgets/establishment_debt_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
+import '../widgets/leakage_radar_dialog.dart';
+import '../widgets/live_presence_dialog.dart';
 import 'shift_distribution_screen.dart';
 import 'client_detail_screen.dart';
 import 'case_offers_screen.dart';
 import 'team_chat_screen.dart';
 import 'caregivers_screen.dart';
+import 'partner_settlement_screen.dart';
 import 'weekly_monthly_settlement_screen.dart';
-import '../widgets/leakage_radar_dialog.dart';
-import '../widgets/leakage_radar_test_dialog.dart';
-import '../widgets/live_presence_dialog.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   final void Function(int tabIndex)? onNavigateTab;
 
   const DashboardScreen({super.key, this.onNavigateTab});
 
   @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  // 0: جميع المعاملات | 1: كشف موقف العملاء | 2: حسابات وسلف التمريض | 3: التحليلات اليومية والشهرية والتوزيع
+  int _selectedPanelTab = 0;
+  String _txChannelFilter = 'all'; // 'all' | 'bank' | 'wallet' | 'cash'
+  String _txTypeFilter = 'all'; // 'all' | 'in' | 'out'
+  final TextEditingController _txSearchCtrl = TextEditingController();
+  String _txSearchQuery = '';
+  DateTime _selectedAnalyticsMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+
+  @override
+  void dispose() {
+    _txSearchCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmtMoney(double v) => '${NumberFormat('#,##0', 'ar').format(v.round())} ج';
+
+  @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final isDesktop = MediaQuery.of(context).size.width >= 900;
-    final isMobile = MediaQuery.of(context).size.width < 600;
+    final mq = MediaQuery.of(context);
+    final isMobile = mq.size.width < 650;
+    final canEdit = provider.canEditAnyData || provider.isAccountant || provider.isManager;
 
     final now = DateTime.now();
+    final todayNorm = DateTime(now.year, now.month, now.day);
     final todayFormatted = DateFormat('EEEE d MMMM yyyy', 'ar').format(now);
 
-    // Active & all clients
-    final allClients = provider.clients;
-    final activeClients = allClients.where((c) => c.status == 'active').toList();
-    final pendingPricingClients = allClients.where((c) => c.status == 'pending_pricing' || c.status == 'pending').toList();
-
-    // Today's effective shifts (auto-confirmed for active cases unless marked day_off or modified by accountant)
-    final todayNorm = DateTime(now.year, now.month, now.day);
+    // Core Excel-aligned metrics
+    final recurringClients = provider.recurringActiveClients;
     final todayEffectiveShifts = provider.todayEffectiveShifts;
     final todayExplicitDays = provider.serviceDays.where((d) {
       final dl = d.date.toLocal();
@@ -57,87 +79,77 @@ class DashboardScreen extends StatelessWidget {
       }
     }
 
-    final int dayOffTodayCount = todayExplicitByClient.values.where((d) => d.shiftType == 'day_off').length;
-    final int modifiedTodayCount = todayExplicitByClient.values.where((d) => d.shiftType != 'day_off').length;
-
-    // Live financial balances (NOT static opening balances!)
-    final drawerCash = provider.currentCashBalance;
-    final bankBalance = provider.currentBankBalance;
-    final walletBalance = provider.currentWalletBalance;
     final totalTreasury = provider.totalTreasuryBalance;
+    final totalClientDebts = provider.totalClientDebtsOwedToCompany;
+    final totalUnpaidNurses = provider.totalUnpaidCaregiverDues;
+    final activeNurseAdvances = provider.activeNurseAdvancesTotal;
+    final cashReserve = provider.effectiveCashReserveInTreasury;
+    final capitalLoan = provider.capitalLoanOutstanding;
+    final partnerShortAdvances = provider.partnerShortTermAdvancesTotal;
+    final distributableCash = provider.totalDistributableTreasuryCash;
+    final estDebtRemaining = provider.establishmentDebt.totalRemaining;
 
-    double totalDebtsOwed = 0.0;
-    for (final c in allClients) {
-      final b = provider.getClientBalance(c);
-      if (b < 0) totalDebtsOwed += b.abs();
-    }
-
-    final dailySummary = provider.getDailyNetProfitSummary();
-    final monthlySummary = provider.getMonthlyNetProfitSummary();
-
-    // Caregivers actually working on today's effective shifts
-    final activeNursesToday = todayEffectiveShifts
-        .map((d) => d.nurseName.trim())
-        .where((n) => n.isNotEmpty && n != 'ممرض غير محدد')
-        .toSet();
+    // Expected daily profit from active recurring cases (matches Excel's daily expected profit!)
+    final forecast = provider.getMonthlyProfitForecast();
+    final double expectedMonthlyProfit = (forecast['projectedMonthlyProfit'] as num?)?.toDouble() ?? 0.0;
+    final double expectedDailyProfit = expectedMonthlyProfit / 30.0;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: const Color(0xFFF4F7FA),
         body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: 16),
+          padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 22, vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Executive Welcome & Branding Hero Card
-              _buildBrandingHeroCard(context, provider, todayFormatted, isMobile),
-              const SizedBox(height: 16),
+              // 1. Clean Executive Header + Fast Action Buttons
+              _buildHeroHeader(context, provider, todayFormatted, isMobile, canEdit),
+              const SizedBox(height: 12),
 
-              // Radar Threat Banner if any active alerts detected
+              // Security Radar Alert Banner (only if triggered)
               if (provider.activeLeakageAlerts.isNotEmpty) ...[
-                _buildLeakageRadarAlertBanner(context, provider, isMobile),
-                const SizedBox(height: 16),
+                _buildLeakageRadarAlertBanner(context, provider),
+                const SizedBox(height: 12),
               ],
 
-              // 2. Windows Grid (شبابيك موقف العمل كاملاً)
-              _buildWindowsGrid(
-                context,
-                provider,
-                isDesktop: isDesktop,
+              // 2. Excel Cover Executive KPI Grid (8 Crisp Tappable Indicators)
+              _buildExcelKpiGrid(
+                context: context,
+                provider: provider,
                 isMobile: isMobile,
-                activeCount: activeClients.length,
-                pendingPricingCount: pendingPricingClients.length,
-                effectiveShiftsCount: todayEffectiveShifts.length,
-                dayOffTodayCount: dayOffTodayCount,
-                modifiedTodayCount: modifiedTodayCount,
-                drawerCash: drawerCash,
-                bankBalance: bankBalance,
-                walletBalance: walletBalance,
                 totalTreasury: totalTreasury,
-                totalDebtsOwed: totalDebtsOwed,
-                todayProfit: dailySummary.netProfit,
-                cycleProfit: monthlySummary.netProfit,
-                activeNursesCount: activeNursesToday.length,
-                totalCaregivers: provider.caregivers.length,
+                activeClientsCount: recurringClients.length,
+                todayShiftsCount: todayEffectiveShifts.length,
+                expectedDailyProfit: expectedDailyProfit,
+                expectedMonthlyProfit: expectedMonthlyProfit,
+                totalClientDebts: totalClientDebts,
+                totalUnpaidNurses: totalUnpaidNurses,
+                activeNurseAdvances: activeNurseAdvances,
+                cashReserve: cashReserve,
+                capitalLoan: capitalLoan,
+                distributableCash: distributableCash,
+                partnerShortAdvances: partnerShortAdvances,
+                estDebtRemaining: estDebtRemaining,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // 3. Operational Attention & Urgent Shifts Window
-              _buildOperationalDailyMonitor(
-                context,
-                provider,
-                activeClients: activeClients,
+              // 3. Unified Tabbed Workspace (All Excel Sheets & Editable Transactions in ONE Place!)
+              _buildUnifiedAnalyticsPanel(
+                context: context,
+                provider: provider,
+                recurringClients: recurringClients,
                 todayEffectiveByClient: todayEffectiveByClient,
                 todayExplicitByClient: todayExplicitByClient,
                 todayNorm: todayNorm,
                 isMobile: isMobile,
+                canEdit: canEdit,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // 4. Quick Actions Launchpad
-              _buildQuickActionsLaunchpad(context, provider, isMobile),
-              const SizedBox(height: 30),
+              // 4. Compact Navigation Strip for Secondary Operational Tools
+              _buildCompactToolsBar(context, provider),
+              const SizedBox(height: 28),
             ],
           ),
         ),
@@ -145,91 +157,61 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  // 1. Executive Welcome & Branding Hero Card
-  Widget _buildBrandingHeroCard(BuildContext context, AppProvider provider, String todayFormatted, bool isMobile) {
+  // =========================================================================
+  // 1. Executive Header Card
+  // =========================================================================
+  Widget _buildHeroHeader(
+    BuildContext context,
+    AppProvider provider,
+    String todayFormatted,
+    bool isMobile,
+    bool canEdit,
+  ) {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F1E36), Color(0xFF1E3A5F)],
+          colors: [Color(0xFF0A2540), Color(0xFF153E63)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F1E36).withOpacity(0.18),
-            blurRadius: 14,
+            color: const Color(0xFF0A2540).withValues(alpha: 0.18),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      padding: EdgeInsets.all(isMobile ? 14 : 20),
+      padding: EdgeInsets.all(isMobile ? 12 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Company Logo Box (Clickable to edit)
-              Tooltip(
-                message: 'اضغط لتعديل اللوجو واسم الشركة ✏️',
-                child: InkWell(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => const EditCompanyDialog(),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: isMobile ? 54 : 64,
-                    height: isMobile ? 54 : 64,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFC59B6D), width: 1.8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: provider.companyLogoUrl != null && provider.companyLogoUrl!.isNotEmpty
-                              ? Image.network(
-                                  provider.companyLogoUrl!,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => Image.asset('assets/images/logo.png', fit: BoxFit.contain),
-                                )
-                              : Image.asset('assets/images/logo.png', fit: BoxFit.contain),
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: Container(
-                            color: Colors.black.withOpacity(0.55),
-                            padding: const EdgeInsets.symmetric(vertical: 1),
-                            child: const Text(
-                              'تعديل ✏️',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 8, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+              // Clickable Company Logo
+              InkWell(
+                onTap: () => showDialog(context: context, builder: (_) => const EditCompanyDialog()),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: isMobile ? 46 : 54,
+                  height: isMobile ? 46 : 54,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFC59B6D), width: 1.6),
                   ),
+                  clipBehavior: Clip.antiAlias,
+                  child: provider.companyLogoUrl != null && provider.companyLogoUrl!.isNotEmpty
+                      ? Image.network(
+                          provider.companyLogoUrl!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Image.asset('assets/images/logo.png', fit: BoxFit.contain),
+                        )
+                      : Image.asset('assets/images/logo.png', fit: BoxFit.contain),
                 ),
               ),
-              const SizedBox(width: 14),
-
-              // Company Info & Greeting
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,8 +223,8 @@ class DashboardScreen extends StatelessWidget {
                             provider.companyName,
                             style: TextStyle(
                               fontFamily: 'Cairo',
-                              fontSize: isMobile ? 17 : 22,
-                              fontWeight: FontWeight.w800,
+                              fontSize: isMobile ? 16 : 20,
+                              fontWeight: FontWeight.w900,
                               color: Colors.white,
                             ),
                             maxLines: 1,
@@ -250,82 +232,90 @@ class DashboardScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFC59B6D)),
-                          tooltip: 'تعديل اسم وشعار الشركة',
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (_) => const EditCompanyDialog(),
-                            );
-                          },
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00D09C).withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF00D09C).withValues(alpha: 0.5)),
+                          ),
+                          child: const Text(
+                            'سحابي متصل ✓',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF00D09C)),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      provider.companySubtitle,
-                      style: const TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 11,
-                        color: Color(0xFFC59B6D),
-                        fontWeight: FontWeight.bold,
-                      ),
+                      'موقف المكتب اليوم • $todayFormatted',
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.calendar_today_rounded, size: 11, color: Colors.white70),
-                              const SizedBox(width: 4),
-                              Text(
-                                todayFormatted,
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00D09C).withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFF00D09C).withOpacity(0.5), width: 0.8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.cloud_done_rounded, size: 11, color: Color(0xFF00D09C)),
-                              SizedBox(width: 4),
-                              Text(
-                                'سحابي متصل',
-                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF00D09C)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
 
-              // Action buttons on desktop
-              if (!isMobile) ...[
+          // Primary Fast Action Buttons
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (canEdit || provider.canRecordPayment || provider.canRecordExpense)
                 ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const QuickExcelTransactionDialog(),
+                    );
+                  },
+                  icon: const Icon(Icons.bolt_rounded, size: 18),
+                  label: const Text('تسجيل حركة جديدة (تحصيل / صرف / سلفة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00C49A),
+                    foregroundColor: const Color(0xFF06202A),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                  ),
+                ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const TreasuryMovementsDialog(),
+                  );
+                },
+                icon: const Icon(Icons.account_balance_wallet_outlined, size: 16),
+                label: const Text('سجل وتعديل الخزينة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const DailyReconciliationDialog(),
+                  );
+                },
+                icon: const Icon(Icons.lock_clock_rounded, size: 16, color: Color(0xFFFCD34D)),
+                label: const Text('تقفيل الدرج', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.amber.withValues(alpha: 0.55)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                ),
+              ),
+              if (provider.canAddClient || canEdit)
+                OutlinedButton.icon(
                   onPressed: () {
                     showDialog(
                       context: context,
@@ -333,297 +323,126 @@ class DashboardScreen extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
-                  label: const Text('تسجيل حالة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                  label: const Text('عميل جديد', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                   ),
                 ),
-              ],
             ],
           ),
-
-          if (isMobile) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => const AddEditClientDialog(),
-                      );
-                    },
-                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 15),
-                    label: const Text('تسجيل حالة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D9488),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => const DailyReconciliationDialog(),
-                    );
-                  },
-                  icon: const Icon(Icons.lock_clock_rounded, size: 15),
-                  label: const Text('تقفيل الخزينة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFC59B6D),
-                    foregroundColor: const Color(0xFF0F1E36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
   }
 
-  // 2. Windows Grid (شبابيك موقف العمل كاملاً)
-  Widget _buildWindowsGrid(
-    BuildContext context,
-    AppProvider provider, {
-    required bool isDesktop,
+  // =========================================================================
+  // 2. 8 Executive Excel-Cover KPI Cards
+  // =========================================================================
+  Widget _buildExcelKpiGrid({
+    required BuildContext context,
+    required AppProvider provider,
     required bool isMobile,
-    required int activeCount,
-    required int pendingPricingCount,
-    required int effectiveShiftsCount,
-    required int dayOffTodayCount,
-    required int modifiedTodayCount,
-    required double drawerCash,
-    required double bankBalance,
-    required double walletBalance,
     required double totalTreasury,
-    required double totalDebtsOwed,
-    required double todayProfit,
-    required double cycleProfit,
-    required int activeNursesCount,
-    required int totalCaregivers,
+    required int activeClientsCount,
+    required int todayShiftsCount,
+    required double expectedDailyProfit,
+    required double expectedMonthlyProfit,
+    required double totalClientDebts,
+    required double totalUnpaidNurses,
+    required double activeNurseAdvances,
+    required double cashReserve,
+    required double capitalLoan,
+    required double distributableCash,
+    required double partnerShortAdvances,
+    required double estDebtRemaining,
   }) {
-    final currencyFormat = NumberFormat('#,##0', 'ar');
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth >= 1000
-            ? 3
+        final int cols = constraints.maxWidth >= 1050
+            ? 4
             : constraints.maxWidth >= 600
                 ? 2
-                : 1;
+                : 2;
+        final double aspect = constraints.maxWidth >= 1050
+            ? 1.95
+            : isMobile
+                ? 1.38
+                : 1.85;
 
         return GridView.count(
-          crossAxisCount: crossAxisCount,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
+          crossAxisCount: cols,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: isMobile ? 1.55 : 1.50,
+          childAspectRatio: aspect,
           children: [
-            // Window 1: موقف ورديات اليوم (مؤكدة تلقائياً للحالات النشطة — التعديل عند التغيير فقط)
-            _buildWindowCard(
-              title: 'شباك ورديات اليوم والتشغيل ☀️',
-              badge: effectiveShiftsCount > 0 ? 'مؤكدة تلقائياً ✓' : 'لا توجد ورديات اليوم',
-              badgeColor: effectiveShiftsCount > 0 ? const Color(0xFF059669) : const Color(0xFF64748B),
-              icon: Icons.wb_sunny_rounded,
-              iconColor: const Color(0xFF059669),
-              primaryStat: '$effectiveShiftsCount وردية',
-              primaryLabel: 'ورديات نشطة ومؤكدة تلقائياً اليوم',
-              subStats: [
-                (dayOffTodayCount > 0 || modifiedTodayCount > 0)
-                    ? 'تعديلات اليوم: $modifiedTodayCount معدّلة • $dayOffTodayCount إجازة'
-                    : 'تُحتسب تلقائياً — التعديل عند التغيير فقط',
-                'الكوادر العاملة: $activeNursesCount كادر',
-              ],
-              actionLabel: '📅 دفتر تغيير وتوزيع الورديات',
-              actionColor: const Color(0xFF0D9488),
-              onAction: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
-                );
-              },
-            ),
-
-            // Window 2: نبض الخزينة والسيولة النقدية 💵 (مع عرض وتعديل حركة الخزينة)
-            _buildWindowCard(
-              title: 'شباك الخزينة والسيولة النقدية 💵',
-              badge: '${provider.payments.length + provider.expenses.length} حركة • حي ✓',
-              badgeColor: const Color(0xFF0F766E),
+            _kpiTile(
+              title: 'رصيد الخزينة والسيولة 💵',
+              value: _fmtMoney(totalTreasury),
+              subtitle: 'بنك ${_fmtMoney(provider.currentBankBalance)} • اضغط للتعديل',
               icon: Icons.account_balance_wallet_rounded,
-              iconColor: const Color(0xFF0F766E),
-              primaryStat: '${currencyFormat.format(totalTreasury)} ج',
-              primaryLabel: 'إجمالي السيولة الفعلية (اضغط لحركة الخزينة والتعديل)',
-              subStats: [
-                'بنك: ${currencyFormat.format(bankBalance)} • محفظة: ${currencyFormat.format(walletBalance)} • كاش: ${currencyFormat.format(drawerCash)}',
-                'وارد: +${currencyFormat.format(provider.bankCollections + provider.walletCollections + provider.cashCollections)} • منصرف: -${currencyFormat.format(provider.bankExpenses + provider.walletExpenses + provider.cashExpenses)}',
-              ],
-              actionLabel: '📋 حركة الخزينة والسيولة (عرض وتعديل ✏️)',
-              actionColor: const Color(0xFF0F766E),
-              onAction: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const TreasuryMovementsDialog(),
-                );
-              },
+              color: const Color(0xFF0F766E),
+              onTap: () => showDialog(context: context, builder: (_) => const TreasuryMovementsDialog()),
             ),
-
-            // Window 3: المديونيات المعلقة للتحصيل ⚠️
-            _buildWindowCard(
-              title: 'شباك المديونيات والتحصيل المطلوب ⚠️',
-              badge: '${currencyFormat.format(totalDebtsOwed)} ج مستحق',
-              badgeColor: totalDebtsOwed > 0 ? const Color(0xFFDC2626) : const Color(0xFF059669),
-              icon: Icons.hourglass_top_rounded,
-              iconColor: const Color(0xFFDC2626),
-              primaryStat: '${currencyFormat.format(totalDebtsOwed)} ج',
-              primaryLabel: 'مستحقات معلقة على العملاء',
-              subStats: [
-                'حالات بها مديونية نشطة',
-                'أرباح دورة الخميس: ${currencyFormat.format(cycleProfit)} ج',
-              ],
-              actionLabel: '💵 جدول التحصيلات والإيرادات',
-              actionColor: const Color(0xFF2563EB),
-              onAction: () {
-                if (onNavigateTab != null) {
-                  onNavigateTab!(5); // Revenues tab
-                }
-              },
-            ),
-
-            // Window 4: حالات المرضى والرعاية 👥
-            _buildWindowCard(
-              title: 'شباك الحالات والرعاية الطبية 👥',
-              badge: '$activeCount حالة نشطة',
-              badgeColor: const Color(0xFF2563EB),
+            _kpiTile(
+              title: 'العملاء النشطين 👥',
+              value: '$activeClientsCount عميل',
+              subtitle: '$todayShiftsCount وردية مؤكدة تلقائياً اليوم ✓',
               icon: Icons.people_alt_rounded,
-              iconColor: const Color(0xFF2563EB),
-              primaryStat: '$activeCount حالة',
-              primaryLabel: 'إجمالي الحالات الجارية الآن',
-              subStats: [
-                'بانتظار التسعير/البدء: $pendingPricingCount حالة',
-                'إجمالي قاعدة البيانات: ${provider.clients.length} عميل',
-              ],
-              actionLabel: '👥 فتح ملفات الحالات',
-              actionColor: const Color(0xFF2563EB),
-              onAction: () {
-                if (onNavigateTab != null) {
-                  onNavigateTab!(1); // Clients tab
-                }
-              },
+              color: const Color(0xFF2563EB),
+              onTap: () => setState(() => _selectedPanelTab = 1),
             ),
-
-            // Window 5: أطقم التمريض والكوادر 🩺
-            _buildWindowCard(
-              title: 'شباك التمريض ومقدمي الخدمة 🩺',
-              badge: '$totalCaregivers كادر مسجل',
-              badgeColor: const Color(0xFF7C3AED),
-              icon: Icons.badge_rounded,
-              iconColor: const Color(0xFF7C3AED),
-              primaryStat: '$activeNursesCount كادر',
-              primaryLabel: 'في خدمة الحالات اليوم',
-              subStats: [
-                'الكوادر الجاهزة للتكليف: ${totalCaregivers - activeNursesCount}',
-                'إجمالي سجل الكوادر: $totalCaregivers ممرض',
-              ],
-              actionLabel: '🩺 استعراض سجل الكوادر',
-              actionColor: const Color(0xFF7C3AED),
-              onAction: () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const CaregiversScreen()));
-              },
-            ),
-
-            // Window 6: أرباح دورة الخميس والشركاء 📊
-            _buildWindowCard(
-              title: 'شباك أرباح دورة الخميس (الشركاء) 📊',
-              badge: 'دورة 23',
-              badgeColor: const Color(0xFFC59B6D),
+            _kpiTile(
+              title: 'الربح المتوقع اليومي 📈',
+              value: _fmtMoney(expectedDailyProfit),
+              subtitle: 'متوقع الشهر: ${_fmtMoney(expectedMonthlyProfit)}',
               icon: Icons.trending_up_rounded,
-              iconColor: const Color(0xFF9A7444),
-              primaryStat: '${currencyFormat.format(cycleProfit)} ج',
-              primaryLabel: 'صافي أرباح الدورة الحالية',
-              subStats: [
-                'صافي ربح اليوم: ${currencyFormat.format(todayProfit)} ج',
-                'موعد التصفية: يوم 23 من الشهر',
-              ],
-              actionLabel: '📊 كشف تقفيل الأسبوع والشركاء',
-              actionColor: const Color(0xFF9A7444),
-              onAction: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const WeeklyMonthlySettlementScreen(initialTab: 'weekly')),
-                );
-              },
+              color: const Color(0xFF059669),
+              onTap: () => setState(() => _selectedPanelTab = 3),
             ),
-
-            // Window 7: رادار كشف تسريب الحالات 🛰️
-            _buildWindowCard(
-              title: 'رادار كشف تسريب الحالات 🛰️',
-              badge: provider.activeLeakageAlerts.isNotEmpty
-                  ? '${provider.activeLeakageAlerts.length} اشتباه نشط ⚠️'
-                  : 'الحماية فعالة ✓',
-              badgeColor: provider.activeLeakageAlerts.isNotEmpty
-                  ? const Color(0xFFDC2626)
-                  : const Color(0xFF059669),
-              icon: Icons.radar_rounded,
-              iconColor: provider.activeLeakageAlerts.isNotEmpty
-                  ? const Color(0xFFDC2626)
-                  : const Color(0xFF0D9488),
-              primaryStat: provider.activeLeakageAlerts.isNotEmpty
-                  ? '${provider.activeLeakageAlerts.length} إنذار'
-                  : '0 تسريب',
-              primaryLabel: 'مراقبة جغرافية للحالات المنهية',
-              subStats: [
-                'المراقب: ${provider.clients.where((c) => c.status == "stopped").length} حالة منهية',
-                'مختبر المحاكاة: جاهز 🧪',
-              ],
-              actionLabel: '🛰️ فحص الرادار ومختبر الاختبار',
-              actionColor: provider.activeLeakageAlerts.isNotEmpty
-                  ? const Color(0xFFDC2626)
-                  : const Color(0xFF0D9488),
-              onAction: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const LeakageRadarDialog(),
-                );
-              },
+            _kpiTile(
+              title: 'متأخرات على العملاء ⚠️',
+              value: _fmtMoney(totalClientDebts),
+              subtitle: 'مستحق للتحصيل حتى اليوم',
+              icon: Icons.hourglass_top_rounded,
+              color: totalClientDebts > 0 ? const Color(0xFFDC2626) : const Color(0xFF059669),
+              onTap: () => setState(() => _selectedPanelTab = 1),
             ),
-
-            // Window 8: المتواجدون على النظام الآن واللوكيشن 🟢
-            _buildWindowCard(
-              title: 'شباك المتواجدين على النظام الآن 🟢',
-              badge: provider.onlineCaregiversCount > 0
-                  ? '${provider.onlineCaregiversCount} كادر أونلاين الآن'
-                  : 'لا يوجد دخول نشط حالياً',
-              badgeColor: provider.onlineCaregiversCount > 0
-                  ? const Color(0xFF059669)
-                  : const Color(0xFF64748B),
-              icon: Icons.sensors_rounded,
-              iconColor: const Color(0xFF059669),
-              primaryStat: '${provider.onlineCaregiversCount}',
-              primaryLabel: 'كادر متواجد على النظام حالياً',
-              subStats: [
-                'تسجيل فوري للموقع عند تسجيل الدخول 📍',
-                'تحديث حي وتنبيهات صوتية للدخول 🔔',
-              ],
-              actionLabel: '🟢 فحص المتواجدين ومواقع الدخول',
-              actionColor: const Color(0xFF059669),
-              onAction: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const LivePresenceDialog(),
-                );
-              },
+            _kpiTile(
+              title: 'مستحق وسلف التمريض 👩‍⚕️',
+              value: _fmtMoney(totalUnpaidNurses),
+              subtitle: 'سلف قائمة: ${_fmtMoney(activeNurseAdvances)}',
+              icon: Icons.medical_services_rounded,
+              color: const Color(0xFFD97706),
+              onTap: () => setState(() => _selectedPanelTab = 2),
+            ),
+            _kpiTile(
+              title: 'الاحتياطي وقرض شيماء 🛡️',
+              value: _fmtMoney(cashReserve),
+              subtitle: 'أصل 36,000 • باقي القرض ${_fmtMoney(capitalLoan)}',
+              icon: Icons.shield_rounded,
+              color: const Color(0xFF7C3AED),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSettlementScreen())),
+            ),
+            _kpiTile(
+              title: 'الربح القابل للتوزيع ✨',
+              value: _fmtMoney(distributableCash),
+              subtitle: 'سلف الشركاء: ${_fmtMoney(partnerShortAdvances)} • دورة 23',
+              icon: Icons.pie_chart_rounded,
+              color: distributableCash >= 0 ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSettlementScreen())),
+            ),
+            _kpiTile(
+              title: 'مديونية مصاريف التأسيس 🏛️',
+              value: _fmtMoney(estDebtRemaining),
+              subtitle: 'شيماء ${_fmtMoney(provider.establishmentDebt.remainingFor('shimaa'))} • زيزو ${_fmtMoney(provider.establishmentDebt.remainingFor('zezo'))}',
+              icon: Icons.account_balance_rounded,
+              color: const Color(0xFF0A2540),
+              onTap: () => showDialog(context: context, builder: (_) => const EstablishmentDebtDialog()),
             ),
           ],
         );
@@ -631,151 +450,87 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  // Generic Window Card Widget
-  Widget _buildWindowCard({
+  Widget _kpiTile({
     required String title,
-    required String badge,
-    required Color badgeColor,
+    required String value,
+    required String subtitle,
     required IconData icon,
-    required Color iconColor,
-    required String primaryStat,
-    required String primaryLabel,
-    required List<String> subStats,
-    required String actionLabel,
-    required Color actionColor,
-    required VoidCallback onAction,
+    required Color color,
+    required VoidCallback onTap,
   }) {
     return InkWell(
-      onTap: onAction,
-      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: iconColor),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: badgeColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  badge,
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: badgeColor),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Primary Stat
-          Text(
-            primaryStat,
-            style: const TextStyle(
-              fontFamily: 'Cairo',
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-              height: 1.1,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
-          ),
-          Text(
-            primaryLabel,
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-          ),
-          const Spacer(),
-
-          // Sub stats
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: subStats
-                .map(
-                  (s) => Flexible(
-                    child: Text(
-                      s,
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 8),
-
-          // Action button
-          Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-              decoration: BoxDecoration(
-                color: actionColor.withOpacity(0.08),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: actionColor.withOpacity(0.2)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      actionLabel,
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: actionColor),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  child: Icon(icon, size: 15, color: color),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.arrow_forward_ios_rounded, size: 10, color: actionColor),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
+            Text(
+              value,
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w900, color: color, height: 1.15),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              subtitle,
+              style: const TextStyle(fontFamily: 'Cairo', fontSize: 9.8, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 
-  // 3. Operational Attention & Urgent Shifts Window
-  Widget _buildOperationalDailyMonitor(
-    BuildContext context,
-    AppProvider provider, {
-    required List<ClientModel> activeClients,
+  // =========================================================================
+  // 3. Unified Tabbed Analytics & Live Editable Transactions Panel
+  // =========================================================================
+  Widget _buildUnifiedAnalyticsPanel({
+    required BuildContext context,
+    required AppProvider provider,
+    required List<ClientModel> recurringClients,
     required Map<String, ServiceDayModel> todayEffectiveByClient,
     required Map<String, ServiceDayModel> todayExplicitByClient,
     required DateTime todayNorm,
     required bool isMobile,
+    required bool canEdit,
   }) {
-    final canEditShift = provider.canDistributeShifts || provider.isAccountant || provider.isManager;
-
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -783,377 +538,879 @@ class DashboardScreen extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F766E).withOpacity(0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.flash_on_rounded, color: Color(0xFF0F766E), size: 18),
+          // Clean 4-Tab Bar
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _panelTabButton(0, '💸 جميع المعاملات (${provider.payments.length + provider.expenses.length})'),
+                  const SizedBox(width: 6),
+                  _panelTabButton(1, '👥 كشف موقف العملاء (${recurringClients.length})'),
+                  const SizedBox(width: 6),
+                  _panelTabButton(2, '👩‍⚕️ حسابات وسلف التمريض'),
+                  const SizedBox(width: 6),
+                  _panelTabButton(3, '📊 الحركة اليومية والشهرية والتوزيع'),
+                ],
               ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'شباك المتابعة الفورية لحالات اليوم (إجراءات سريعة)',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                    ),
-                    Text(
-                      'ورديات الحالات النشطة مؤكدة وتُحتسب تلقائياً — عدّل أو سجّل إجازة فقط عند حدوث تغيير',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-              ),
-              if (canEditShift) ...[
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
-                    );
-                  },
-                  icon: const Icon(Icons.edit_calendar_rounded, size: 14),
-                  label: const Text('دفتر الورديات', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0F766E),
-                    side: const BorderSide(color: Color(0xFF0F766E)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-          const SizedBox(height: 14),
 
-          if (activeClients.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(
-                child: Text('لا توجد حالات جارية حالياً', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: activeClients.length > 6 ? 6 : activeClients.length,
-              separatorBuilder: (_, __) => const Divider(height: 14, color: Color(0xFFF1F5F9)),
-              itemBuilder: (ctx, idx) {
-                final client = activeClients[idx];
-                final effectiveShift = todayEffectiveByClient[client.id];
-                final explicitShift = todayExplicitByClient[client.id];
-                final bool isDayOffToday = explicitShift != null && explicitShift.shiftType == 'day_off';
-                final bool isModifiedToday = explicitShift != null && explicitShift.shiftType != 'day_off';
-                final bool isScheduledToday = effectiveShift != null;
-
-                final String todayNurseName = effectiveShift?.nurseName.isNotEmpty == true
-                    ? effectiveShift!.nurseName
-                    : ((client.nurseAssigned?.isNotEmpty == true) ? client.nurseAssigned! : 'لم يحدد');
-                final double todayClientPrice = effectiveShift?.clientPrice ?? client.dailyPrice;
-
-                final balance = provider.getClientBalance(client);
-                final isDebt = balance < 0;
-
-                final Color dotColor;
-                final Color badgeBg;
-                final Color badgeText;
-                final String badgeLabel;
-
-                if (isDayOffToday) {
-                  dotColor = const Color(0xFF64748B);
-                  badgeBg = const Color(0xFFF1F5F9);
-                  badgeText = const Color(0xFF475569);
-                  badgeLabel = 'إجازة اليوم (0 ج)';
-                } else if (!isScheduledToday) {
-                  dotColor = const Color(0xFF94A3B8);
-                  badgeBg = const Color(0xFFF1F5F9);
-                  badgeText = const Color(0xFF475569);
-                  badgeLabel = 'يوم راحة مجدول';
-                } else if (isModifiedToday) {
-                  dotColor = const Color(0xFF0284C7);
-                  badgeBg = const Color(0xFFE0F2FE);
-                  badgeText = const Color(0xFF0369A1);
-                  badgeLabel = 'معدّلة ومؤكدة ✓';
-                } else {
-                  dotColor = const Color(0xFF059669);
-                  badgeBg = const Color(0xFFDCFCE7);
-                  badgeText = const Color(0xFF166534);
-                  badgeLabel = 'مؤكدة تلقائياً ✓';
-                }
-
-                return InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id)),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: dotColor,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-
-                            // Client details
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    children: [
-                                      Text(
-                                        client.name,
-                                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                        decoration: BoxDecoration(
-                                          color: badgeBg,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          badgeLabel,
-                                          style: TextStyle(
-                                            fontFamily: 'Cairo',
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.bold,
-                                            color: badgeText,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    isDayOffToday
-                                        ? 'لا توجد وردية اليوم • تم تسجيلها كإجازة'
-                                        : 'الممرض: $todayNurseName • ${todayClientPrice.toStringAsFixed(0)} ج/يوم',
-                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            if (!isMobile) ...[
-                              _buildClientRowActions(
-                                context: context,
-                                provider: provider,
-                                client: client,
-                                balance: balance,
-                                isDebt: isDebt,
-                                isDayOffToday: isDayOffToday,
-                                canEditShift: canEditShift,
-                                todayNorm: todayNorm,
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (isMobile) ...[
-                          const SizedBox(height: 6),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 18),
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: _buildClientRowActionWidgets(
-                                context: context,
-                                provider: provider,
-                                client: client,
-                                balance: balance,
-                                isDebt: isDebt,
-                                isDayOffToday: isDayOffToday,
-                                canEditShift: canEditShift,
-                                todayNorm: todayNorm,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-
-          if (activeClients.length > 6) ...[
-            const SizedBox(height: 10),
-            Center(
-              child: TextButton(
-                onPressed: () {
-                  if (onNavigateTab != null) onNavigateTab!(1);
-                },
-                child: Text('عرض جميع الحالات الجارية (${activeClients.length} حالة) ←', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
-              ),
-            ),
-          ],
+          // Active Tab Body
+          Padding(
+            padding: EdgeInsets.all(isMobile ? 10 : 14),
+            child: _selectedPanelTab == 0
+                ? _buildTransactionsTab(context, provider, isMobile, canEdit)
+                : _selectedPanelTab == 1
+                    ? _buildClientsStatusTab(
+                        context,
+                        provider,
+                        recurringClients,
+                        todayEffectiveByClient,
+                        todayExplicitByClient,
+                        todayNorm,
+                        isMobile,
+                        canEdit,
+                      )
+                    : _selectedPanelTab == 2
+                        ? _buildNursesAccountsTab(context, provider, isMobile, canEdit)
+                        : _buildMonthlyAnalyticsAndDistributionTab(context, provider, isMobile),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildClientRowActions({
-    required BuildContext context,
-    required AppProvider provider,
-    required ClientModel client,
-    required double balance,
-    required bool isDebt,
-    required bool isDayOffToday,
-    required bool canEditShift,
-    required DateTime todayNorm,
-  }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: _buildClientRowActionWidgets(
-        context: context,
-        provider: provider,
-        client: client,
-        balance: balance,
-        isDebt: isDebt,
-        isDayOffToday: isDayOffToday,
-        canEditShift: canEditShift,
-        todayNorm: todayNorm,
+  Widget _panelTabButton(int index, String label) {
+    final active = _selectedPanelTab == index;
+    return InkWell(
+      onTap: () => setState(() => _selectedPanelTab = index),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFF0A2540) : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: active ? const Color(0xFF0A2540) : const Color(0xFFCBD5E1)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: active ? Colors.white : const Color(0xFF334155),
+          ),
+        ),
       ),
     );
   }
 
-  List<Widget> _buildClientRowActionWidgets({
-    required BuildContext context,
-    required AppProvider provider,
-    required ClientModel client,
-    required double balance,
-    required bool isDebt,
-    required bool isDayOffToday,
-    required bool canEditShift,
-    required DateTime todayNorm,
-  }) {
-    return [
-      // Financial balance pill
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: isDebt ? const Color(0xFFFEE2E2) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          isDebt
-              ? '${balance.abs().toInt()} ج مستحق'
-              : (balance > 0 ? 'له ${balance.toInt()} ج مقدم' : 'خالص (0 ج)'),
-          style: TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: isDebt ? const Color(0xFFDC2626) : (balance > 0 ? const Color(0xFF047857) : const Color(0xFF475569)),
-          ),
-        ),
-      ),
+  // -------------------------------------------------------------------------
+  // TAB 0: All Transactions (Live Search, Filter, Running Balance, Edit/Delete)
+  // -------------------------------------------------------------------------
+  Widget _buildTransactionsTab(BuildContext context, AppProvider provider, bool isMobile, bool canEdit) {
+    final dateFmt = DateFormat('yyyy/MM/dd');
+    final double openingBase = _txChannelFilter == 'bank'
+        ? provider.bankOpeningBalance
+        : _txChannelFilter == 'wallet'
+            ? provider.walletOpeningBalance
+            : _txChannelFilter == 'cash'
+                ? provider.cashOpeningBalance
+                : (provider.bankOpeningBalance + provider.walletOpeningBalance + provider.cashOpeningBalance);
 
-      // WhatsApp 1-Click Button
-      IconButton(
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
-        icon: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: const Color(0xFF25D366).withOpacity(0.14),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.chat_bubble_rounded, size: 15, color: Color(0xFF15803D)),
-        ),
-        tooltip: 'إرسال كشف حساب بالواتساب',
-        onPressed: () {
-          WhatsAppService.shareAccountStatement(
-            context: context,
-            phone: client.phone,
-            clientName: client.name,
-            serviceType: client.serviceType,
-            dailyPrice: client.dailyPrice,
-            daysCount: provider.getClientServedDaysCount(client),
-            totalDue: provider.getClientAccruedCost(client),
-            totalPaid: provider.getClientTotalPaid(client.id),
-            remainingBalance: balance,
-          );
-        },
-      ),
-      const SizedBox(width: 4),
+    final List<_DashTxItem> allEntries = [];
+    for (final p in provider.payments) {
+      if (_txChannelFilter != 'all' && p.paymentChannel != _txChannelFilter) continue;
+      allEntries.add(_DashTxItem(
+        id: p.id,
+        isIncome: true,
+        title: 'تحصيل عميل: ${p.clientName}',
+        badge: 'وارد (+)',
+        amount: p.amount,
+        date: p.paymentDate,
+        createdAt: p.createdAt,
+        channel: p.paymentChannel,
+        notes: p.notes,
+        payment: p,
+      ));
+    }
+    for (final e in provider.expenses) {
+      if (_txChannelFilter != 'all' && e.paymentChannel != _txChannelFilter) continue;
+      allEntries.add(_DashTxItem(
+        id: e.id,
+        isIncome: false,
+        title: e.title,
+        badge: e.categoryArabic,
+        amount: e.amount,
+        date: e.expenseDate,
+        createdAt: e.createdAt,
+        channel: e.paymentChannel,
+        notes: e.notes,
+        expense: e,
+      ));
+    }
 
-      // Optional change / day-off actions (ONLY if accountant needs to modify today's auto-confirmed shift)
-      if (canEditShift) ...[
-        OutlinedButton(
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
+    allEntries.sort((a, b) {
+      final cmp = a.date.compareTo(b.date);
+      return cmp != 0 ? cmp : a.createdAt.compareTo(b.createdAt);
+    });
+    double running = openingBase;
+    for (final item in allEntries) {
+      running += item.isIncome ? item.amount : -item.amount;
+      item.balanceAfter = running;
+    }
+
+    final q = _txSearchQuery.trim().toLowerCase();
+    final filtered = allEntries.reversed.where((item) {
+      if (_txTypeFilter == 'in' && !item.isIncome) return false;
+      if (_txTypeFilter == 'out' && item.isIncome) return false;
+      if (q.isNotEmpty) {
+        final hay = '${item.title} ${item.badge} ${item.notes}'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Filter & Action Bar
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _miniFilterChip('الكل', _txChannelFilter == 'all', () => setState(() => _txChannelFilter = 'all')),
+            _miniFilterChip('🏦 بنك', _txChannelFilter == 'bank', () => setState(() => _txChannelFilter = 'bank')),
+            _miniFilterChip('📱 محفظة', _txChannelFilter == 'wallet', () => setState(() => _txChannelFilter = 'wallet')),
+            _miniFilterChip('💵 كاش', _txChannelFilter == 'cash', () => setState(() => _txChannelFilter = 'cash')),
+            const SizedBox(width: 6),
+            _miniFilterChip('وارد +', _txTypeFilter == 'in', () => setState(() => _txTypeFilter = _txTypeFilter == 'in' ? 'all' : 'in'), activeColor: const Color(0xFF059669)),
+            _miniFilterChip('منصرف −', _txTypeFilter == 'out', () => setState(() => _txTypeFilter = _txTypeFilter == 'out' ? 'all' : 'out'), activeColor: const Color(0xFFDC2626)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _txSearchCtrl,
+                onChanged: (v) => setState(() => _txSearchQuery = v),
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                decoration: InputDecoration(
+                  hintText: 'ابحث في المعاملات بالاسم أو الملاحظة...',
+                  hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              onPressed: () => showDialog(context: context, builder: (_) => const TreasuryMovementsDialog()),
+              icon: const Icon(Icons.open_in_full_rounded, size: 15),
+              label: Text(isMobile ? 'الكشف' : 'الكشف الكامل والتعديل', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F766E),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: Text('لا توجد معاملات مطابقة حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+            ),
+          )
+        else
+          ...filtered.take(25).map((item) {
+            final accent = item.isIncome ? const Color(0xFF059669) : const Color(0xFFDC2626);
+            final chLabel = item.channel == 'bank' ? '🏦 بنك' : (item.channel == 'wallet' ? '📱 محفظة' : '💵 كاش');
+            return Container(
+              margin: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFBFD),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: accent.withValues(alpha: 0.12),
+                    child: Icon(item.isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, color: accent, size: 16),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.title, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 2,
+                          children: [
+                            Text(item.badge, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: accent)),
+                            Text('• $chLabel', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                            Text('• ${dateFmt.format(item.date)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                          ],
+                        ),
+                        if (item.notes.isNotEmpty)
+                          Text(item.notes, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${item.isIncome ? "+" : "-"}${_fmtMoney(item.amount)}',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900, color: accent),
+                      ),
+                      Text(
+                        'الرصيد: ${_fmtMoney(item.balanceAfter)}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 9.8, fontWeight: FontWeight.bold, color: Color(0xFF0A2540)),
+                      ),
+                    ],
+                  ),
+                  if (canEdit) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      icon: const Icon(Icons.edit_rounded, size: 17, color: Color(0xFF0F766E)),
+                      tooltip: 'تعديل الحركة',
+                      onPressed: () => showDialog(
+                        context: context,
+                        builder: (_) => TreasuryMovementsDialog(initialChannel: _txChannelFilter),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             );
-          },
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF0F766E),
-            side: const BorderSide(color: Color(0xFF0F766E)),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          }),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // TAB 1: Clients Status Sheet (كشف موقف العملاء + تعديل الوردية + تحصيل فوري)
+  // -------------------------------------------------------------------------
+  Widget _buildClientsStatusTab(
+    BuildContext context,
+    AppProvider provider,
+    List<ClientModel> recurringClients,
+    Map<String, ServiceDayModel> todayEffectiveByClient,
+    Map<String, ServiceDayModel> todayExplicitByClient,
+    DateTime todayNorm,
+    bool isMobile,
+    bool canEdit,
+  ) {
+    if (recurringClients.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: Text('لا توجد حالات نشطة حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFECFDF5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFA7F3D0)),
           ),
-          child: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold)),
+          child: const Text(
+            'جميع ورديات الحالات النشطة مؤكدة وتُحتسب تلقائياً كل يوم — استخدم «تحصيل» أو «تغيير» أو «إجازة» عند الحاجة فقط.',
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+          ),
         ),
-        const SizedBox(width: 4),
-        TextButton(
-          onPressed: () => _toggleDayOffToday(context, provider, client, todayNorm, isDayOffToday),
-          style: TextButton.styleFrom(
-            foregroundColor: isDayOffToday ? const Color(0xFF059669) : const Color(0xFF64748B),
-            backgroundColor: isDayOffToday ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ...recurringClients.map((client) {
+          final effShift = todayEffectiveByClient[client.id];
+          final expShift = todayExplicitByClient[client.id];
+          final isDayOff = expShift != null && expShift.shiftType == 'day_off';
+          final isScheduledToday = effShift != null;
+          final balance = provider.getClientBalance(client);
+          final isDebt = balance < 0;
+          final isPrepaid = balance > 0;
+          final dailyMargin = client.dailyPrice - client.nurseDailyPrice;
+
+          final String statusBadge;
+          final Color statusBg;
+          final Color statusFg;
+          if (isDayOff) {
+            statusBadge = 'إجازة اليوم (0 ج)';
+            statusBg = const Color(0xFFF1F5F9);
+            statusFg = const Color(0xFF475569);
+          } else if (!isScheduledToday) {
+            statusBadge = 'يوم راحة مجدول';
+            statusBg = const Color(0xFFF1F5F9);
+            statusFg = const Color(0xFF475569);
+          } else {
+            statusBadge = 'وردية اليوم مؤكدة ✓';
+            statusBg = const Color(0xFFDCFCE7);
+            statusFg = const Color(0xFF166534);
+          }
+
+          return InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id))),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFBFD),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDebt ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(client.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(6)),
+                              child: Text(statusBadge, style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.bold, color: statusFg)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isDebt ? const Color(0xFFFEE2E2) : (isPrepaid ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          isDebt
+                              ? 'متأخر ${_fmtMoney(balance.abs())}'
+                              : (isPrepaid ? 'مقدم ${_fmtMoney(balance)}' : 'خالص (0 ج)'),
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDebt ? const Color(0xFFDC2626) : (isPrepaid ? const Color(0xFF047857) : const Color(0xFF475569)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'الممرض: ${(effShift?.nurseName.isNotEmpty == true) ? effShift!.nurseName : (client.nurseAssigned ?? "غير محدد")} • عميل ${client.dailyPrice.toStringAsFixed(0)} / تمريض ${client.nurseDailyPrice.toStringAsFixed(0)} • ربح ${dailyMargin.toStringAsFixed(0)} ج/يوم',
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (canEdit || provider.canRecordPayment)
+                        _smallActionBtn(
+                          label: '💰 تحصيل',
+                          color: const Color(0xFF059669),
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (_) => QuickExcelTransactionDialog(
+                              initialType: 'client_payment',
+                              preSelectedClientId: client.id,
+                            ),
+                          ),
+                        ),
+                      if (canEdit || provider.canDistributeShifts) ...[
+                        _smallActionBtn(
+                          label: '✏️ تغيير وردية',
+                          color: const Color(0xFF0F766E),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => ShiftDistributionScreen(initialClientId: client.id)),
+                          ),
+                        ),
+                        _smallActionBtn(
+                          label: isDayOff ? 'استعادة اليوم' : 'إجازة اليوم',
+                          color: isDayOff ? const Color(0xFF047857) : const Color(0xFF64748B),
+                          onTap: () => _toggleDayOffToday(context, provider, client, todayNorm, isDayOff),
+                        ),
+                      ],
+                      _smallActionBtn(
+                        label: '💬 واتساب',
+                        color: const Color(0xFF15803D),
+                        onTap: () => WhatsAppService.shareAccountStatement(
+                          context: context,
+                          phone: client.phone,
+                          clientName: client.name,
+                          serviceType: client.serviceType,
+                          dailyPrice: client.dailyPrice,
+                          daysCount: provider.getClientServedDaysCount(client),
+                          totalDue: provider.getClientAccruedCost(client),
+                          totalPaid: provider.getClientTotalPaid(client.id),
+                          remainingBalance: balance,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // TAB 2: Caregivers Accounts & Advances (حسابات وسلف التمريض مع صرف بخصم سلفة)
+  // -------------------------------------------------------------------------
+  Widget _buildNursesAccountsTab(BuildContext context, AppProvider provider, bool isMobile, bool canEdit) {
+    final nurseNames = <String>{
+      ...provider.recurringActiveClients.map((c) => (c.nurseAssigned ?? '').trim()).where((n) => n.isNotEmpty && n != 'متغير'),
+      ...provider.caregivers.where((cg) => cg.openingBalance > 0).map((cg) => cg.name.trim()),
+      ...provider.nurseTransactions.map((t) => t.nurseName.trim()),
+    }.toList()
+      ..sort((a, b) => provider.getNurseElapsedRemainingBalance(b).compareTo(provider.getNurseElapsedRemainingBalance(a)));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (nurseNames.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: Text('لا توجد حسابات تمريض نشطة حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+          )
+        else
+          ...nurseNames.map((name) {
+            final earned = provider.getNurseElapsedEarned(name);
+            final advances = provider.getNurseTotalAdvances(name);
+            final payouts = provider.getNurseTotalPayouts(name);
+            final netDue = provider.getNurseElapsedRemainingBalance(name);
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFBFD),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 15,
+                        backgroundColor: Color(0xFFCCFBF1),
+                        child: Icon(Icons.medical_services_rounded, color: Color(0xFF0F766E), size: 16),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: netDue > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          netDue >= 0 ? 'صافي له: ${_fmtMoney(netDue)}' : 'عليه: ${_fmtMoney(netDue.abs())}',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: netDue > 0 ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      Text('المستحق: ${_fmtMoney(earned)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                      Text('سلف قائمة: ${_fmtMoney(advances)}', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: advances > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B))),
+                      Text('مصروف سابق: ${_fmtMoney(payouts)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                    ],
+                  ),
+                  if (canEdit || provider.canRecordExpense) ...[
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _smallActionBtn(
+                          label: '💸 صرف حساب (مع خصم سلفة)',
+                          color: const Color(0xFF0F766E),
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (_) => QuickExcelTransactionDialog(
+                              initialType: 'nurse_payout',
+                              preSelectedNurseName: name,
+                            ),
+                          ),
+                        ),
+                        _smallActionBtn(
+                          label: '💵 تسجيل سلفة',
+                          color: const Color(0xFFD97706),
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (_) => QuickExcelTransactionDialog(
+                              initialType: 'nurse_advance',
+                              preSelectedNurseName: name,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // TAB 3: Daily & Monthly Cashflow Table + Profit Distribution Preview
+  // -------------------------------------------------------------------------
+  Widget _buildMonthlyAnalyticsAndDistributionTab(BuildContext context, AppProvider provider, bool isMobile) {
+    final mStart = DateTime(_selectedAnalyticsMonth.year, _selectedAnalyticsMonth.month, 1);
+    final daysInMonth = DateTime(mStart.year, mStart.month + 1, 0).day;
+    final monthLabel = DateFormat('MMMM yyyy', 'ar').format(mStart);
+
+    // Balance right before the selected month
+    final double openingAll = provider.bankOpeningBalance + provider.walletOpeningBalance + provider.cashOpeningBalance;
+    double balanceBeforeMonth = openingAll;
+    for (final p in provider.payments) {
+      final d = p.paymentDate.toLocal();
+      if (DateTime(d.year, d.month, d.day).isBefore(mStart)) {
+        balanceBeforeMonth += p.amount;
+      }
+    }
+    for (final e in provider.expenses) {
+      final d = e.expenseDate.toLocal();
+      if (DateTime(d.year, d.month, d.day).isBefore(mStart)) {
+        balanceBeforeMonth -= e.amount;
+      }
+    }
+
+    // Build day-by-day rows for the month (only showing days with activity + today, with option for full summary)
+    double running = balanceBeforeMonth;
+    double monthIn = 0;
+    double monthOut = 0;
+    final List<Map<String, dynamic>> dayRows = [];
+    final now = DateTime.now();
+
+    for (int day = 1; day <= daysInMonth; day++) {
+      final cur = DateTime(mStart.year, mStart.month, day);
+      final dayIn = provider.payments.where((p) {
+        final d = p.paymentDate.toLocal();
+        return d.year == cur.year && d.month == cur.month && d.day == cur.day;
+      }).fold(0.0, (s, p) => s + p.amount);
+
+      final dayExps = provider.expenses.where((e) {
+        final d = e.expenseDate.toLocal();
+        return d.year == cur.year && d.month == cur.month && d.day == cur.day;
+      }).toList();
+
+      final nursePay = dayExps.where((e) => e.category == 'nurse_dues' || e.category == 'nurse_salary').fold(0.0, (s, e) => s + e.amount);
+      final nurseAdv = dayExps.where((e) => e.category == 'nurse_advance' || e.category == 'advances').fold(0.0, (s, e) => s + e.amount);
+      final partnerOut = dayExps.where((e) => e.category == 'partner_loan' || e.category == 'partner_settlement').fold(0.0, (s, e) => s + e.amount);
+      final otherExp = dayExps.where((e) => !{'nurse_dues', 'nurse_salary', 'nurse_advance', 'advances', 'partner_loan', 'partner_settlement'}.contains(e.category)).fold(0.0, (s, e) => s + e.amount);
+      final dayOut = nursePay + nurseAdv + partnerOut + otherExp;
+
+      running += (dayIn - dayOut);
+      monthIn += dayIn;
+      monthOut += dayOut;
+
+      final isToday = cur.year == now.year && cur.month == now.month && cur.day == now.day;
+      if (dayIn > 0 || dayOut > 0 || isToday) {
+        dayRows.add({
+          'date': cur,
+          'in': dayIn,
+          'nursePay': nursePay,
+          'nurseAdv': nurseAdv,
+          'partnerOut': partnerOut,
+          'otherExp': otherExp,
+          'out': dayOut,
+          'net': dayIn - dayOut,
+          'balance': running,
+          'isToday': isToday,
+        });
+      }
+    }
+
+    // Preview Cycle 23 Distribution with 80/20 minimum guarantee
+    final cycleCalc = provider.calculateCycle23Settlement(
+      settlementDate: DateTime(now.year, now.month, 23),
+      customNetProfit: provider.totalDistributableTreasuryCash > 0 ? provider.totalDistributableTreasuryCash : null,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Month Switcher
+        Row(
+          children: [
+            const Icon(Icons.calendar_month_rounded, color: Color(0xFF0A2540), size: 18),
+            const SizedBox(width: 6),
+            Text('الحركة اليومية لشهر $monthLabel', style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            IconButton(
+              icon: const Icon(Icons.chevron_right_rounded),
+              onPressed: () => setState(() => _selectedAnalyticsMonth = DateTime(mStart.year, mStart.month - 1, 1)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.chevron_left_rounded),
+              onPressed: () => setState(() => _selectedAnalyticsMonth = DateTime(mStart.year, mStart.month + 1, 1)),
+            ),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: Text(
-            isDayOffToday ? 'استعادة' : 'إجازة',
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              Text('وارد الشهر: +${_fmtMoney(monthIn)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF059669))),
+              Text('منصرف الشهر: -${_fmtMoney(monthOut)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFDC2626))),
+              Text('صافي الشهر: ${_fmtMoney(monthIn - monthOut)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0A2540))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Scrollable Day-by-Day Table
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: DataTable(
+            headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
+            columnSpacing: 16,
+            dataRowMinHeight: 34,
+            dataRowMaxHeight: 40,
+            columns: const [
+              DataColumn(label: Text('اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800))),
+              DataColumn(label: Text('الوارد', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF059669)))),
+              DataColumn(label: Text('تمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800))),
+              DataColumn(label: Text('سلف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800))),
+              DataColumn(label: Text('شركاء/مصاريف', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800))),
+              DataColumn(label: Text('الصافي', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800))),
+              DataColumn(label: Text('الرصيد آخر اليوم', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF0A2540)))),
+            ],
+            rows: dayRows.map((r) {
+              final d = r['date'] as DateTime;
+              final isToday = r['isToday'] as bool;
+              return DataRow(
+                color: isToday ? WidgetStateProperty.all(const Color(0xFFECFDF5)) : null,
+                cells: [
+                  DataCell(Text('${DateFormat('MM/dd').format(d)}${isToday ? " (اليوم)" : ""}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
+                  DataCell(Text(_fmtMoney(r['in'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF059669)))),
+                  DataCell(Text(_fmtMoney(r['nursePay'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
+                  DataCell(Text(_fmtMoney(r['nurseAdv'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
+                  DataCell(Text(_fmtMoney((r['partnerOut'] as double) + (r['otherExp'] as double)), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
+                  DataCell(Text(_fmtMoney(r['net'] as double), style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800, color: (r['net'] as double) >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626)))),
+                  DataCell(Text(_fmtMoney(r['balance'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF0A2540)))),
+                ],
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Partner Distribution Quick Preview Card (Excel rules: 40/40/20 + 6,000 min 80/20 + Establishment Debt)
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.pie_chart_rounded, color: Color(0xFF0A2540), size: 18),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'معاينة توزيع الأرباح (دورة 23 • حد أدنى شيماء 6,000 بنسبة 80% / 20%)',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0A2540)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  Text('م. محمد وهدان: ${_fmtMoney((cycleCalc['wahdanNet'] as num?)?.toDouble() ?? 0)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF1E3A8A))),
+                  Text('أ/ شيماء: ${_fmtMoney((cycleCalc['shimaaNet'] as num?)?.toDouble() ?? 0)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF7C3AED))),
+                  Text('أ/ محمد عبدالعزيز: ${_fmtMoney((cycleCalc['zezoNet'] as num?)?.toDouble() ?? 0)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F766E))),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSettlementScreen())),
+                    icon: const Icon(Icons.calculate_rounded, size: 16),
+                    label: const Text('فتح شاشة توزيع الأرباح (23)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0A2540), foregroundColor: Colors.white),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => showDialog(context: context, builder: (_) => const EstablishmentDebtDialog()),
+                    icon: const Icon(Icons.account_balance_rounded, size: 16),
+                    label: Text('مديونية التأسيس (${_fmtMoney(provider.establishmentDebt.totalRemaining)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ],
-    ];
+    );
+  }
+
+  // =========================================================================
+  // 4. Compact Tools Strip
+  // =========================================================================
+  Widget _buildCompactToolsBar(BuildContext context, AppProvider provider) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _toolPill(Icons.edit_calendar_rounded, 'دفتر الورديات', const Color(0xFF0F766E),
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()))),
+          _toolPill(Icons.badge_rounded, 'سجل الكوادر (${provider.caregivers.length})', const Color(0xFF7C3AED),
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CaregiversScreen()))),
+          _toolPill(Icons.calendar_view_week_rounded, 'تقفيل الأسبوع (الخميس)', const Color(0xFF9A7444),
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklyMonthlySettlementScreen(initialTab: 'weekly')))),
+          _toolPill(Icons.campaign_rounded, 'عروض الحالات (${provider.openCaseOffersCount})', const Color(0xFF2563EB),
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CaseOffersScreen()))),
+          _toolPill(Icons.sensors_rounded, 'المتواجدون (${provider.onlineCaregiversCount})', const Color(0xFF059669),
+              () => showDialog(context: context, builder: (_) => const LivePresenceDialog())),
+          _toolPill(Icons.radar_rounded, 'رادار الأمان', const Color(0xFFDC2626),
+              () => showDialog(context: context, builder: (_) => const LeakageRadarDialog())),
+          _toolPill(Icons.forum_rounded, 'غرفة الشات', const Color(0xFF475569),
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamChatScreen()))),
+        ],
+      ),
+    );
+  }
+
+  Widget _toolPill(IconData icon, String label, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 5),
+            Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniFilterChip(String label, bool active, VoidCallback onTap, {Color activeColor = const Color(0xFF0A2540)}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? activeColor : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: active ? Colors.white : const Color(0xFF334155)),
+        ),
+      ),
+    );
+  }
+
+  Widget _smallActionBtn({required String label, required Color color, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.30)),
+        ),
+        child: Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
+      ),
+    );
   }
 
   void _toggleDayOffToday(
@@ -1176,45 +1433,23 @@ class DashboardScreen extends StatelessWidget {
           ),
           content: Text(
             isCurrentlyDayOff
-                ? 'هل تريد إلغاء إجازة اليوم ($todayStr) لحالة «${client.name}» وإعادة احتساب الوردية تلقائياً حسب العقد؟'
-                : 'هل لم تعمل وردية اليوم ($todayStr) لحالة «${client.name}»؟\nسيتم استبعاد اليوم من حساب العميل والممرض (0 ج.م).',
+                ? 'هل تريد إلغاء إجازة اليوم ($todayStr) لحالة «${client.name}» وإعادة احتساب الوردية تلقائياً؟'
+                : 'هل لم تعمل وردية اليوم ($todayStr) لحالة «${client.name}»؟ سيتم استبعاد اليوم من حساب العميل والممرض (0 ج.م).',
             style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(ctx);
                 if (isCurrentlyDayOff) {
                   await provider.revertShiftToContractDefault(clientId: client.id, date: todayNorm);
                 } else {
-                  await provider.markClientDayOff(clientId: client.id, date: todayNorm, notes: 'إجازة مسجلة من شباك المتابعة اليومية');
-                }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        isCurrentlyDayOff
-                            ? 'تمت استعادة وردية اليوم لحالة «${client.name}» تلقائياً ✓'
-                            : 'تم تسجيل اليوم كإجازة (0 ج.م) لحالة «${client.name}» ✓',
-                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                      ),
-                      backgroundColor: const Color(0xFF0F766E),
-                    ),
-                  );
+                  await provider.markClientDayOff(clientId: client.id, date: todayNorm, notes: 'إجازة مسجلة من لوحة القيادة');
                 }
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isCurrentlyDayOff ? const Color(0xFF059669) : const Color(0xFF475569),
-                foregroundColor: Colors.white,
-              ),
-              child: Text(
-                isCurrentlyDayOff ? 'استعادة الوردية' : 'تأكيد الإجازة',
-                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-              ),
+              style: ElevatedButton.styleFrom(backgroundColor: isCurrentlyDayOff ? const Color(0xFF059669) : const Color(0xFF475569), foregroundColor: Colors.white),
+              child: Text(isCurrentlyDayOff ? 'استعادة الوردية' : 'تأكيد الإجازة', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -1222,211 +1457,64 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  // 4. Quick Actions Launchpad
-  Widget _buildQuickActionsLaunchpad(BuildContext context, AppProvider provider, bool isMobile) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'روابط الوصول السريع',
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildLaunchpadPill(
-                icon: Icons.person_add_alt_1_rounded,
-                label: 'تسجيل حالة جديدة',
-                color: const Color(0xFF0D9488),
-                onTap: () => showDialog(context: context, builder: (_) => const AddEditClientDialog()),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.lock_clock_rounded,
-                label: 'تقفيل ومطابقة الخزينة',
-                color: const Color(0xFF0F766E),
-                onTap: () => showDialog(context: context, builder: (_) => const DailyReconciliationDialog()),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'شات وتنبيهات الشركة',
-                color: const Color(0xFF10B981),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeamChatScreen())),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.campaign_outlined,
-                label: 'جروب الحالات والفرص',
-                color: const Color(0xFFF59E0B),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CaseOffersScreen())),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.business_rounded,
-                label: 'تخصيص اللوجو واسم الشركة',
-                color: const Color(0xFF9A7444),
-                onTap: () => showDialog(context: context, builder: (_) => const EditCompanyDialog()),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.radar_rounded,
-                label: 'رادار كشف التسريب 🛰️',
-                color: const Color(0xFFDC2626),
-                onTap: () => showDialog(context: context, builder: (_) => const LeakageRadarDialog()),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.science_outlined,
-                label: 'مختبر اختبار الرادار 🧪',
-                color: const Color(0xFF7C3AED),
-                onTap: () => showDialog(context: context, builder: (_) => const LeakageRadarTestDialog()),
-              ),
-              _buildLaunchpadPill(
-                icon: Icons.sensors_rounded,
-                label: 'المتواجدون الآن (${provider.onlineCaregiversCount}) 🟢',
-                color: const Color(0xFF059669),
-                onTap: () => showDialog(context: context, builder: (_) => const LivePresenceDialog()),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLaunchpadPill({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.2)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: color)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Leakage Radar Alert Banner
-  Widget _buildLeakageRadarAlertBanner(BuildContext context, AppProvider provider, bool isMobile) {
+  Widget _buildLeakageRadarAlertBanner(BuildContext context, AppProvider provider) {
     final count = provider.activeLeakageAlerts.length;
     final firstAlert = provider.activeLeakageAlerts.first;
-
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF991B1B), Color(0xFFDC2626)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.red.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        gradient: const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFF991B1B)]),
+        borderRadius: BorderRadius.circular(14),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.radar_rounded, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 12),
+          const Icon(Icons.radar_rounded, color: Colors.white, size: 22),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'رادار الأمان: اشتباه تسريب حالة ($count)',
-                      style: const TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '${firstAlert.distanceMeters.toStringAsFixed(0)} متر',
-                        style: const TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.amberAccent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  'تم رصد تواجد الممرض (${firstAlert.nurseName}) بالقرب من العميل (${firstAlert.clientName}) المنتهي حسابه!',
-                  style: const TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 11,
-                    color: Colors.white,
-                   fontWeight: FontWeight.bold,),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text('رادار الأمان: اشتباه تسريب حالة ($count)', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                Text('تواجد (${firstAlert.nurseName}) بالقرب من (${firstAlert.clientName}) — ${firstAlert.distanceMeters.toStringAsFixed(0)} متر', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
-          const SizedBox(width: 8),
           ElevatedButton(
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (_) => const LeakageRadarDialog(),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF991B1B),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text(
-              'فتح الرادار 🛰️',
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
-            ),
+            onPressed: () => showDialog(context: context, builder: (_) => const LeakageRadarDialog()),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF991B1B)),
+            child: const Text('فتح الرادار', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
+}
+
+class _DashTxItem {
+  final String id;
+  final bool isIncome;
+  final String title;
+  final String badge;
+  final double amount;
+  final DateTime date;
+  final DateTime createdAt;
+  final String channel;
+  final String notes;
+  final PaymentModel? payment;
+  final ExpenseModel? expense;
+  double balanceAfter = 0.0;
+
+  _DashTxItem({
+    required this.id,
+    required this.isIncome,
+    required this.title,
+    required this.badge,
+    required this.amount,
+    required this.date,
+    required this.createdAt,
+    required this.channel,
+    required this.notes,
+    this.payment,
+    this.expense,
+  });
 }

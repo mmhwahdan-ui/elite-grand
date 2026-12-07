@@ -14,6 +14,7 @@ import '../models/chat_message_model.dart';
 import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
 import '../models/leakage_alert_model.dart';
+import '../models/establishment_debt_model.dart';
 
 class StorageService {
   static const String _keyUsers = 'eg_users_data';
@@ -43,6 +44,7 @@ class StorageService {
   static const String _keyLeakageAlerts = 'eg_leakage_alerts_data';
   static const String _keyFontScale = 'eg_font_scale_pref';
   static const String _keyLastRemoteTs = 'eg_last_remote_ts';
+  static const String _keyEstablishmentDebt = 'eg_establishment_debt_data';
 
   final SharedPreferences prefs;
 
@@ -508,5 +510,23 @@ class StorageService {
   Future<void> saveLeakageAlerts(List<LeakageAlertModel> list) async {
     final data = list.map((a) => a.toJson()).toList();
     await prefs.setString(_keyLeakageAlerts, jsonEncode(data));
+  }
+
+  // Establishment Debt Ledger (مديونية مصاريف التأسيس)
+  EstablishmentDebtLedger loadEstablishmentDebt() {
+    final jsonStr = prefs.getString(_keyEstablishmentDebt);
+    if (jsonStr == null || jsonStr.isEmpty) {
+      return EstablishmentDebtLedger.defaultSeeded();
+    }
+    try {
+      final Map decoded = jsonDecode(jsonStr);
+      return EstablishmentDebtLedger.fromMap(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return EstablishmentDebtLedger.defaultSeeded();
+    }
+  }
+
+  Future<void> saveEstablishmentDebt(EstablishmentDebtLedger ledger) async {
+    await prefs.setString(_keyEstablishmentDebt, jsonEncode(ledger.toMap()));
   }
 }

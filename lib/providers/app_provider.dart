@@ -20,6 +20,7 @@ import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
 import '../models/settlement_report_model.dart';
 import '../models/leakage_alert_model.dart';
+import '../models/establishment_debt_model.dart';
 import '../services/storage_service.dart';
 import '../services/cloud_sync_service.dart';
 
@@ -66,6 +67,7 @@ class AppProvider extends ChangeNotifier {
   final Set<String> _knownInstructionIds = {};
   List<String> _deletedIds = [];
   Map<String, double> _openingBalances = {'bank': 0.0, 'wallet': 0.0, 'cash': 0.0};
+  EstablishmentDebtLedger _establishmentDebt = EstablishmentDebtLedger.defaultSeeded();
 
   static final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   List<AppNotificationModel> _notifications = [];
@@ -135,6 +137,23 @@ class AppProvider extends ChangeNotifier {
   List<ManagementInstructionModel> get activeManagementInstructions => _managementInstructions.where((i) => i.isActive).toList();
   List<String> get deletedIds => List.unmodifiable(_deletedIds);
   Map<String, double> get openingBalances => Map.unmodifiable(_openingBalances);
+  EstablishmentDebtLedger get establishmentDebt => _establishmentDebt;
+  List<ClientModel> get recurringActiveClients =>
+      _clients.where((c) => c.status == 'active' && c.id != 'cli_quick_visit').toList();
+
+  /// إجمالي سلف التمريض القائمة حالياً (المبالغ المصروفة كسلف للتمريض)
+  double get activeNurseAdvancesTotal {
+    return _nurseTransactions
+        .where((t) => t.type == 'advance')
+        .fold(0.0, (s, t) => s + t.amount);
+  }
+
+  /// إجمالي سلف الشركاء قصيرة الأجل (غير قرض رأس المال)
+  double get partnerShortTermAdvancesTotal {
+    return _partnerLoans
+        .where((l) => l.remainingAmount > 0 && !(l.partnerUsername == 'shimaa' && l.repaymentType == 'installments'))
+        .fold(0.0, (s, l) => s + l.remainingAmount);
+  }
   bool get isLoading => _isLoading;
   String? get statusMessage => _statusMessage;
   SyncStatus get syncStatus => cloudSyncService.status;
@@ -1049,6 +1068,7 @@ class AppProvider extends ChangeNotifier {
     _users = storageService.loadUsers();
     _deletedIds = storageService.loadDeletedIds();
     _openingBalances = storageService.loadOpeningBalances();
+    _establishmentDebt = storageService.loadEstablishmentDebt();
     _hasPendingOfflineSync = storageService.loadPendingOfflineSync();
     _companyName = storageService.loadCompanyName();
     _companySubtitle = storageService.loadCompanySubtitle();
@@ -3227,6 +3247,7 @@ class AppProvider extends ChangeNotifier {
         notifications: _notifications,
         deletedIds: _deletedIds,
         openingBalances: _openingBalances,
+        establishmentDebt: _establishmentDebt,
       );
       notifyListeners();
     }
@@ -3677,6 +3698,14 @@ class AppProvider extends ChangeNotifier {
           }
         }
         _statusMessage = 'تمت المزامنة بنجاح';
+        if (result.establishmentDebt != null) {
+          final remoteDelSet = _deletedIds.toSet();
+          final mergedEstTx = result.establishmentDebt!.transactions
+              .where((t) => !remoteDelSet.contains(t.id))
+              .toList();
+          _establishmentDebt = result.establishmentDebt!.copyWith(transactions: mergedEstTx);
+          await storageService.saveEstablishmentDebt(_establishmentDebt);
+        }
         if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty) {
           await storageService.saveLastRemoteTimestamp(result.lastUpdated);
         }
@@ -3718,6 +3747,7 @@ class AppProvider extends ChangeNotifier {
     await storageService.saveChatMessages(_chatMessages);
     await storageService.saveCaseOffers(_caseOffers);
     await storageService.saveOpeningBalances(_openingBalances);
+    await storageService.saveEstablishmentDebt(_establishmentDebt);
     await storageService.saveNotifications(_notifications);
     await storageService.saveManagementInstructions(_managementInstructions);
 
@@ -3743,6 +3773,7 @@ class AppProvider extends ChangeNotifier {
         managementInstructions: _managementInstructions,
         deletedIds: _deletedIds,
         openingBalances: _openingBalances,
+        establishmentDebt: _establishmentDebt,
       );
       if (success) {
         _hasPendingOfflineSync = false;
@@ -4359,6 +4390,100 @@ class AppProvider extends ChangeNotifier {
     await _persistAndSync();
   }
 
+  /// صرف حساب تمريض بنفس بساطة شيت الإكسيل:
+  /// يُدخل المستخدم (إجمالي المستحق) و(خصم السلفة)، فيخرج من الخزينة الصافي فقط (المبلغ − خصم السلفة)
+  /// مع تسجيل التفاصيل الكاملة للفترة (من/إلى تاريخ + عدد الأيام) بدون أي ازدواجية محاسبية.
+  Future<void> recordNursePayoutWithAdvanceDeduction({
+    required String nurseName,
+    required double grossAmount,
+    double advanceDeducted = 0.0,
+    required DateTime date,
+    String paymentChannel = 'bank',
+    String notes = '',
+    String? clientId,
+    String? clientName,
+    DateTime? periodFrom,
+    DateTime? periodTo,
+    int? daysCount,
+  }) async {
+    final safeAdvance = advanceDeducted.clamp(0.0, grossAmount);
+    final netCashOut = (grossAmount - safeAdvance).clamp(0.0, double.infinity);
+
+    final fmt = DateFormat('yyyy/MM/dd');
+    final parts = <String>[];
+    if (periodFrom != null && periodTo != null) {
+      parts.add('الفترة: ${fmt.format(periodFrom)} ← ${fmt.format(periodTo)}');
+    } else if (periodTo != null) {
+      parts.add('حتى: ${fmt.format(periodTo)}');
+    }
+    if (daysCount != null && daysCount > 0) {
+      parts.add('$daysCount يوم');
+    }
+    if (safeAdvance > 0) {
+      parts.add('إجمالي مستحق ${grossAmount.toStringAsFixed(0)} ج − خصم سلفة ${safeAdvance.toStringAsFixed(0)} ج = صافي منصرف ${netCashOut.toStringAsFixed(0)} ج');
+    }
+    if (notes.trim().isNotEmpty) {
+      parts.add(notes.trim());
+    }
+
+    await recordNurseTransaction(
+      nurseName: nurseName,
+      amount: netCashOut,
+      date: date,
+      type: 'payout',
+      paymentChannel: paymentChannel,
+      notes: parts.join(' | '),
+      clientId: clientId,
+      clientName: clientName,
+    );
+  }
+
+  // ==========================================
+  // --- Establishment Debt Ledger (مديونية مصاريف التأسيس) ---
+  // ==========================================
+
+  Future<void> addEstablishmentDebtTransaction({
+    required DateTime date,
+    required String partnerUsername, // 'shimaa' | 'zezo'
+    required double amount,
+    String type = 'payment', // 'payment' | 'addition'
+    String method = 'from_distribution', // 'from_distribution' | 'direct_transfer'
+    String monthLabel = '',
+    String notes = '',
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager) return;
+    final pName = partnerUsername == 'shimaa' ? 'أ/ شيماء' : 'أ/ محمد عبدالعزيز';
+    final tx = EstablishmentDebtTransaction(
+      id: 'est_${_uuid.v4().substring(0, 8)}',
+      date: date,
+      partnerUsername: partnerUsername,
+      partnerName: pName,
+      type: type,
+      amount: amount,
+      method: method,
+      monthLabel: monthLabel.trim(),
+      notes: notes.trim(),
+    );
+    final updatedList = [tx, ..._establishmentDebt.transactions];
+    updatedList.sort((a, b) => b.date.compareTo(a.date));
+    _establishmentDebt = _establishmentDebt.copyWith(transactions: updatedList);
+    await _logAction(
+      title: type == 'payment' ? 'سداد مديونية التأسيس' : 'إضافة على مديونية التأسيس',
+      description: 'تم تسجيل ${tx.typeArabic} على $pName بقيمة ${amount.toStringAsFixed(0)} ج.م (${tx.methodArabic})',
+      actionType: 'establishment_debt',
+    );
+    await _persistAndSync();
+  }
+
+  Future<void> deleteEstablishmentDebtTransaction(String txId) async {
+    if (!canEditAnyData && !isAccountant && !isManager) return;
+    if (!_deletedIds.contains(txId)) _deletedIds.add(txId);
+    final updatedList = _establishmentDebt.transactions.where((t) => t.id != txId).toList();
+    _establishmentDebt = _establishmentDebt.copyWith(transactions: updatedList);
+    await storageService.saveDeletedIds(_deletedIds);
+    await _persistAndSync();
+  }
+
   Future<void> deleteNurseTransaction(String id) async {
     if (!canEditAnyData) return;
     String targetNurse = 'ممرض';
@@ -4668,10 +4793,10 @@ class AppProvider extends ChangeNotifier {
     final shimaaBase = profit * 0.40;
     final zezoBase = profit * 0.20;
 
-    // 2. Minimum guarantee for Shimaa: 6,000 EGP
-    // إذا كان أرباح shimaa أقل من 6000 جنيه تحصل على 6000 جنيه
-    // ويخصم الفرق مصاريف إدارية من أرباح باقي الشركاء كلاً حسب نسبته
-    // (نسبة وهدان 40% ونسبة زيزو 20%، أي نسبة 2 إلى 1: وهدان يتحمل ثلثي الفرق وزيزو يتحمل الثلث)
+    // 2. Minimum guarantee for Shimaa: 6,000 EGP (شامل قسط القرض)
+    // قاعدة شيت الإدارة المعتمدة:
+    // إذا كان نصيب شيماء العادي أقل من 6,000 ج.م، يُرفع نصيبها إلى 6,000 ج.م
+    // ويُخصم الفرق من باقي الشركاء بنسبة التحمل المعتمدة: 80% على م. محمد وهدان و 20% على أ/ محمد عبدالعزيز
     double shimaaSubsidy = 0.0;
     double wahdanAdminDeduction = 0.0;
     double zezoAdminDeduction = 0.0;
@@ -4682,9 +4807,8 @@ class AppProvider extends ChangeNotifier {
     if (profit > 0 && shimaaBase < 6000.0) {
       shimaaSubsidy = 6000.0 - shimaaBase;
       shimaaFinal = 6000.0;
-      // Deducted from Wahdan (40/60) and Zezo (20/60)
-      wahdanAdminDeduction = shimaaSubsidy * (40.0 / 60.0);
-      zezoAdminDeduction = shimaaSubsidy * (20.0 / 60.0);
+      wahdanAdminDeduction = shimaaSubsidy * 0.80;
+      zezoAdminDeduction = shimaaSubsidy * 0.20;
       wahdanFinal = (wahdanBase - wahdanAdminDeduction).clamp(0.0, double.infinity);
       zezoFinal = (zezoBase - zezoAdminDeduction).clamp(0.0, double.infinity);
     }
@@ -4694,15 +4818,33 @@ class AppProvider extends ChangeNotifier {
     final shimaaLoan = getPartnerMonthlyLoanDeduction('shimaa').clamp(0.0, shimaaFinal);
     final zezoLoan = getPartnerMonthlyLoanDeduction('zezo').clamp(0.0, zezoFinal);
 
-    final wahdanNet = (wahdanFinal - wahdanLoan).clamp(0.0, double.infinity);
-    final shimaaNet = (shimaaFinal - shimaaLoan).clamp(0.0, double.infinity);
-    final zezoNet = (zezoFinal - zezoLoan).clamp(0.0, double.infinity);
+    final wahdanBeforeEst = (wahdanFinal - wahdanLoan).clamp(0.0, double.infinity);
+    final shimaaBeforeEst = (shimaaFinal - shimaaLoan).clamp(0.0, double.infinity);
+    final zezoBeforeEst = (zezoFinal - zezoLoan).clamp(0.0, double.infinity);
+
+    // 4. Establishment Debt auto-deduction for payments logged as 'from_distribution' on settlementDate
+    final shimaaEstDed = _establishmentDebt
+        .distributionDeductionOnDate('shimaa', settlementDate)
+        .clamp(0.0, shimaaBeforeEst);
+    final zezoEstDed = _establishmentDebt
+        .distributionDeductionOnDate('zezo', settlementDate)
+        .clamp(0.0, zezoBeforeEst);
+    final wahdanEstBonus = shimaaEstDed + zezoEstDed;
+
+    final wahdanNet = wahdanBeforeEst + wahdanEstBonus;
+    final shimaaNet = (shimaaBeforeEst - shimaaEstDed).clamp(0.0, double.infinity);
+    final zezoNet = (zezoBeforeEst - zezoEstDed).clamp(0.0, double.infinity);
 
     final totalDisbursed = wahdanNet + shimaaNet + zezoNet;
     final treasuryBefore = totalTreasuryBalance;
     final remainingTreasury = treasuryBefore - totalDisbursed;
 
     final reserve = effectiveCashReserveInTreasury; // 36,000 - المتبقي من قرض رأس المال (30,000 حالياً ويزيد 1,000 شهرياً)
+    final double capitalInstallmentThisCycle = _partnerLoans
+        .where((l) => l.partnerUsername == 'shimaa' && l.repaymentType == 'installments' && l.remainingAmount > 0)
+        .fold(0.0, (s, l) => s + (l.monthlyDeduction < l.remainingAmount ? l.monthlyDeduction : l.remainingAmount))
+        .clamp(0.0, shimaaLoan);
+    final nextMonthCashReserve = (reserve + capitalInstallmentThisCycle).clamp(0.0, mandatoryReserve);
     final clientAdvances = totalClientAdvancesHeldByCompany;
     final unpaidCaregiverDues = totalUnpaidCaregiverDues;
     final nurseAdvanceEscrow = totalNurseAdvanceEscrowHeld;
@@ -4722,6 +4864,8 @@ class AppProvider extends ChangeNotifier {
       'totalClientAdvances': clientAdvances,
       'unpaidCaregiverDues': unpaidCaregiverDues,
       'mandatoryReserve': reserve,
+      'nextMonthCashReserve': nextMonthCashReserve,
+      'capitalInstallmentThisCycle': capitalInstallmentThisCycle,
       'totalOpeningCapital': mandatoryReserve,
       'capitalLoanOutstanding': capitalLoanOutstanding,
       'nurseAdvanceEscrow': nurseAdvanceEscrow,
@@ -4733,16 +4877,22 @@ class AppProvider extends ChangeNotifier {
       'wahdanAdminDeduction': wahdanAdminDeduction,
       'wahdanFinal': wahdanFinal,
       'wahdanLoan': wahdanLoan,
+      'wahdanBeforeEst': wahdanBeforeEst,
+      'wahdanEstBonus': wahdanEstBonus,
       'wahdanNet': wahdanNet,
       'shimaaBase': shimaaBase,
       'shimaaSubsidy': shimaaSubsidy,
       'shimaaFinal': shimaaFinal,
       'shimaaLoan': shimaaLoan,
+      'shimaaBeforeEst': shimaaBeforeEst,
+      'shimaaEstDed': shimaaEstDed,
       'shimaaNet': shimaaNet,
       'zezoBase': zezoBase,
       'zezoAdminDeduction': zezoAdminDeduction,
       'zezoFinal': zezoFinal,
       'zezoLoan': zezoLoan,
+      'zezoBeforeEst': zezoBeforeEst,
+      'zezoEstDed': zezoEstDed,
       'zezoNet': zezoNet,
       'totalDisbursed': totalDisbursed,
       'treasuryBefore': treasuryBefore,
