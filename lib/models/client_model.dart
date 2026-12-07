@@ -1,3 +1,71 @@
+class ClientServicePeriod {
+  final String id;
+  final String label;
+  final DateTime startDate;
+  final DateTime endDate;
+  final int daysCount;
+  final double clientCost;
+  final double nurseCost;
+  final double totalPaid;
+  final double closingBalance;
+  final double companyProfit;
+  final DateTime closedAt;
+  final String notes;
+
+  const ClientServicePeriod({
+    required this.id,
+    required this.label,
+    required this.startDate,
+    required this.endDate,
+    required this.daysCount,
+    required this.clientCost,
+    required this.nurseCost,
+    required this.totalPaid,
+    required this.closingBalance,
+    required this.companyProfit,
+    required this.closedAt,
+    this.notes = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'label': label,
+        'startDate': startDate.toIso8601String(),
+        'endDate': endDate.toIso8601String(),
+        'daysCount': daysCount,
+        'clientCost': clientCost,
+        'nurseCost': nurseCost,
+        'totalPaid': totalPaid,
+        'closingBalance': closingBalance,
+        'companyProfit': companyProfit,
+        'closedAt': closedAt.toIso8601String(),
+        'notes': notes,
+      };
+
+  factory ClientServicePeriod.fromMap(Map<String, dynamic> map) {
+    return ClientServicePeriod(
+      id: map['id']?.toString() ?? '',
+      label: map['label']?.toString() ?? 'مدة سابقة',
+      startDate: map['startDate'] != null
+          ? DateTime.tryParse(map['startDate'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      endDate: map['endDate'] != null
+          ? DateTime.tryParse(map['endDate'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      daysCount: (map['daysCount'] as num?)?.toInt() ?? 0,
+      clientCost: (map['clientCost'] as num?)?.toDouble() ?? 0.0,
+      nurseCost: (map['nurseCost'] as num?)?.toDouble() ?? 0.0,
+      totalPaid: (map['totalPaid'] as num?)?.toDouble() ?? 0.0,
+      closingBalance: (map['closingBalance'] as num?)?.toDouble() ?? 0.0,
+      companyProfit: (map['companyProfit'] as num?)?.toDouble() ?? 0.0,
+      closedAt: map['closedAt'] != null
+          ? DateTime.tryParse(map['closedAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      notes: map['notes']?.toString() ?? '',
+    );
+  }
+}
+
 class ClientModel {
   final String id;
   String name;
@@ -25,6 +93,8 @@ class ClientModel {
   final List<int> activeWeekdays; // أرقام أيام الأسبوع (6=السبت, 7=الأحد, 1=الإثنين, 2=الثلاثاء, 3=الأربعاء, 4=الخميس, 5=الجمعة)
   final String settlementFrequency; // 'weekly' (تقفيل أسبوعي كل خميس), 'monthly' (تقفيل شهري)
   final bool isLeakageMonitoringDisabled; // تعطيل إنذار ومراقبة تسريب الحالة عبر الرادار (false = مراقب, true = موقوف عنه الإنذار)
+  final DateTime? currentPeriodStartDate; // بداية جدول المدة الحالية بعد تقفيل المدد السابقة
+  final List<ClientServicePeriod> archivedPeriods; // أرشيف مدد الخدمة السابقة المقفّلة
 
   ClientModel({
     required this.id,
@@ -51,6 +121,8 @@ class ClientModel {
     this.activeWeekdays = const [1, 2, 3, 4, 5, 6, 7],
     this.settlementFrequency = 'weekly',
     this.isLeakageMonitoringDisabled = false,
+    this.currentPeriodStartDate,
+    this.archivedPeriods = const [],
   });
 
   // Calculate served days (based on determined duration or elapsed days if open-ended, respecting 4 or 5 days/week schedules)
@@ -284,6 +356,9 @@ class ClientModel {
     List<int>? activeWeekdays,
     String? settlementFrequency,
     bool? isLeakageMonitoringDisabled,
+    DateTime? currentPeriodStartDate,
+    bool clearCurrentPeriodStartDate = false,
+    List<ClientServicePeriod>? archivedPeriods,
   }) {
     return ClientModel(
       id: id ?? this.id,
@@ -310,6 +385,8 @@ class ClientModel {
       activeWeekdays: activeWeekdays ?? this.activeWeekdays,
       settlementFrequency: settlementFrequency ?? this.settlementFrequency,
       isLeakageMonitoringDisabled: isLeakageMonitoringDisabled ?? this.isLeakageMonitoringDisabled,
+      currentPeriodStartDate: clearCurrentPeriodStartDate ? null : (currentPeriodStartDate ?? this.currentPeriodStartDate),
+      archivedPeriods: archivedPeriods ?? this.archivedPeriods,
     );
   }
 
@@ -339,6 +416,8 @@ class ClientModel {
       'activeWeekdays': activeWeekdays,
       'settlementFrequency': settlementFrequency,
       'isLeakageMonitoringDisabled': isLeakageMonitoringDisabled,
+      if (currentPeriodStartDate != null) 'currentPeriodStartDate': currentPeriodStartDate!.toIso8601String(),
+      if (archivedPeriods.isNotEmpty) 'archivedPeriods': archivedPeriods.map((p) => p.toMap()).toList(),
     };
   }
 
@@ -347,6 +426,14 @@ class ClientModel {
     if (map['activeWeekdays'] is List) {
       parsedWeekdays = (map['activeWeekdays'] as List)
           .map((e) => (e as num).toInt())
+          .toList();
+    }
+
+    List<ClientServicePeriod> parsedPeriods = const [];
+    if (map['archivedPeriods'] is List) {
+      parsedPeriods = (map['archivedPeriods'] as List)
+          .whereType<Map>()
+          .map((e) => ClientServicePeriod.fromMap(Map<String, dynamic>.from(e)))
           .toList();
     }
 
@@ -382,6 +469,10 @@ class ClientModel {
       activeWeekdays: parsedWeekdays,
       settlementFrequency: map['settlementFrequency'] ?? 'weekly',
       isLeakageMonitoringDisabled: map['isLeakageMonitoringDisabled'] ?? false,
+      currentPeriodStartDate: map['currentPeriodStartDate'] != null
+          ? DateTime.tryParse(map['currentPeriodStartDate'].toString())
+          : null,
+      archivedPeriods: parsedPeriods,
     );
   }
 }

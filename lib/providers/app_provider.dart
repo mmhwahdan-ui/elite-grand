@@ -2295,6 +2295,181 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
+  /// تقفيل مدة خدمة حالية لعميل والبدء بجدول جديد مع حفظ بيانات المدة القديمة وترحيل الرصيد المتبقي تلقائياً
+  Future<void> closeClientServicePeriod({
+    required String clientId,
+    required DateTime periodEndDate,
+    String notes = '',
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager) return;
+    final idx = _clients.indexWhere((c) => c.id == clientId);
+    if (idx == -1) return;
+    final client = _clients[idx];
+
+    final endNorm = DateTime(periodEndDate.year, periodEndDate.month, periodEndDate.day);
+    final DateTime startNorm;
+    if (client.currentPeriodStartDate != null) {
+      final s = client.currentPeriodStartDate!.toLocal();
+      startNorm = DateTime(s.year, s.month, s.day);
+    } else if (client.startDate != null) {
+      final s = client.startDate!.toLocal();
+      startNorm = DateTime(s.year, s.month, s.day);
+    } else {
+      startNorm = endNorm;
+    }
+
+    final allDays = getEffectiveClientServiceDays(client);
+    final periodDays = allDays.where((d) {
+      final dl = d.date.toLocal();
+      final dn = DateTime(dl.year, dl.month, dl.day);
+      return !dn.isBefore(startNorm) && !dn.isAfter(endNorm);
+    }).toList();
+
+    final periodPayments = _payments.where((p) {
+      if (p.clientId != clientId) return false;
+      final dl = p.paymentDate.toLocal();
+      final dn = DateTime(dl.year, dl.month, dl.day);
+      return !dn.isBefore(startNorm) && !dn.isAfter(endNorm);
+    }).toList();
+
+    final double periodClientCost = periodDays.fold(0.0, (s, d) => s + d.clientPrice);
+    final double periodNurseCost = periodDays.fold(0.0, (s, d) => s + d.nursePrice);
+    final double periodPaid = periodPayments.fold(0.0, (s, p) => s + p.amount);
+    final double closingBalance = getClientElapsedBalance(client, asOfDate: endNorm);
+
+    final fmt = DateFormat('yyyy/MM/dd');
+    final periodNumber = client.archivedPeriods.length + 1;
+    final periodRecord = ClientServicePeriod(
+      id: 'per_${_uuid.v4().substring(0, 8)}',
+      label: 'مدة $periodNumber (${fmt.format(startNorm)} ← ${fmt.format(endNorm)})',
+      startDate: startNorm,
+      endDate: endNorm,
+      daysCount: periodDays.length,
+      clientCost: periodClientCost,
+      nurseCost: periodNurseCost,
+      totalPaid: periodPaid,
+      closingBalance: closingBalance,
+      companyProfit: periodClientCost - periodNurseCost,
+      closedAt: DateTime.now(),
+      notes: notes.trim(),
+    );
+
+    final nextStart = endNorm.add(const Duration(days: 1));
+    _clients[idx] = client.copyWith(
+      currentPeriodStartDate: nextStart,
+      archivedPeriods: [periodRecord, ...client.archivedPeriods],
+      updatedAt: DateTime.now(),
+    );
+
+    await _logAction(
+      title: 'تقفيل مدة خدمة وفتح جدول جديد',
+      description:
+          'تم تقفيل ${periodRecord.label} للعميل «${client.name}» (${periodDays.length} يوم • الرصيد المرحّل: ${closingBalance.toStringAsFixed(0)} ج.م)',
+      actionType: 'close_period',
+      metadata: {'clientId': clientId, 'periodId': periodRecord.id},
+    );
+    await _persistAndSync();
+  }
+
+  /// رد المبلغ المتبقي (الرصيد الدائن/المقدم) للعميل عند وقف الخدمة أو التسوية
+  /// يُسجّل كدفعة مرتدة سالبة على العميل وقناة الخزينة:
+  /// - يخفض رصيد الخزينة بنفس المبلغ بدقة
+  /// - يصفّر رصيد العميل الدائن بدون أي ازدواجية أو احتسابه كمصروف تشغيلي!
+  Future<void> refundClientRemainingBalance({
+    required String clientId,
+    required double amount,
+    required DateTime date,
+    String paymentChannel = 'bank',
+    String notes = '',
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager && !canRecordPayment) return;
+    if (amount <= 0) return;
+    final client = _clients.where((c) => c.id == clientId).firstOrNull;
+    if (client == null) return;
+
+    final refundPayment = PaymentModel(
+      id: 'ref_${_uuid.v4().substring(0, 8)}',
+      clientId: clientId,
+      clientName: client.name,
+      amount: -amount, // Negative payment = refund out of treasury & reduces client prepaid credit cleanly!
+      paymentDate: date,
+      paymentChannel: paymentChannel,
+      paymentMethod: paymentChannel == 'cash' ? 'cash' : 'transfer',
+      notes: notes.trim().isNotEmpty
+          ? 'رد باقي رصيد للعميل: ${notes.trim()}'
+          : 'رد باقي الرصيد المتبقي للعميل عند وقف/تقفيل الخدمة',
+      receivedBy: _currentUser?.username ?? 'zezo',
+      createdAt: DateTime.now(),
+    );
+
+    _payments.insert(0, refundPayment);
+    await _logAction(
+      title: 'رد باقي رصيد مقدم للعميل',
+      description:
+          'تم رد مبلغ ${amount.toStringAsFixed(0)} ج.م للعميل «${client.name}» من (${_getChannelArabic(paymentChannel)})',
+      actionType: 'client_refund',
+      metadata: {'clientId': clientId, 'amount': amount},
+    );
+    await _persistAndSync();
+  }
+
+  /// تعديل سلفة أو دفعة صرف لمقدم خدمة مع التزامن الفوري مع حركة الخزينة المرتبطة
+  Future<void> updateNurseTransaction({
+    required String transactionId,
+    required double amount,
+    required DateTime date,
+    required String paymentChannel,
+    required String notes,
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager) return;
+    final idx = _nurseTransactions.indexWhere((t) => t.id == transactionId);
+    if (idx == -1) return;
+    final old = _nurseTransactions[idx];
+
+    _nurseTransactions[idx] = NurseTransactionModel(
+      id: old.id,
+      nurseName: old.nurseName,
+      amount: amount,
+      date: date,
+      type: old.type,
+      paymentChannel: paymentChannel,
+      notes: notes.trim(),
+      recordedBy: old.recordedBy,
+      clientId: old.clientId,
+      clientName: old.clientName,
+      createdAt: old.createdAt,
+    );
+
+    // Sync linked treasury expense record ('exp_<suffix>') automatically
+    if (transactionId.startsWith('ntr_')) {
+      final expId = 'exp_${transactionId.substring(4)}';
+      final eIdx = _expenses.indexWhere((e) => e.id == expId);
+      if (eIdx != -1) {
+        final oldExp = _expenses[eIdx];
+        _expenses[eIdx] = ExpenseModel(
+          id: oldExp.id,
+          title: oldExp.title,
+          category: oldExp.category,
+          amount: amount,
+          expenseDate: date,
+          paymentChannel: paymentChannel,
+          notes: notes.trim().isNotEmpty ? notes.trim() : oldExp.notes,
+          recordedBy: oldExp.recordedBy,
+          relatedClientId: oldExp.relatedClientId,
+          createdAt: oldExp.createdAt,
+        );
+      }
+    }
+
+    await _logAction(
+      title: 'تعديل سلفة/معاملة تمريض',
+      description:
+          'تم تعديل ${old.typeArabic} للممرض «${old.nurseName}» من ${old.amount.toStringAsFixed(0)} ج إلى ${amount.toStringAsFixed(0)} ج (${_getChannelArabic(paymentChannel)})',
+      actionType: 'edit_nurse_trans',
+    );
+    await _persistAndSync();
+  }
+
   Future<void> endClientService({
     required String clientId,
     required String reason,
@@ -4958,7 +5133,7 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> deleteNurseTransaction(String id) async {
-    if (!canEditAnyData) return;
+    if (!canEditAnyData && !isAccountant && !isManager) return;
     String targetNurse = 'ممرض';
     double targetAmount = 0.0;
     for (final t in _nurseTransactions) {

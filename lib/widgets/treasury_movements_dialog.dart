@@ -126,12 +126,13 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
     final List<_TreasuryEntry> channelEntries = [];
     for (final p in provider.payments) {
       if (_selectedChannel != 'all' && p.paymentChannel != _selectedChannel) continue;
+      final isRefund = p.amount < 0;
       channelEntries.add(_TreasuryEntry(
         id: p.id,
-        isIncome: true,
-        title: 'تحصيل من العميل: ${p.clientName}',
-        categoryLabel: 'وارد / تحصيل عملاء',
-        amount: p.amount,
+        isIncome: !isRefund,
+        title: isRefund ? 'رد رصيد للعميل: ${p.clientName}' : 'تحصيل من العميل: ${p.clientName}',
+        categoryLabel: isRefund ? 'منصرف / رد رصيد عميل' : 'وارد / تحصيل عملاء',
+        amount: p.amount.abs(),
         date: p.paymentDate,
         createdAt: p.createdAt,
         channel: p.paymentChannel,

@@ -12,6 +12,7 @@ import '../widgets/start_service_dialog.dart';
 import '../widgets/extend_service_dialog.dart';
 import '../widgets/stop_service_dialog.dart';
 import '../widgets/client_status_dates_dialog.dart';
+import '../widgets/client_matrix_ledger_dialog.dart';
 import '../widgets/payment_dialog.dart';
 import '../widgets/add_service_day_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
@@ -527,6 +528,19 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                         );
                       },
                     ),
+
+                  // Interactive Matrix Table for Client Accounts & Period Closing
+                  ActionChip(
+                    avatar: const Icon(Icons.grid_on_rounded, size: 16, color: Color(0xFF0F766E)),
+                    label: const Text('جدول الحسابات التفاعلي 📊', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF0F766E), fontWeight: FontWeight.bold)),
+                    backgroundColor: const Color(0xFF0F766E).withValues(alpha: 0.10),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => ClientMatrixLedgerDialog(clientId: client.id),
+                      );
+                    },
+                  ),
 
                   // Edit Status & Retroactive Start/Stop Dates (Accountant & Manager)
                   if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canStartService)

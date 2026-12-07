@@ -13,12 +13,14 @@ import '../widgets/quick_excel_transaction_dialog.dart';
 import '../widgets/establishment_debt_dialog.dart';
 import '../widgets/client_status_dates_dialog.dart';
 import '../widgets/caregiver_status_dates_dialog.dart';
+import '../widgets/client_matrix_ledger_dialog.dart';
+import '../widgets/caregiver_matrix_ledger_dialog.dart';
+import '../widgets/daily_profit_table_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
 import '../widgets/leakage_radar_dialog.dart';
 import '../widgets/live_presence_dialog.dart';
 import 'shift_distribution_screen.dart';
-import 'client_detail_screen.dart';
 import 'case_offers_screen.dart';
 import 'team_chat_screen.dart';
 import 'caregivers_screen.dart';
@@ -400,12 +402,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onTap: () => setState(() => _selectedPanelTab = 1),
             ),
             _kpiTile(
-              title: 'الربح المتوقع اليومي 📈',
-              value: _fmtMoney(expectedDailyProfit),
-              subtitle: 'متوقع الشهر: ${_fmtMoney(expectedMonthlyProfit)}',
+              title: 'الربح اليومي (جدول) 📈',
+              value: _fmtMoney(provider.todayGrossProfit),
+              subtitle: 'متوقع اليوم ${_fmtMoney(expectedDailyProfit)} • اضغط للجدول',
               icon: Icons.trending_up_rounded,
               color: const Color(0xFF059669),
-              onTap: () => setState(() => _selectedPanelTab = 3),
+              onTap: () => showDialog(context: context, builder: (_) => const DailyProfitTableDialog()),
             ),
             _kpiTile(
               title: 'متأخرات على العملاء ⚠️',
@@ -640,12 +642,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final List<_DashTxItem> allEntries = [];
     for (final p in provider.payments) {
       if (_txChannelFilter != 'all' && p.paymentChannel != _txChannelFilter) continue;
+      final isRefund = p.amount < 0;
       allEntries.add(_DashTxItem(
         id: p.id,
-        isIncome: true,
-        title: 'تحصيل عميل: ${p.clientName}',
-        badge: 'وارد (+)',
-        amount: p.amount,
+        isIncome: !isRefund,
+        title: isRefund ? 'رد رصيد للعميل: ${p.clientName}' : 'تحصيل عميل: ${p.clientName}',
+        badge: isRefund ? 'رد رصيد (−)' : 'وارد (+)',
+        amount: p.amount.abs(),
         date: p.paymentDate,
         createdAt: p.createdAt,
         channel: p.paymentChannel,
@@ -902,7 +905,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           }
 
           return InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id))),
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => ClientMatrixLedgerDialog(clientId: client.id),
+            ),
             borderRadius: BorderRadius.circular(12),
             child: Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -1050,7 +1056,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final payouts = provider.getNurseTotalPayouts(name);
             final netDue = provider.getNurseElapsedRemainingBalance(name);
 
-            return Container(
+            return InkWell(
+              onTap: () => showDialog(
+                context: context,
+                builder: (_) => CaregiverMatrixLedgerDialog(nurseName: name),
+              ),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -1070,7 +1082,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                        child: Text(name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A), decoration: TextDecoration.underline)),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1147,6 +1159,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ],
               ),
+            ),
             );
           }),
       ],

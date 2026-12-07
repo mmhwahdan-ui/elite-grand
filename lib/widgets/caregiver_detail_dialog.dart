@@ -7,6 +7,7 @@ import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import 'add_edit_caregiver_dialog.dart';
 import 'caregiver_status_dates_dialog.dart';
+import 'caregiver_matrix_ledger_dialog.dart';
 import 'nurse_account_dialog.dart';
 import '../services/location_service.dart';
 import '../services/pdf_print_service.dart';
@@ -672,6 +673,21 @@ class CaregiverDetailDialog extends StatelessWidget {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => CaregiverMatrixLedgerDialog(nurseName: caregiver.name),
+                    );
+                  },
+                  icon: const Icon(Icons.grid_on_rounded, size: 15),
+                  label: const Text('جدول حساباته وسلفه 📊', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0A2540),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
                 if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canManageCaregivers)
                   ElevatedButton.icon(
                     onPressed: () {
