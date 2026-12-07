@@ -6,6 +6,7 @@ import '../models/client_model.dart';
 import '../models/service_day_model.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/daily_reconciliation_dialog.dart';
+import '../widgets/treasury_movements_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
 import 'shift_distribution_screen.dart';
@@ -455,25 +456,25 @@ class DashboardScreen extends StatelessWidget {
               },
             ),
 
-            // Window 2: نبض الخزينة والسيولة النقدية 💵
+            // Window 2: نبض الخزينة والسيولة النقدية 💵 (مع عرض وتعديل حركة الخزينة)
             _buildWindowCard(
               title: 'شباك الخزينة والسيولة النقدية 💵',
-              badge: 'رصيد حي ✓',
+              badge: '${provider.payments.length + provider.expenses.length} حركة • حي ✓',
               badgeColor: const Color(0xFF0F766E),
               icon: Icons.account_balance_wallet_rounded,
               iconColor: const Color(0xFF0F766E),
               primaryStat: '${currencyFormat.format(totalTreasury)} ج',
-              primaryLabel: 'إجمالي السيولة الفعلية بالخزينة',
+              primaryLabel: 'إجمالي السيولة الفعلية (اضغط لحركة الخزينة والتعديل)',
               subStats: [
-                'البنك والمحفظة: ${currencyFormat.format(bankBalance + walletBalance)} ج',
-                'الكاش: ${currencyFormat.format(drawerCash)} ج • ربح اليوم: ${currencyFormat.format(todayProfit)} ج',
+                'بنك: ${currencyFormat.format(bankBalance)} • محفظة: ${currencyFormat.format(walletBalance)} • كاش: ${currencyFormat.format(drawerCash)}',
+                'وارد: +${currencyFormat.format(provider.bankCollections + provider.walletCollections + provider.cashCollections)} • منصرف: -${currencyFormat.format(provider.bankExpenses + provider.walletExpenses + provider.cashExpenses)}',
               ],
-              actionLabel: '🔒 مطابقة وتقفيل الدرج اليومي',
+              actionLabel: '📋 حركة الخزينة والسيولة (عرض وتعديل ✏️)',
               actionColor: const Color(0xFF0F766E),
               onAction: () {
                 showDialog(
                   context: context,
-                  builder: (_) => const DailyReconciliationDialog(),
+                  builder: (_) => const TreasuryMovementsDialog(),
                 );
               },
             ),
@@ -644,7 +645,10 @@ class DashboardScreen extends StatelessWidget {
     required Color actionColor,
     required VoidCallback onAction,
   }) {
-    return Container(
+    return InkWell(
+      onTap: onAction,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -731,10 +735,7 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 8),
 
           // Action button
-          InkWell(
-            onTap: onAction,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
+          Container(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               decoration: BoxDecoration(
                 color: actionColor.withOpacity(0.08),
@@ -744,18 +745,22 @@ class DashboardScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    actionLabel,
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: actionColor),
+                  Flexible(
+                    child: Text(
+                      actionLabel,
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: actionColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Icon(Icons.arrow_forward_ios_rounded, size: 10, color: actionColor),
                 ],
               ),
             ),
-          ),
         ],
       ),
+    ),
     );
   }
 

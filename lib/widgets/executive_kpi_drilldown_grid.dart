@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../screens/client_detail_screen.dart';
+import 'treasury_movements_dialog.dart';
 import '../services/pdf_print_service.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
@@ -1065,6 +1066,23 @@ class ExecutiveKpiDrilldownGrid extends StatelessWidget {
             color: cashProfit >= 0 ? const Color(0xFF047857) : Colors.red.shade800,
             bg: cashProfit >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
             onTap: () => _showProfitsSubDialog(context, provider),
+          ),
+          const SizedBox(height: 8),
+
+          // Tappable Item 5: Full Editable Treasury Movements Ledger
+          _buildTappableTreasuryItem(
+            icon: Icons.receipt_long_rounded,
+            title: '5. حركة الخزينة التفصيلية (وارد ومنصرف) مع إمكانية التعديل ✏️',
+            value: '${provider.payments.length + provider.expenses.length} حركة',
+            subtitle: 'عرض وتعديل وحذف كل الإيداعات والمصروفات والسلف والأرصدة الافتتاحية',
+            color: const Color(0xFF0F766E),
+            bg: const Color(0xFFF0FDFA),
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (_) => const TreasuryMovementsDialog(),
+              );
+            },
           ),
         ],
       ),

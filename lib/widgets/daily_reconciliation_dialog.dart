@@ -65,7 +65,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
     final walletDiff = _actualWallet - expectedWallet;
     final totalDiff = actualTotal - expectedTotal;
 
-    // Today's movements
+    // Today's movements (note: nurse advances & dues are already recorded inside provider.expenses — zero double-counting!)
     final todayPayments = provider.payments.where((p) {
       final pl = p.paymentDate.toLocal();
       return pl.year == now.year && pl.month == now.month && pl.day == now.day;
@@ -76,10 +76,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
       return el.year == now.year && el.month == now.month && el.day == now.day;
     }).fold(0.0, (s, e) => s + e.amount);
 
-    final todayNurseAdvances = provider.nurseTransactions.where((t) {
-      final tl = t.date.toLocal();
-      return tl.year == now.year && tl.month == now.month && tl.day == now.day && t.type == 'advance';
-    }).fold(0.0, (s, t) => s + t.amount);
+    final double todayNurseAdvances = 0.0;
 
     return Directionality(
       textDirection: TextDirection.rtl,

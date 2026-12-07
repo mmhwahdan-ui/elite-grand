@@ -2936,8 +2936,42 @@ class AppProvider extends ChangeNotifier {
     await _persistAndSync();
   }
 
+  Future<void> updatePayment({
+    required String paymentId,
+    required double amount,
+    required DateTime paymentDate,
+    required String paymentChannel,
+    required String notes,
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager) return;
+    final idx = _payments.indexWhere((p) => p.id == paymentId);
+    if (idx == -1) return;
+    final old = _payments[idx];
+    final updated = PaymentModel(
+      id: old.id,
+      clientId: old.clientId,
+      clientName: old.clientName,
+      amount: amount,
+      paymentDate: paymentDate,
+      paymentChannel: paymentChannel,
+      paymentMethod: paymentChannel == 'cash' ? 'cash' : 'transfer',
+      notes: notes.trim(),
+      receivedBy: old.receivedBy,
+      createdAt: old.createdAt,
+    );
+    _payments[idx] = updated;
+    await _logAction(
+      title: 'تعديل حركة وارد خزينة',
+      description:
+          'تم تعديل دفعة العميل ${old.clientName} من ${old.amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(old.paymentChannel)}) إلى ${amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})',
+      actionType: 'edit_payment',
+      metadata: {'paymentId': paymentId, 'oldAmount': old.amount, 'newAmount': amount},
+    );
+    await _persistAndSync();
+  }
+
   Future<void> deletePayment(String paymentId) async {
-    if (!canEditAnyData) return;
+    if (!canEditAnyData && !isAccountant && !isManager) return;
     String targetClient = 'عميل';
     double targetAmount = 0.0;
     for (final p in _payments) {
@@ -2995,8 +3029,101 @@ class AppProvider extends ChangeNotifier {
     await _persistAndSync();
   }
 
+  Future<void> updateExpense({
+    required String expenseId,
+    required String title,
+    required String category,
+    required double amount,
+    required DateTime expenseDate,
+    required String paymentChannel,
+    required String notes,
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager) return;
+    final idx = _expenses.indexWhere((e) => e.id == expenseId);
+    if (idx == -1) return;
+    final old = _expenses[idx];
+    final bool isPartnerSettlement = old.category.toLowerCase().trim() == 'partner_settlement';
+    // Protect partner settlement split math: keep amount fixed when editing a settlement expense
+    final double finalAmount = isPartnerSettlement ? old.amount : amount;
+    final String finalCategory = isPartnerSettlement ? old.category : category;
+
+    final updated = ExpenseModel(
+      id: old.id,
+      title: title.trim().isEmpty ? old.title : title.trim(),
+      category: finalCategory,
+      amount: finalAmount,
+      expenseDate: expenseDate,
+      paymentChannel: paymentChannel,
+      notes: notes.trim(),
+      recordedBy: old.recordedBy,
+      relatedClientId: old.relatedClientId,
+      createdAt: old.createdAt,
+    );
+    _expenses[idx] = updated;
+
+    // Keep linked nurse transaction or partner loan 100% synchronized!
+    if (expenseId.startsWith('exp_')) {
+      final suffix = expenseId.substring(4);
+      final oldCat = old.category.toLowerCase().trim();
+      if (oldCat == 'nurse_advance' || oldCat == 'nurse_dues') {
+        final ntrId = 'ntr_$suffix';
+        final nIdx = _nurseTransactions.indexWhere((t) => t.id == ntrId);
+        if (nIdx != -1) {
+          final oldNtr = _nurseTransactions[nIdx];
+          _nurseTransactions[nIdx] = NurseTransactionModel(
+            id: oldNtr.id,
+            nurseName: oldNtr.nurseName,
+            amount: finalAmount,
+            date: expenseDate,
+            type: oldNtr.type,
+            paymentChannel: paymentChannel,
+            notes: notes.trim().isNotEmpty ? notes.trim() : oldNtr.notes,
+            recordedBy: oldNtr.recordedBy,
+            clientId: oldNtr.clientId,
+            clientName: oldNtr.clientName,
+            createdAt: oldNtr.createdAt,
+          );
+        }
+      } else if (oldCat == 'partner_loan') {
+        final loanId = 'loan_$suffix';
+        final lIdx = _partnerLoans.indexWhere((l) => l.id == loanId);
+        if (lIdx != -1) {
+          final oldLoan = _partnerLoans[lIdx];
+          final safePaid = oldLoan.paidAmount.clamp(0.0, finalAmount);
+          final double newMonthly = oldLoan.installmentMonths > 1
+              ? (finalAmount / oldLoan.installmentMonths)
+              : finalAmount;
+          _partnerLoans[lIdx] = PartnerLoanModel(
+            id: oldLoan.id,
+            partnerUsername: oldLoan.partnerUsername,
+            partnerName: oldLoan.partnerName,
+            totalAmount: finalAmount,
+            date: expenseDate,
+            repaymentType: oldLoan.repaymentType,
+            installmentMonths: oldLoan.installmentMonths,
+            monthlyDeduction: newMonthly,
+            paidAmount: safePaid,
+            paymentChannel: paymentChannel,
+            notes: notes.trim().isNotEmpty ? notes.trim() : oldLoan.notes,
+            recordedBy: oldLoan.recordedBy,
+            createdAt: oldLoan.createdAt,
+          );
+        }
+      }
+    }
+
+    await _logAction(
+      title: 'تعديل حركة منصرف خزينة',
+      description:
+          'تم تعديل مصروف «${old.title}» من ${old.amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(old.paymentChannel)}) إلى ${finalAmount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})',
+      actionType: 'edit_expense',
+      metadata: {'expenseId': expenseId, 'oldAmount': old.amount, 'newAmount': finalAmount},
+    );
+    await _persistAndSync();
+  }
+
   Future<void> deleteExpense(String expenseId) async {
-    if (!canEditAnyData) return;
+    if (!canEditAnyData && !isAccountant && !isManager) return;
     String targetTitle = 'مصروف';
     double targetAmount = 0.0;
     String targetCategory = '';
