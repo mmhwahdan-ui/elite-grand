@@ -2309,6 +2309,348 @@ class AppProvider extends ChangeNotifier {
     );
   }
 
+  /// معاينة الأثر المحاسبي الفوري لتعديل وضع الحالة وتواريخ البدء/الوقف قبل الحفظ
+  Map<String, dynamic> previewClientStatusAndDates({
+    required ClientModel client,
+    required String newStatus,
+    required DateTime? newStartDate,
+    required DateTime? newEndDate,
+    bool removeOutOfRangeShifts = true,
+  }) {
+    final oldDays = getEffectiveClientServiceDays(client);
+    final oldCost = oldDays.fold(0.0, (s, d) => s + d.clientPrice);
+    final oldNurseCost = oldDays.fold(0.0, (s, d) => s + d.nursePrice);
+    final totalPaid = getClientTotalPaid(client.id);
+    final oldBalance = client.openingBalance + totalPaid - oldCost;
+
+    final startNorm = newStartDate != null
+        ? DateTime(newStartDate.year, newStartDate.month, newStartDate.day)
+        : null;
+    final endNorm = newEndDate != null
+        ? DateTime(newEndDate.year, newEndDate.month, newEndDate.day)
+        : null;
+
+    final simulatedClient = client.copyWith(
+      status: newStatus,
+      startDate: startNorm,
+      clearStartDate: startNorm == null,
+      endDate: endNorm,
+      clearEndDate: endNorm == null,
+    );
+
+    // Filter explicit shifts the same way updateClientStatusAndDates will
+    final explicitDays = _serviceDays.where((d) {
+      if (d.clientId != client.id) return false;
+      if (!removeOutOfRangeShifts) return true;
+      final dl = d.date.toLocal();
+      final dn = DateTime(dl.year, dl.month, dl.day);
+      if (startNorm != null && dn.isBefore(startNorm)) return false;
+      if (endNorm != null && dn.isAfter(endNorm)) return false;
+      if (startNorm == null && (newStatus == 'stopped_by_accountant' || newStatus == 'ready_to_start' || newStatus == 'pending_pricing')) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    final Map<String, List<ServiceDayModel>> loggedByDate = {};
+    for (final d in explicitDays) {
+      loggedByDate.putIfAbsent(_dateKey(d.date), () => []).add(d);
+    }
+
+    final List<ServiceDayModel> simEffective = [];
+    for (final entry in loggedByDate.entries) {
+      final daysOnDate = entry.value;
+      if (daysOnDate.any((d) => d.shiftType == 'day_off')) continue;
+      daysOnDate.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      simEffective.add(daysOnDate.first);
+    }
+
+    final eligibleStatus = simulatedClient.status == 'active' ||
+        simulatedClient.status == 'completed' ||
+        (simulatedClient.status == 'stopped_by_accountant' && simulatedClient.endDate != null);
+    if (eligibleStatus && simulatedClient.startDate != null && simulatedClient.dailyPrice > 0) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final DateTime limit = simulatedClient.endDate ?? today;
+      if (!simulatedClient.startDate!.isAfter(limit)) {
+        DateTime cur = simulatedClient.startDate!;
+        final defaultNurse = (simulatedClient.nurseAssigned?.trim().isNotEmpty == true)
+            ? simulatedClient.nurseAssigned!.trim()
+            : 'ممرض غير محدد';
+        while (!cur.isAfter(limit)) {
+          if (simulatedClient.isActiveOnWeekday(cur.weekday)) {
+            final key = _dateKey(cur);
+            if (!loggedByDate.containsKey(key)) {
+              simEffective.add(ServiceDayModel(
+                id: 'sim_${client.id}_$key',
+                clientId: client.id,
+                clientName: client.name,
+                date: cur,
+                nurseName: defaultNurse,
+                shiftType: simulatedClient.serviceType,
+                clientPrice: simulatedClient.dailyPrice,
+                nursePrice: simulatedClient.nurseDailyPrice,
+                recordedBy: client.createdBy,
+                createdAt: client.createdAt,
+              ));
+            }
+          }
+          cur = cur.add(const Duration(days: 1));
+        }
+      }
+    }
+
+    final newCost = simEffective.fold(0.0, (s, d) => s + d.clientPrice);
+    final newNurseCost = simEffective.fold(0.0, (s, d) => s + d.nursePrice);
+    final newBalance = client.openingBalance + totalPaid - newCost;
+
+    return {
+      'daysBefore': oldDays.length,
+      'daysAfter': simEffective.length,
+      'costBefore': oldCost,
+      'costAfter': newCost,
+      'nurseCostBefore': oldNurseCost,
+      'nurseCostAfter': newNurseCost,
+      'balanceBefore': oldBalance,
+      'balanceAfter': newBalance,
+    };
+  }
+
+  /// تعديل وضع الحالة (نشط / غير نشط / منتهي / بانتظار التشغيل) وتواريخ بدء التشغيل أو الإيقاف بأثر رجعي
+  /// مع ضبط حسابات العميل ومقدم الخدمة والأرباح لحظياً
+  Future<void> updateClientStatusAndDates({
+    required String clientId,
+    required String newStatus,
+    DateTime? startDate,
+    DateTime? endDate,
+    String? reason,
+    bool removeOutOfRangeShifts = true,
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager && !canEditClient && !canStartService) return;
+    final idx = _clients.indexWhere((c) => c.id == clientId);
+    if (idx == -1) return;
+    final current = _clients[idx];
+
+    final startNorm = startDate != null ? DateTime(startDate.year, startDate.month, startDate.day) : null;
+    final endNorm = (newStatus == 'active' || newStatus == 'ready_to_start' || newStatus == 'pending_pricing')
+        ? null
+        : (endDate != null ? DateTime(endDate.year, endDate.month, endDate.day) : null);
+
+    // 1. Clean up out-of-range explicit service days if requested so retroactive stop/start is 100% accurate
+    if (removeOutOfRangeShifts) {
+      final toRemoveIds = <String>[];
+      for (final d in _serviceDays) {
+        if (d.clientId != clientId) continue;
+        final dl = d.date.toLocal();
+        final dn = DateTime(dl.year, dl.month, dl.day);
+        final bool beforeStart = startNorm != null && dn.isBefore(startNorm);
+        final bool afterEnd = endNorm != null && dn.isAfter(endNorm);
+        final bool stoppedWithoutStart = startNorm == null &&
+            (newStatus == 'stopped_by_accountant' || newStatus == 'ready_to_start' || newStatus == 'pending_pricing');
+        if (beforeStart || afterEnd || stoppedWithoutStart) {
+          toRemoveIds.add(d.id);
+        }
+      }
+      if (toRemoveIds.isNotEmpty) {
+        final remSet = toRemoveIds.toSet();
+        _serviceDays.removeWhere((d) => remSet.contains(d.id));
+        for (final id in toRemoveIds) {
+          if (!_deletedIds.contains(id)) _deletedIds.add(id);
+        }
+        await storageService.saveDeletedIds(_deletedIds);
+      }
+    }
+
+    // 2. Update client record
+    _clients[idx] = current.copyWith(
+      status: newStatus,
+      startDate: startNorm,
+      clearStartDate: startNorm == null,
+      endDate: endNorm,
+      clearEndDate: endNorm == null,
+      terminationReason: (newStatus == 'active' || newStatus == 'ready_to_start')
+          ? ''
+          : (reason?.trim().isNotEmpty == true ? reason!.trim() : current.terminationReason),
+      updatedAt: DateTime.now(),
+    );
+
+    // 3. Synchronize assigned caregiver's working status automatically
+    final assignedNurse = (current.nurseAssigned ?? '').trim();
+    if (assignedNurse.isNotEmpty) {
+      final cgIdx = _caregivers.indexWhere((cg) => isNurseNameMatch(cg.name, assignedNurse));
+      if (cgIdx != -1) {
+        final cg = _caregivers[cgIdx];
+        if (newStatus == 'active') {
+          _caregivers[cgIdx] = cg.copyWith(
+            isCurrentlyWorking: true,
+            currentClientName: current.name,
+            workStartDate: startNorm ?? cg.workStartDate ?? DateTime.now(),
+            clearWorkStopDate: true,
+            hasWorkedWithUs: true,
+            updatedAt: DateTime.now(),
+          );
+        } else if (cg.currentClientName != null && _normalizeArabic(cg.currentClientName!) == _normalizeArabic(current.name)) {
+          final stillActiveElsewhere = _clients.any((other) =>
+              other.id != clientId &&
+              other.status == 'active' &&
+              isNurseNameMatch(other.nurseAssigned, cg.name));
+          if (!stillActiveElsewhere) {
+            _caregivers[cgIdx] = cg.copyWith(
+              isCurrentlyWorking: false,
+              clearCurrentClient: true,
+              workStopDate: endNorm ?? DateTime.now(),
+              updatedAt: DateTime.now(),
+            );
+          }
+        }
+      }
+    }
+
+    final fmt = DateFormat('yyyy/MM/dd');
+    final startStr = startNorm != null ? fmt.format(startNorm) : 'غير محدد';
+    final endStr = endNorm != null ? fmt.format(endNorm) : 'مستمر';
+    await _logAction(
+      title: 'تعديل وضع وتواريخ حالة',
+      description:
+          'تم تحديث حالة «${current.name}» إلى (${_clients[idx].statusArabic}) • البداية: $startStr • الوقف: $endStr${reason != null && reason.trim().isNotEmpty ? " • السبب: ${reason.trim()}" : ""}',
+      actionType: 'client_status_dates',
+      metadata: {'clientId': clientId, 'newStatus': newStatus},
+    );
+    await _persistAndSync();
+  }
+
+  /// تعديل وضع مقدم الخدمة (نشط يعمل / غير نشط متوقف) وتواريخ البدء أو التوقف بأثر رجعي
+  /// مع ضبط حسابات الممرض والحالة المرتبطة به لحظياً بدون أي ازدواجية
+  Future<void> updateCaregiverStatusAndDates({
+    required String caregiverId,
+    required bool isCurrentlyWorking,
+    String? assignedClientId,
+    DateTime? workStartDate,
+    DateTime? workStopDate,
+    /// عند إيقاف مقدم الخدمة بأثر رجعي:
+    /// 'status_only' | 'mark_days_off' | 'stop_client_too' | 'swap_replacement'
+    String stopHandling = 'status_only',
+    String? replacementNurseName,
+    double? replacementNursePrice,
+    String? notes,
+  }) async {
+    if (!canEditAnyData && !isAccountant && !isManager && !canManageCaregivers) return;
+    final cgIdx = _caregivers.indexWhere((c) => c.id == caregiverId);
+    if (cgIdx == -1) return;
+    final cg = _caregivers[cgIdx];
+
+    final startNorm = workStartDate != null ? DateTime(workStartDate.year, workStartDate.month, workStartDate.day) : null;
+    final stopNorm = workStopDate != null ? DateTime(workStopDate.year, workStopDate.month, workStopDate.day) : null;
+
+    ClientModel? targetClient;
+    if (assignedClientId != null && assignedClientId.isNotEmpty) {
+      targetClient = _clients.where((c) => c.id == assignedClientId).firstOrNull;
+    } else if (cg.currentClientName != null && cg.currentClientName!.trim().isNotEmpty) {
+      targetClient = _clients.where((c) => _normalizeArabic(c.name) == _normalizeArabic(cg.currentClientName!)).firstOrNull;
+    }
+    targetClient ??= _clients.where((c) => c.status == 'active' && isNurseNameMatch(c.nurseAssigned, cg.name)).firstOrNull;
+
+    if (isCurrentlyWorking) {
+      // Activating caregiver on a client from workStartDate
+      _caregivers[cgIdx] = cg.copyWith(
+        isCurrentlyWorking: true,
+        currentClientName: targetClient?.name ?? cg.currentClientName,
+        workStartDate: startNorm ?? DateTime.now(),
+        clearWorkStopDate: true,
+        hasWorkedWithUs: true,
+        notes: (notes != null && notes.trim().isNotEmpty) ? notes.trim() : cg.notes,
+        updatedAt: DateTime.now(),
+      );
+
+      if (targetClient != null) {
+        final cIdx = _clients.indexWhere((c) => c.id == targetClient!.id);
+        if (cIdx != -1) {
+          final c = _clients[cIdx];
+          final effStart = startNorm ?? DateTime.now();
+          if (c.status == 'active' && c.nurseAssigned != null && !isNurseNameMatch(c.nurseAssigned, cg.name)) {
+            _freezeUnloggedDaysBeforeDate(c, effStart, c.nurseAssigned!, c.nurseDailyPrice);
+          }
+          _clients[cIdx] = c.copyWith(
+            nurseAssigned: cg.name,
+            nurseDailyPrice: cg.dailyPrice > 0 ? cg.dailyPrice : c.nurseDailyPrice,
+            status: 'active',
+            startDate: c.startDate ?? effStart,
+            clearEndDate: true,
+            updatedAt: DateTime.now(),
+          );
+        }
+      }
+    } else {
+      // Stopping caregiver (optionally retroactively from workStopDate)
+      final effStop = stopNorm ?? DateTime.now();
+      _caregivers[cgIdx] = cg.copyWith(
+        isCurrentlyWorking: false,
+        clearCurrentClient: true,
+        workStartDate: startNorm ?? cg.workStartDate,
+        workStopDate: effStop,
+        notes: (notes != null && notes.trim().isNotEmpty) ? notes.trim() : cg.notes,
+        updatedAt: DateTime.now(),
+      );
+
+      if (targetClient != null) {
+        if (stopHandling == 'stop_client_too') {
+          await updateClientStatusAndDates(
+            clientId: targetClient.id,
+            newStatus: 'stopped_by_accountant',
+            startDate: targetClient.startDate,
+            endDate: effStop,
+            reason: notes?.trim().isNotEmpty == true ? notes!.trim() : 'إيقاف الحالة مع إيقاف مقدم الخدمة (${cg.name})',
+            removeOutOfRangeShifts: true,
+          );
+          return; // _persistAndSync already executed
+        } else if (stopHandling == 'mark_days_off') {
+          final now = DateTime.now();
+          final todayNorm = DateTime(now.year, now.month, now.day);
+          DateTime cur = effStop.add(const Duration(days: 1));
+          while (!cur.isAfter(todayNorm)) {
+            _upsertSingleShiftForDate(
+              ServiceDayModel(
+                id: 'day_${_uuid.v4().substring(0, 8)}',
+                clientId: targetClient.id,
+                clientName: targetClient.name,
+                date: cur,
+                nurseName: cg.name,
+                shiftType: 'day_off',
+                clientPrice: 0.0,
+                nursePrice: 0.0,
+                notes: 'توقف مقدم الخدمة (${cg.name}) من ${DateFormat('yyyy/MM/dd').format(effStop)}',
+                recordedBy: _currentUser?.username ?? 'zezo',
+                createdAt: DateTime.now(),
+              ),
+            );
+            cur = cur.add(const Duration(days: 1));
+          }
+        } else if (stopHandling == 'swap_replacement' && replacementNurseName != null && replacementNurseName.trim().isNotEmpty) {
+          final effectiveSwapDate = effStop.add(const Duration(days: 1));
+          await swapClientCaregiver(
+            clientId: targetClient.id,
+            newNurseName: replacementNurseName.trim(),
+            newNurseDailyPrice: replacementNursePrice ?? targetClient.nurseDailyPrice,
+            effectiveDate: effectiveSwapDate,
+            reason: notes?.trim().isNotEmpty == true ? notes!.trim() : 'توقف ${cg.name} بتاريخ ${DateFormat('yyyy/MM/dd').format(effStop)}',
+          );
+          return; // _persistAndSync already executed
+        }
+      }
+    }
+
+    final fmt = DateFormat('yyyy/MM/dd');
+    await _logAction(
+      title: isCurrentlyWorking ? 'تفعيل مقدم خدمة' : 'إيقاف مقدم خدمة',
+      description: isCurrentlyWorking
+          ? 'تم تفعيل «${cg.name}» من تاريخ ${fmt.format(startNorm ?? DateTime.now())}${targetClient != null ? " على حالة ${targetClient.name}" : ""}'
+          : 'تم إيقاف «${cg.name}» من تاريخ ${fmt.format(stopNorm ?? DateTime.now())}${targetClient != null ? " (حالة ${targetClient.name})" : ""}',
+      actionType: 'caregiver_status_dates',
+      metadata: {'caregiverId': caregiverId, 'isCurrentlyWorking': isCurrentlyWorking},
+    );
+    await _persistAndSync();
+  }
+
   /// تبديل مقدم الخدمة لحالة عميل (متاح لـ أ/ وهدان و أ/ زيزو)
   /// يتيح تغيير الممرض المسند، وسعر اليومية الجديد، ونقل الورديات القادمة تلقائياً
   Future<void> swapClientCaregiver({

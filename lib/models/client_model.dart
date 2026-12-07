@@ -248,7 +248,7 @@ class ClientModel {
       case 'active':
         return 'الخدمة جارية (نشطة)';
       case 'stopped_by_accountant':
-        return 'متوقفة (تعثر سداد)';
+        return 'غير نشطة / متوقفة';
       case 'completed':
         return 'منتهية (مكتملة)';
       default:

@@ -11,6 +11,8 @@ import '../widgets/daily_reconciliation_dialog.dart';
 import '../widgets/treasury_movements_dialog.dart';
 import '../widgets/quick_excel_transaction_dialog.dart';
 import '../widgets/establishment_debt_dialog.dart';
+import '../widgets/client_status_dates_dialog.dart';
+import '../widgets/caregiver_status_dates_dialog.dart';
 import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
 import '../widgets/leakage_radar_dialog.dart';
@@ -35,6 +37,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   // 0: جميع المعاملات | 1: كشف موقف العملاء | 2: حسابات وسلف التمريض | 3: التحليلات اليومية والشهرية والتوزيع
   int _selectedPanelTab = 0;
+  bool _showInactiveClients = false;
   String _txChannelFilter = 'all'; // 'all' | 'bank' | 'wallet' | 'cash'
   String _txTypeFilter = 'all'; // 'all' | 'in' | 'out'
   final TextEditingController _txSearchCtrl = TextEditingController();
@@ -833,34 +836,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool isMobile,
     bool canEdit,
   ) {
-    if (recurringClients.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: Text('لا توجد حالات نشطة حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-      );
-    }
+    final displayClients = _showInactiveClients
+        ? provider.clients.where((c) => c.id != 'cli_quick_visit').toList()
+        : recurringClients;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFECFDF5),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFA7F3D0)),
-          ),
-          child: const Text(
-            'جميع ورديات الحالات النشطة مؤكدة وتُحتسب تلقائياً كل يوم — استخدم «تحصيل» أو «تغيير» أو «إجازة» عند الحاجة فقط.',
-            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            const Text(
+              'ورديات الحالات النشطة مؤكدة تلقائياً — اضغط «وضع الحالة» لتعديل التشغيل/الوقف بأثر رجعي.',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+            ),
+            FilterChip(
+              label: Text(
+                _showInactiveClients ? 'إخفاء غير النشطين' : 'عرض المتوقفين/غير النشطين',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold),
+              ),
+              selected: _showInactiveClients,
+              onSelected: (v) => setState(() => _showInactiveClients = v),
+            ),
+          ],
         ),
-        ...recurringClients.map((client) {
+        const SizedBox(height: 8),
+        if (displayClients.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('لا توجد حالات مطابقة حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+          ),
+        ...displayClients.map((client) {
           final effShift = todayEffectiveByClient[client.id];
           final expShift = todayExplicitByClient[client.id];
           final isDayOff = expShift != null && expShift.shiftType == 'day_off';
           final isScheduledToday = effShift != null;
+          final isActive = client.status == 'active';
           final balance = provider.getClientBalance(client);
           final isDebt = balance < 0;
           final isPrepaid = balance > 0;
@@ -869,7 +883,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final String statusBadge;
           final Color statusBg;
           final Color statusFg;
-          if (isDayOff) {
+          if (!isActive) {
+            statusBadge = client.statusArabic;
+            statusBg = const Color(0xFFFEE2E2);
+            statusFg = const Color(0xFFB91C1C);
+          } else if (isDayOff) {
             statusBadge = 'إجازة اليوم (0 ج)';
             statusBg = const Color(0xFFF1F5F9);
             statusFg = const Color(0xFF475569);
@@ -890,7 +908,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAFBFD),
+                color: isActive ? const Color(0xFFFAFBFD) : const Color(0xFFFFF5F5),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: isDebt ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0)),
               ),
@@ -944,6 +962,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
+                      if (canEdit || provider.canEditClient || provider.canStartService)
+                        _smallActionBtn(
+                          label: '⚙️ وضع الحالة/التواريخ',
+                          color: const Color(0xFF0A2540),
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (_) => ClientStatusDatesDialog(client: client),
+                          ),
+                        ),
                       if (canEdit || provider.canRecordPayment)
                         _smallActionBtn(
                           label: '💰 تحصيل',
@@ -956,7 +983,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ),
                         ),
-                      if (canEdit || provider.canDistributeShifts) ...[
+                      if (isActive && (canEdit || provider.canDistributeShifts)) ...[
                         _smallActionBtn(
                           label: '✏️ تغيير وردية',
                           color: const Color(0xFF0F766E),
@@ -1079,6 +1106,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
+                        if (provider.findCaregiverByName(name) != null)
+                          _smallActionBtn(
+                            label: '⚙️ وضع الممرض/التواريخ',
+                            color: const Color(0xFF0A2540),
+                            onTap: () {
+                              final cg = provider.findCaregiverByName(name);
+                              if (cg != null) {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => CaregiverStatusDatesDialog(caregiver: cg),
+                                );
+                              }
+                            },
+                          ),
                         _smallActionBtn(
                           label: '💸 صرف حساب (مع خصم سلفة)',
                           color: const Color(0xFF0F766E),

@@ -15,6 +15,7 @@ import '../widgets/add_service_day_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
 import '../widgets/edit_service_day_dialog.dart';
 import '../widgets/swap_caregiver_dialog.dart';
+import '../widgets/client_status_dates_dialog.dart';
 import 'shift_distribution_screen.dart';
 import '../services/pdf_print_service.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
@@ -81,6 +82,17 @@ class ClientDetailScreen extends StatelessWidget {
                     MaterialPageRoute(
                       builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
                     ),
+                  );
+                },
+              ),
+            if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient)
+              IconButton(
+                icon: const Icon(Icons.tune_rounded, color: Colors.amberAccent),
+                tooltip: 'تعديل وضع الحالة وتواريخ التشغيل/الوقف ⚙️',
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => ClientStatusDatesDialog(client: client),
                   );
                 },
               ),
