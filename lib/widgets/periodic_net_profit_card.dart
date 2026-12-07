@@ -630,7 +630,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                       children: [
                         Expanded(child: _buildMetricTile('📈 إيراد الخدمة', '${summary.revenues.toStringAsFixed(0)} ج.م', Colors.blue.shade900)),
                         const SizedBox(width: 8),
-                        Expanded(child: _buildMetricTile('🩺 مستحق التمريض', '${summary.nurseCosts.toStringAsFixed(0)} ج.م', Colors.teal.shade800)),
+                        Expanded(child: _buildMetricTile('🩺 أجر/تكلفة التمريض', '${summary.nurseCosts.toStringAsFixed(0)} ج.م', Colors.teal.shade800)),
                       ],
                     ),
                     const SizedBox(height: 8),

@@ -146,6 +146,12 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
     final double liveNetBalance = carriedForwardBalance + periodPaidTotal - periodClientCost;
     final double overallClientBalance = provider.getClientBalance(client);
 
+    // Real current unpaid balance of the caregiver(s) shown in this table (after advances & payouts!)
+    final namedNurses = nurseRows.where((n) => n.trim().isNotEmpty && n.trim() != 'غير محدد').toList();
+    final double primaryNurseActualRem = namedNurses.length == 1
+        ? provider.getNurseElapsedRemainingBalance(namedNurses.first)
+        : namedNurses.fold(0.0, (s, n) => s + provider.getNurseElapsedRemainingBalance(n));
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
@@ -451,13 +457,30 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                                   ));
                                 }
 
+                                final nurseActualRem = (nurseName.trim().isNotEmpty && nurseName.trim() != 'غير محدد')
+                                    ? provider.getNurseElapsedRemainingBalance(nurseName)
+                                    : null;
                                 cells.add(DataCell(
                                   Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text('$nurseDays يوم • ${_fmtMoney(clientBilled)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0A2540))),
-                                      Text('للممرض: ${_fmtMoney(nurseEarned)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                                      Text('$nurseDays يوم • ${_fmtMoney(clientBilled)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.8, fontWeight: FontWeight.w900, color: Color(0xFF0A2540))),
+                                      Text('أجر المدة: ${_fmtMoney(nurseEarned)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 9.8, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                                      if (nurseActualRem != null)
+                                        Text(
+                                          nurseActualRem > 0.01
+                                              ? 'باقي له: ${_fmtMoney(nurseActualRem)}'
+                                              : (nurseActualRem < -0.01 ? 'عليه سلف: ${_fmtMoney(nurseActualRem.abs())}' : 'حسابه خالص (0 ج)'),
+                                          style: TextStyle(
+                                            fontFamily: 'Cairo',
+                                            fontSize: 9.2,
+                                            fontWeight: FontWeight.w800,
+                                            color: nurseActualRem > 0.01
+                                                ? const Color(0xFFB45309)
+                                                : (nurseActualRem < -0.01 ? const Color(0xFFDC2626) : const Color(0xFF15803D)),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ));
@@ -543,16 +566,34 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                   runSpacing: 8,
                   alignment: WrapAlignment.spaceBetween,
                   children: [
-                    _footerStat('رصيد مرحّل سابق', _fmtMoney(carriedForwardBalance), carriedForwardBalance >= 0 ? const Color(0xFF5EEAD4) : const Color(0xFFFCA5A5)),
+                    _footerStat(
+                      carriedForwardBalance < -0.01
+                          ? 'متأخر سابق على العميل'
+                          : (carriedForwardBalance > 0.01 ? 'رصيد مقدم مرحّل للعميل' : 'رصيد مرحّل سابق'),
+                      _fmtMoney(carriedForwardBalance.abs()),
+                      carriedForwardBalance >= 0 ? const Color(0xFF5EEAD4) : const Color(0xFFFCA5A5),
+                    ),
                     _footerStat('أيام المدة', '${periodShifts.length} يوم', Colors.white),
-                    _footerStat('المستحق على العميل', _fmtMoney(periodClientCost), Colors.amberAccent),
+                    _footerStat('إجمالي خدمة العميل', _fmtMoney(periodClientCost), Colors.amberAccent),
                     _footerStat('المدفوع من العميل', _fmtMoney(periodPaidTotal), const Color(0xFF6EE7B7)),
                     _footerStat(
-                      liveNetBalance < 0 ? 'متأخر على العميل' : (liveNetBalance > 0 ? 'رصيد مقدم للعميل' : 'خالص'),
-                      _fmtMoney(liveNetBalance.abs()),
-                      liveNetBalance < 0 ? const Color(0xFFF87171) : const Color(0xFF34D399),
+                      liveNetBalance < -0.01
+                          ? 'عليه للشركة (متأخر)'
+                          : (liveNetBalance > 0.01 ? 'له رصيد مقدم' : 'حساب العميل خالص'),
+                      liveNetBalance.abs() < 0.01 ? '0 ج.م' : _fmtMoney(liveNetBalance.abs()),
+                      liveNetBalance < -0.01 ? const Color(0xFFF87171) : const Color(0xFF34D399),
                     ),
-                    _footerStat('مستحق التمريض', _fmtMoney(periodNurseCost), const Color(0xFFFCD34D)),
+                    _footerStat('أجر التمريض (عن المدة)', _fmtMoney(periodNurseCost), const Color(0xFFFCD34D)),
+                    if (namedNurses.isNotEmpty)
+                      _footerStat(
+                        primaryNurseActualRem > 0.01
+                            ? 'باقي للممرض الآن (له)'
+                            : (primaryNurseActualRem < -0.01 ? 'على الممرض الآن (سلف)' : 'حساب الممرض الآن'),
+                        primaryNurseActualRem.abs() < 0.01 ? 'خالص (0 ج.م)' : _fmtMoney(primaryNurseActualRem.abs()),
+                        primaryNurseActualRem > 0.01
+                            ? const Color(0xFFFBBF24)
+                            : (primaryNurseActualRem < -0.01 ? const Color(0xFFF87171) : const Color(0xFF34D399)),
+                      ),
                     _footerStat('صافي ربح المدة', _fmtMoney(periodProfit), const Color(0xFF00D09C)),
                   ],
                 ),

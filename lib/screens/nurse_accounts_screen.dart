@@ -769,10 +769,16 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                           _buildSummaryBox('الدفعات المنصرفة', '${payouts.toStringAsFixed(0)} ج.م', Icons.done_all, Colors.purple),
                           const SizedBox(width: 8),
                           _buildSummaryBox(
-                            'باقي له طرفنا',
-                            '${remaining.toStringAsFixed(0)} ج.م',
-                            remaining >= 0 ? Icons.account_balance_wallet : Icons.warning_amber,
-                            remaining >= 0 ? Colors.green.shade700 : Colors.red.shade700,
+                            remaining > 0.01
+                                ? 'له طرف الشركة'
+                                : (remaining < -0.01 ? 'عليه للشركة (سلف)' : 'حسابه خالص'),
+                            remaining.abs() < 0.01 ? '0 ج.م' : '${remaining.abs().toStringAsFixed(0)} ج.م',
+                            remaining > 0.01
+                                ? Icons.account_balance_wallet
+                                : (remaining < -0.01 ? Icons.warning_amber : Icons.check_circle_outline),
+                            remaining > 0.01
+                                ? Colors.amber.shade900
+                                : (remaining < -0.01 ? Colors.red.shade700 : Colors.green.shade700),
                             isHighlighted: true,
                           ),
                         ],
@@ -928,20 +934,24 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                             ],
                                           ),
                                           const SizedBox(height: 4),
-                                          Text('مستحق للممرض عن المنقضي: ' + elapsedEarned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+                                          Text('أجر الممرض عن المنقضي: ' + elapsedEarned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                                           Text(
-                                            elapsedRemaining >= 0
-                                                ? 'صافي المستحق له عند التبديل/الوقف الآن: ' + elapsedRemaining.toStringAsFixed(0) + ' ج.م'
-                                                : 'عليه سلفة للشركة الآن: ' + elapsedRemaining.abs().toStringAsFixed(0) + ' ج.م',
-                                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: elapsedRemaining >= 0 ? Colors.green.shade800 : Colors.red.shade800),
+                                            elapsedRemaining > 0.01
+                                                ? 'له طرف الشركة الآن: ' + elapsedRemaining.toStringAsFixed(0) + ' ج.م'
+                                                : (elapsedRemaining < -0.01
+                                                    ? 'عليه سلفة للشركة الآن: ' + elapsedRemaining.abs().toStringAsFixed(0) + ' ج.م'
+                                                    : 'حسابه خالص الآن (0 ج.م)'),
+                                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: elapsedRemaining > 0.01 ? Colors.amber.shade900 : (elapsedRemaining < -0.01 ? Colors.red.shade800 : Colors.green.shade800)),
                                           ),
                                           if (activeClient != null) ...[
                                             const SizedBox(height: 2),
                                             Text(
-                                              clientElapsedBal < 0
-                                                  ? 'صافي مديونية العميل حتى تاريخه: ' + clientElapsedBal.abs().toStringAsFixed(0) + ' ج.م'
-                                                  : 'رصيد دائن مغطي للعميل: ' + clientElapsedBal.toStringAsFixed(0) + ' ج.م',
-                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: clientElapsedBal < 0 ? Colors.red.shade700 : Colors.teal.shade800),
+                                              clientElapsedBal < -0.01
+                                                  ? 'العميل عليه للشركة حتى تاريخه: ' + clientElapsedBal.abs().toStringAsFixed(0) + ' ج.م'
+                                                  : (clientElapsedBal > 0.01
+                                                      ? 'العميل له رصيد مقدم: ' + clientElapsedBal.toStringAsFixed(0) + ' ج.م'
+                                                      : 'حساب العميل خالص (0 ج.م)'),
+                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: clientElapsedBal < -0.01 ? Colors.red.shade700 : Colors.teal.shade800),
                                             ),
                                           ],
                                         ],
@@ -969,20 +979,24 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                             ],
                                           ),
                                           const SizedBox(height: 4),
-                                          Text('إجمالي مستحق الممرض للأسبوع: ' + earned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+                                          Text('إجمالي أجر الممرض للأسبوع: ' + earned.toStringAsFixed(0) + ' ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
                                           Text(
-                                            remaining >= 0
-                                                ? 'باقي للممرض بنهاية الأسبوع: ' + remaining.toStringAsFixed(0) + ' ج.م'
-                                                : 'عليه سلف بنهاية الأسبوع: ' + remaining.abs().toStringAsFixed(0) + ' ج.م',
-                                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: remaining >= 0 ? Colors.teal.shade800 : Colors.red.shade800),
+                                            remaining > 0.01
+                                                ? 'له بنهاية الأسبوع: ' + remaining.toStringAsFixed(0) + ' ج.م'
+                                                : (remaining < -0.01
+                                                    ? 'عليه سلف بنهاية الأسبوع: ' + remaining.abs().toStringAsFixed(0) + ' ج.م'
+                                                    : 'حسابه خالص بنهاية الأسبوع (0 ج.م)'),
+                                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: remaining > 0.01 ? Colors.amber.shade900 : (remaining < -0.01 ? Colors.red.shade800 : Colors.teal.shade800)),
                                           ),
                                           if (activeClient != null) ...[
                                             const SizedBox(height: 2),
                                             Text(
-                                              clientFullBal < 0
-                                                  ? 'مديونية العميل بنهاية الأسبوع: ' + clientFullBal.abs().toStringAsFixed(0) + ' ج.م'
-                                                  : 'رصيد العميل بنهاية الأسبوع: ' + clientFullBal.toStringAsFixed(0) + ' ج.م',
-                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: clientFullBal < 0 ? Colors.red.shade700 : Colors.teal.shade800),
+                                              clientFullBal < -0.01
+                                                  ? 'العميل عليه بنهاية الأسبوع: ' + clientFullBal.abs().toStringAsFixed(0) + ' ج.م'
+                                                  : (clientFullBal > 0.01
+                                                      ? 'العميل له مقدم بنهاية الأسبوع: ' + clientFullBal.toStringAsFixed(0) + ' ج.م'
+                                                      : 'حساب العميل خالص (0 ج.م)'),
+                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: clientFullBal < -0.01 ? Colors.red.shade700 : Colors.teal.shade800),
                                             ),
                                           ],
                                         ],
@@ -1539,7 +1553,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                              Container(
                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                decoration: BoxDecoration(color: Colors.teal.shade50, borderRadius: BorderRadius.circular(4)),
-                                               child: Text('المستحق: ' + earned.toStringAsFixed(0) + ' ج.م', style: TextStyle(color: Colors.teal.shade900, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                               child: Text('أجر شغله: ' + earned.toStringAsFixed(0) + ' ج.م', style: TextStyle(color: Colors.teal.shade900, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                              ),
                                              if (advances > 0)
                                                Container(
@@ -1654,14 +1668,21 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      const Text('باقي المستحق له', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                       Text(
-                                        '${remaining.toStringAsFixed(0)} ج.م',
+                                        remaining > 0.01
+                                            ? 'له طرف الشركة'
+                                            : (remaining < -0.01 ? 'عليه للشركة (سلف)' : 'حسابه خالص'),
+                                        style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                      ),
+                                      Text(
+                                        remaining.abs() < 0.01 ? '0 ج.م' : '${remaining.abs().toStringAsFixed(0)} ج.م',
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 16,
                                           fontFamily: 'Cairo',
-                                          color: remaining >= 0 ? Colors.green.shade700 : Colors.red.shade700,
+                                          color: remaining > 0.01
+                                              ? Colors.amber.shade900
+                                              : (remaining < -0.01 ? Colors.red.shade700 : Colors.green.shade700),
                                         ),
                                       ),
                                     ],

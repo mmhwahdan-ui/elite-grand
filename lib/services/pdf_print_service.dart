@@ -884,7 +884,7 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
   <td class="num">${_m(c.periodAccruedCost)}</td>
   <td class="num pos">${_m(c.periodCollected)}</td>
   <td class="num ${c.periodRemaining > 0 ? 'neg' : 'pos'}">${_m(c.periodRemaining)}</td>
-  <td class="num ${c.allTimeBalance < 0 ? 'neg' : 'pos'}">${c.allTimeBalance < 0 ? 'عليه ${_m(c.allTimeBalance.abs())}' : 'له ${_m(c.allTimeBalance)}'}</td>
+  <td class="num ${c.allTimeBalance < -0.01 ? 'neg' : 'pos'}">${c.allTimeBalance < -0.01 ? 'عليه ${_m(c.allTimeBalance.abs())}' : (c.allTimeBalance > 0.01 ? 'له ${_m(c.allTimeBalance)}' : 'خالص 0')}</td>
 </tr>''');
     }
 
@@ -994,7 +994,7 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
   <div class="kpi"><div class="label">إجمالي المستحق</div><div class="val">${_m(earned)}</div></div>
   <div class="kpi amber"><div class="label">السلف المخصومة</div><div class="val">${_m(adv)}</div></div>
   <div class="kpi"><div class="label">ما تم صرفه</div><div class="val">${_m(pay)}</div></div>
-  <div class="kpi ${rem >= 0 ? 'green' : 'red'}"><div class="label">${rem >= 0 ? 'صافي المستحق للصرف' : 'مديونية على مقدم الخدمة'}</div><div class="val">${_m(rem.abs())}</div></div>
+  <div class="kpi ${rem > 0.01 ? 'amber' : (rem < -0.01 ? 'red' : 'green')}"><div class="label">${rem > 0.01 ? 'له طرف الشركة الآن' : (rem < -0.01 ? 'عليه للشركة (سلف)' : 'حسابه خالص الآن')}</div><div class="val">${rem.abs() < 0.01 ? '0 ج.م' : _m(rem.abs())}</div></div>
 </div>
 
 <h2>📅 تفاصيل الأيام والورديات المنفذة (${shifts.length} يوم)</h2>
@@ -1087,7 +1087,7 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
   <div class="kpi"><div class="label">الرصيد الافتتاحي</div><div class="val">${_m(client.openingBalance)}</div></div>
   <div class="kpi"><div class="label">إجمالي قيمة الخدمة</div><div class="val">${_m(accrued)}</div></div>
   <div class="kpi green"><div class="label">إجمالي المدفوع</div><div class="val">${_m(paid)}</div></div>
-  <div class="kpi ${bal < 0 ? 'red' : 'green'}"><div class="label">${bal < 0 ? 'المطلوب تحصيله من العميل' : 'رصيد دائن للعميل'}</div><div class="val">${_m(bal.abs())}</div></div>
+  <div class="kpi ${bal < -0.01 ? 'red' : 'green'}"><div class="label">${bal < -0.01 ? 'عليه للشركة (متأخر)' : (bal > 0.01 ? 'له رصيد مقدم' : 'حسابه خالص')}</div><div class="val">${bal.abs() < 0.01 ? '0 ج.م' : _m(bal.abs())}</div></div>
 </div>
 
 <h2>📅 سجل أيام الخدمة (${days.length} يوم)</h2>

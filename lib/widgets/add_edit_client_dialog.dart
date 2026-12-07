@@ -926,7 +926,7 @@ class _AddEditClientDialogState extends State<AddEditClientDialog> {
                                 ),
                                 if (nursePrice > 0)
                                   Text(
-                                    'مستحق التمريض: ${(_daysPerWeek * nursePrice).toStringAsFixed(0)} ج.م',
+                                    'أجر/تكلفة التمريض: ${(_daysPerWeek * nursePrice).toStringAsFixed(0)} ج.م',
                                     style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                                   ),
                               ],

@@ -360,10 +360,10 @@ _صدر آلياً من نظام ${provider.companyName} — يمكن حفظ ا�
     final dateFmt = DateFormat('yyyy/MM/dd');
     final money = NumberFormat('#,##0');
     final topNurses = report.caregivers.take(15).map((c) {
-      final remLabel = c.allTimeRemaining >= 0
-          ? 'صافي له: ${money.format(c.allTimeRemaining)} ج'
-          : 'عليه: ${money.format(c.allTimeRemaining.abs())} ج';
-      return '• ${c.nurseName} (${c.shiftsCount} يوم): مستحق ${money.format(c.totalEarned)} ج | سلف ${money.format(c.advances)} ج | *$remLabel*';
+      final remLabel = c.allTimeRemaining > 0.01
+          ? 'له طرفنا: ${money.format(c.allTimeRemaining)} ج'
+          : (c.allTimeRemaining < -0.01 ? 'عليه سلف: ${money.format(c.allTimeRemaining.abs())} ج' : 'حسابه خالص (0 ج)');
+      return '• ${c.nurseName} (${c.shiftsCount} يوم): أجر شغله ${money.format(c.totalEarned)} ج | سلف ${money.format(c.advances)} ج | *$remLabel*';
     }).join('\n');
 
     return '''

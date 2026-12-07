@@ -884,7 +884,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'مستحق التمريض: ${totalNurseCost.toStringAsFixed(0)} ج.م',
+                                'أجر/تكلفة التمريض: ${totalNurseCost.toStringAsFixed(0)} ج.م',
                                 style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
                               ),
                               Text(

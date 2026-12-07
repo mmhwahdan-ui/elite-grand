@@ -281,8 +281,8 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                             ),
                             child: Text(
                               client.openingBalance >= 0
-                                  ? 'عميل حالي | رصيد دائن سابق: +${client.openingBalance.toStringAsFixed(0)} ج.م (مستحق للعميل)'
-                                  : 'عميل حالي | مديونية سابقة: ${client.openingBalance.toStringAsFixed(0)} ج.م (مستحق على العميل)',
+                                  ? 'عميل حالي | له رصيد مقدم سابق: +${client.openingBalance.toStringAsFixed(0)} ج.م'
+                                  : 'عميل حالي | عليه مديونية سابقة: ${client.openingBalance.abs().toStringAsFixed(0)} ج.م',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontFamily: 'Cairo',
@@ -618,7 +618,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
   }
 
   Widget _buildBalanceBadge(double balance) {
-    if (balance < 0) {
+    if (balance < -0.01) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -627,11 +627,11 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
           border: Border.all(color: const Color(0xFFFCA5A5)),
         ),
         child: Text(
-          'مستحق على العميل: ${balance.abs().toStringAsFixed(0)} ج.م',
+          'عليه للشركة (متأخر): ${balance.abs().toStringAsFixed(0)} ج.م',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.redDebt, fontFamily: 'Cairo'),
         ),
       );
-    } else if (balance > 0) {
+    } else if (balance > 0.01) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -640,7 +640,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
           border: Border.all(color: const Color(0xFF86EFAC)),
         ),
         child: Text(
-          'مستحق للعميل: ${balance.toStringAsFixed(0)} ج.م',
+          'له رصيد مقدم: ${balance.toStringAsFixed(0)} ج.م',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.greenCredit, fontFamily: 'Cairo'),
         ),
       );
@@ -652,7 +652,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Text(
-          'خالص',
+          'حسابه خالص (0 ج)',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo'),
         ),
       );
@@ -703,11 +703,11 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                 leading: const Icon(Icons.receipt_long_rounded, color: Color(0xFF0F766E)),
                 title: const Text('إرسال كشف حساب ومطالبة مالية رسمية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
                 subtitle: Text(
-                  balance < 0
-                      ? 'مديونية مستحقة: ${(-balance).toStringAsFixed(0)} ج.م (إجمالي الأيام: $daysCount)'
-                      : balance > 0
-                          ? 'رصيد دائن للعميل: +${balance.toStringAsFixed(0)} ج.م'
-                          : 'الحساب خالص بالكامل (0 ج.م)',
+                  balance < -0.01
+                      ? 'عليه للشركة (متأخر): ${(-balance).toStringAsFixed(0)} ج.م (إجمالي الأيام: $daysCount)'
+                      : balance > 0.01
+                          ? 'له رصيد مقدم: +${balance.toStringAsFixed(0)} ج.م'
+                          : 'حسابه خالص بالكامل (0 ج.م)',
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                 ),
                 onTap: () {

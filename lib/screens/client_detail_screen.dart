@@ -601,8 +601,8 @@ class ClientDetailScreen extends StatelessWidget {
                             if (client.openingBalance != 0) ...[
                               _buildAccountingRow(
                                 client.openingBalance >= 0
-                                    ? 'الرصيد الافتتاحي السابق (رصيد دائن مستحق للعميل):'
-                                    : 'الرصيد الافتتاحي السابق (مديونية سابقة مستحقة على العميل):',
+                                    ? 'الرصيد الافتتاحي السابق (له رصيد مقدم):'
+                                    : 'الرصيد الافتتاحي السابق (عليه مديونية سابقة):',
                                 '${client.openingBalance >= 0 ? '+' : ''}${client.openingBalance.toStringAsFixed(0)} ج.م',
                                 isBold: true,
                                 color: client.openingBalance >= 0 ? Colors.green.shade800 : Colors.red.shade800,
@@ -629,20 +629,20 @@ class ClientDetailScreen extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  balance < 0
-                                      ? '⚠️ مستحقات الشركة عند العميل (مديونية):'
-                                      : (balance > 0 ? '✅ مستحقات العميل لدى الشركة (رصيد دائن):' : 'حالة الحساب:'),
+                                  balance < -0.01
+                                      ? '⚠️ عليه للشركة (متأخر):'
+                                      : (balance > 0.01 ? '✅ له رصيد مقدم لدى الشركة:' : '✅ حالة الحساب:'),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
-                                    color: balance < 0 ? AppTheme.redDebt : (balance > 0 ? AppTheme.greenCredit : Colors.grey),
+                                    color: balance < -0.01 ? AppTheme.redDebt : (balance > 0.01 ? AppTheme.greenCredit : Colors.grey),
                                     fontFamily: 'Cairo',
                                   ),
                                 ),
                                 Text(
-                                  balance < 0
+                                  balance < -0.01
                                       ? '${balance.abs().toStringAsFixed(0)} ج.م'
-                                      : (balance > 0 ? '${balance.toStringAsFixed(0)} ج.م' : 'خالص تماماً'),
+                                      : (balance > 0.01 ? '${balance.toStringAsFixed(0)} ج.م' : 'خالص (0 ج.م)'),
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.bold,
@@ -690,8 +690,8 @@ class ClientDetailScreen extends StatelessWidget {
                               const SizedBox(height: 4),
                               _buildAccountingRow(
                                 clientDays.isNotEmpty
-                                    ? 'إجمالي مستحقات التمريض المنقضية (شفتات مسجلة):'
-                                    : 'إجمالي مستحقات التمريض المنقضية ($servedDaysCount يوم × ${client.nurseDailyPrice.toStringAsFixed(0)} ج.م):',
+                                    ? 'إجمالي أجر وتكلفة التمريض (عن الشفتات المسجلة):'
+                                    : 'إجمالي أجر وتكلفة التمريض ($servedDaysCount يوم × ${client.nurseDailyPrice.toStringAsFixed(0)} ج.م):',
                                 '${totalNurseCost.toStringAsFixed(0)} ج.م',
                               ),
                               const Divider(height: 12),

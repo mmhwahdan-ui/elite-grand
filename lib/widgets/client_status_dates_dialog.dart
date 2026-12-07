@@ -244,7 +244,7 @@ class _ClientStatusDatesDialogState extends State<ClientStatusDatesDialog> {
                       _diffRow('أيام الخدمة المحسوبة:', '$daysBefore يوم', '$daysAfter يوم'),
                       _diffRow('تكلفة العميل:', _fmtMoney(costBefore), _fmtMoney(costAfter)),
                       _diffRow('رصيد العميل:', _fmtMoney(balBefore), _fmtMoney(balAfter)),
-                      _diffRow('مستحق التمريض:', _fmtMoney(nurseBefore), _fmtMoney(nurseAfter)),
+                      _diffRow('أجر/تكلفة التمريض:', _fmtMoney(nurseBefore), _fmtMoney(nurseAfter)),
                     ],
                   ),
                 ),

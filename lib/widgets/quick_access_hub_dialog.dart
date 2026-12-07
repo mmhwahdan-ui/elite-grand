@@ -730,7 +730,7 @@ class _QuickAccessHubDialogState extends State<QuickAccessHubDialog> with Single
                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: AppTheme.primary),
                           ),
                           Text(
-                            '$days يوم • ${rem >= 0 ? "صافي له: ${money.format(rem)} ج" : "عليه سلف: ${money.format(rem.abs())} ج"}${cg != null && cg.phone.isNotEmpty ? " • ${cg.phone}" : ""}',
+                            '$days يوم • ${rem > 0.01 ? "له طرفنا: ${money.format(rem)} ج" : (rem < -0.01 ? "عليه سلف: ${money.format(rem.abs())} ج" : "حسابه خالص (0 ج)")}${cg != null && cg.phone.isNotEmpty ? " • ${cg.phone}" : ""}',
                             style: TextStyle(
                               fontFamily: 'Cairo',
                               fontSize: 11,

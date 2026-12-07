@@ -1320,23 +1320,36 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
                           ),
                         Builder(builder: (_) {
-                          final rem = provider.getNurseRemainingBalance(caregiver.name);
-                          if (rem.abs() < 0.01) return const SizedBox.shrink();
+                          final rem = provider.getNurseElapsedRemainingBalance(caregiver.name);
+                          if (rem.abs() < 0.01) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: const Color(0xFF6EE7B7)),
+                              ),
+                              child: const Text(
+                                'خالص (0 ج)',
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                              ),
+                            );
+                          }
                           final isDue = rem > 0;
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: isDue ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                              color: isDue ? const Color(0xFFFEF3C7) : const Color(0xFFFEF2F2),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: isDue ? const Color(0xFF6EE7B7) : Colors.red.shade300),
+                              border: Border.all(color: isDue ? const Color(0xFFFCD34D) : Colors.red.shade300),
                             ),
                             child: Text(
-                              isDue ? 'له: ${NumberFormat('#,##0').format(rem)} ج' : 'عليه: ${NumberFormat('#,##0').format(rem.abs())} ج',
+                              isDue ? 'له طرفنا: ${NumberFormat('#,##0').format(rem)} ج' : 'عليه سلف: ${NumberFormat('#,##0').format(rem.abs())} ج',
                               style: TextStyle(
                                 fontFamily: 'Cairo',
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
-                                color: isDue ? const Color(0xFF047857) : Colors.red.shade800,
+                                color: isDue ? const Color(0xFFB45309) : Colors.red.shade800,
                               ),
                             ),
                           );

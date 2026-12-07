@@ -213,22 +213,26 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                         children: [
                           const Text('صافي المستحق للممرض عند تسليمه الآن:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           Text(
-                            netDueOldNurseAtSwap >= 0
-                                ? 'مستحق له طرفنا: ${netDueOldNurseAtSwap.toStringAsFixed(0)} ج.م'
-                                : 'عليه سلفة للشركة: ${netDueOldNurseAtSwap.abs().toStringAsFixed(0)} ج.م',
+                            netDueOldNurseAtSwap > 0.01
+                                ? 'له طرف الشركة: ${netDueOldNurseAtSwap.toStringAsFixed(0)} ج.م'
+                                : (netDueOldNurseAtSwap < -0.01
+                                    ? 'عليه سلفة للشركة: ${netDueOldNurseAtSwap.abs().toStringAsFixed(0)} ج.م'
+                                    : 'حسابه خالص (0 ج.م)'),
                             style: TextStyle(
                               fontFamily: 'Cairo',
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: netDueOldNurseAtSwap >= 0 ? Colors.green.shade800 : Colors.red.shade800,
+                              color: netDueOldNurseAtSwap > 0.01
+                                  ? Colors.amber.shade900
+                                  : (netDueOldNurseAtSwap < -0.01 ? Colors.red.shade800 : Colors.green.shade800),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'موقف العميل حتى تاريخ التبديل: ${clientElapsedBalance < 0 ? "مديونية مطلوبة منه: " + clientElapsedBalance.abs().toStringAsFixed(0) + " ج.م" : "رصيد دائن مغطي: " + clientElapsedBalance.toStringAsFixed(0) + " ج.م"}',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: clientElapsedBalance < 0 ? Colors.red.shade900 : Colors.teal.shade900, fontWeight: FontWeight.bold),
+                        'موقف العميل حتى تاريخ التبديل: ${clientElapsedBalance < -0.01 ? "عليه للشركة (متأخر): " + clientElapsedBalance.abs().toStringAsFixed(0) + " ج.م" : (clientElapsedBalance > 0.01 ? "له رصيد مقدم: " + clientElapsedBalance.toStringAsFixed(0) + " ج.م" : "حسابه خالص (0 ج.م)")}',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: clientElapsedBalance < -0.01 ? Colors.red.shade900 : Colors.teal.shade900, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),

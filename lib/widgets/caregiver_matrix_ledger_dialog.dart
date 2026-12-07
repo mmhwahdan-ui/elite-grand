@@ -327,17 +327,21 @@ class CaregiverMatrixLedgerDialog extends StatelessWidget {
                     _footerStat('أيام العمل', '${shifts.length} يوم', Colors.white),
                     if (openingBal > 0 || openingDebt > 0)
                       _footerStat(
-                        openingBal > 0 ? 'رصيد سابق له' : 'مديونية سابقة عليه',
+                        openingBal > 0 ? 'رصيد سابق له طرفنا' : 'مديونية سابقة عليه',
                         _fmtMoney(openingBal > 0 ? openingBal : openingDebt),
-                        const Color(0xFF5EEAD4),
+                        openingBal > 0 ? const Color(0xFF5EEAD4) : const Color(0xFFFCA5A5),
                       ),
-                    _footerStat('إجمالي المستحق', _fmtMoney(totalEarned), Colors.amberAccent),
-                    _footerStat('إجمالي السلف', _fmtMoney(totalAdvances), const Color(0xFFFBBF24)),
-                    _footerStat('إجمالي المصروف', _fmtMoney(totalPayouts), const Color(0xFF93C5FD)),
+                    _footerStat('إجمالي أجر شغله', _fmtMoney(totalEarned), Colors.amberAccent),
+                    _footerStat('إجمالي السلف عليه', _fmtMoney(totalAdvances), const Color(0xFFFBBF24)),
+                    _footerStat('ما تم صرفه له', _fmtMoney(totalPayouts), const Color(0xFF93C5FD)),
                     _footerStat(
-                      netRemaining >= 0 ? 'صافي المستحق للممرض الآن' : 'مديونية على الممرض',
-                      _fmtMoney(netRemaining.abs()),
-                      netRemaining >= 0 ? const Color(0xFF34D399) : const Color(0xFFF87171),
+                      netRemaining > 0.01
+                          ? 'له طرف الشركة الآن'
+                          : (netRemaining < -0.01 ? 'عليه للشركة (سلف)' : 'حسابه خالص الآن'),
+                      netRemaining.abs() < 0.01 ? '0 ج.م (خالص)' : _fmtMoney(netRemaining.abs()),
+                      netRemaining > 0.01
+                          ? const Color(0xFFFBBF24)
+                          : (netRemaining < -0.01 ? const Color(0xFFF87171) : const Color(0xFF34D399)),
                     ),
                   ],
                 ),

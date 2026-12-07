@@ -946,8 +946,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         child: Text(
                           isDebt
-                              ? 'متأخر ${_fmtMoney(balance.abs())}'
-                              : (isPrepaid ? 'مقدم ${_fmtMoney(balance)}' : 'خالص (0 ج)'),
+                              ? 'عليه للشركة: ${_fmtMoney(balance.abs())}'
+                              : (isPrepaid ? 'له رصيد مقدم: ${_fmtMoney(balance)}' : 'خالص (0 ج)'),
                           style: TextStyle(
                             fontFamily: 'Cairo',
                             fontSize: 10.5,
@@ -1087,16 +1087,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: netDue > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+                          color: netDue > 0.01
+                              ? const Color(0xFFFEF3C7)
+                              : (netDue < -0.01 ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          netDue >= 0 ? 'صافي له: ${_fmtMoney(netDue)}' : 'عليه: ${_fmtMoney(netDue.abs())}',
+                          netDue > 0.01
+                              ? 'له طرفنا: ${_fmtMoney(netDue)}'
+                              : (netDue < -0.01 ? 'عليه سلف: ${_fmtMoney(netDue.abs())}' : 'حسابه خالص (0 ج)'),
                           style: TextStyle(
                             fontFamily: 'Cairo',
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: netDue > 0 ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                            color: netDue > 0.01
+                                ? const Color(0xFFB45309)
+                                : (netDue < -0.01 ? const Color(0xFFDC2626) : const Color(0xFF15803D)),
                           ),
                         ),
                       ),
@@ -1107,9 +1113,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     spacing: 12,
                     runSpacing: 4,
                     children: [
-                      Text('المستحق: ${_fmtMoney(earned)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
-                      Text('سلف قائمة: ${_fmtMoney(advances)}', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: advances > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B))),
-                      Text('مصروف سابق: ${_fmtMoney(payouts)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                      Text('أجر شغله: ${_fmtMoney(earned)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                      Text('سلف عليه: ${_fmtMoney(advances)}', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: advances > 0 ? const Color(0xFFD97706) : const Color(0xFF64748B))),
+                      Text('تم صرفه له: ${_fmtMoney(payouts)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
                     ],
                   ),
                   if (canEdit || provider.canRecordExpense) ...[
