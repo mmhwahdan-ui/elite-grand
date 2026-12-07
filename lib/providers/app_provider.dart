@@ -85,6 +85,91 @@ class AppProvider extends ChangeNotifier {
   String? _companyLogoUrl;
   double _fontScale = 1.0;
 
+  // =========================================================================
+  // Ultra-fast per-generation in-memory caches (cleared automatically on every
+  // state change via notifyListeners() AND on calendar date rollover)
+  // =========================================================================
+  String _cacheDayKey = '';
+  final Map<String, List<ServiceDayModel>> _cachedClientEffectiveDays = {};
+  List<ServiceDayModel>? _cachedAllEffectiveServiceDays;
+  List<ServiceDayModel>? _cachedTodayEffectiveShifts;
+  List<String>? _cachedAllNurseNames;
+  final Map<String, String> _cachedCanonicalNurseName = {};
+  final Map<String, bool> _cachedNurseNameMatch = {};
+  final Map<String, List<ServiceDayModel>> _cachedNurseShifts = {};
+  double? _cachedTotalClientDebts;
+  double? _cachedTotalClientAdvances;
+  double? _cachedTotalUnpaidCaregiverDues;
+  double? _cachedTotalCaregiverOverpaidAdvances;
+
+  void _invalidateDerivedCaches() {
+    _cachedClientEffectiveDays.clear();
+    _cachedAllEffectiveServiceDays = null;
+    _cachedTodayEffectiveShifts = null;
+    _cachedAllNurseNames = null;
+    _cachedCanonicalNurseName.clear();
+    _cachedNurseNameMatch.clear();
+    _cachedNurseShifts.clear();
+    _cachedTotalClientDebts = null;
+    _cachedTotalClientAdvances = null;
+    _cachedTotalUnpaidCaregiverDues = null;
+    _cachedTotalCaregiverOverpaidAdvances = null;
+  }
+
+  void _ensureCacheDayFresh() {
+    final now = DateTime.now();
+    final key = '${now.year}-${now.month}-${now.day}';
+    if (_cacheDayKey != key) {
+      _cacheDayKey = key;
+      _invalidateDerivedCaches();
+    }
+  }
+
+  bool _isBackgroundPushing = false;
+  bool _needsAnotherBackgroundPush = false;
+
+  void _triggerBackgroundPush() {
+    if (_isBackgroundPushing) {
+      _needsAnotherBackgroundPush = true;
+      return;
+    }
+    _isBackgroundPushing = true;
+    Future<void>(() async {
+      try {
+        do {
+          _needsAnotherBackgroundPush = false;
+          final success = await cloudSyncService.pushData(
+            clients: List<ClientModel>.from(_clients),
+            payments: List<PaymentModel>.from(_payments),
+            expenses: List<ExpenseModel>.from(_expenses),
+            serviceDays: List<ServiceDayModel>.from(_serviceDays),
+            nurseTransactions: List<NurseTransactionModel>.from(_nurseTransactions),
+            partnerLoans: List<PartnerLoanModel>.from(_partnerLoans),
+            partnerSettlements: List<PartnerSettlementModel>.from(_partnerSettlements),
+            users: List<UserModel>.from(_users),
+            caregivers: List<CaregiverModel>.from(_caregivers),
+            chatMessages: List<ChatMessageModel>.from(_chatMessages),
+            caseOffers: List<CaseOfferModel>.from(_caseOffers),
+            notifications: List<AppNotificationModel>.from(_notifications),
+            managementInstructions: List<ManagementInstructionModel>.from(_managementInstructions),
+            deletedIds: List<String>.from(_deletedIds),
+            openingBalances: Map<String, double>.from(_openingBalances),
+            establishmentDebt: _establishmentDebt,
+          );
+          if (success && !_needsAnotherBackgroundPush) {
+            _hasPendingOfflineSync = false;
+            await storageService.savePendingOfflineSync(false);
+            super.notifyListeners(); // Sync badge update only — no need to bust math caches
+          }
+        } while (_needsAnotherBackgroundPush);
+      } catch (_) {
+        // Offline mode: changes safely saved locally, will auto-sync once online
+      } finally {
+        _isBackgroundPushing = false;
+      }
+    });
+  }
+
   AppProvider({required this.storageService}) {
     cloudSyncService = CloudSyncService(
       cloudEndpoint: storageService.getCloudEndpoint(),
@@ -361,6 +446,9 @@ class AppProvider extends ChangeNotifier {
   /// - أي يوم مُسجّل كـ 'day_off' (إجازة / بدون خدمة) يُحسب بـ 0 ج.م على العميل والممرض.
   /// - أي يوم داخل مدة العقد النشط ولم يُوزّع يدوياً بعد يُحسب تلقائياً على ممرض العقد الافتراضي.
   List<ServiceDayModel> getEffectiveClientServiceDays(ClientModel client) {
+    _ensureCacheDayFresh();
+    final cached = _cachedClientEffectiveDays[client.id];
+    if (cached != null) return cached;
     final explicitDays = _serviceDays.where((d) => d.clientId == client.id).toList();
     final Map<String, List<ServiceDayModel>> loggedByDate = {};
     for (final d in explicitDays) {
@@ -427,11 +515,15 @@ class AppProvider extends ChangeNotifier {
     }
 
     effective.sort((a, b) => b.date.compareTo(a.date));
+    _cachedClientEffectiveDays[client.id] = effective;
     return effective;
   }
 
   /// المصدر المحاسبي الموحد لجميع أيام الخدمة الفعلية على مستوى الشركة بالكامل
   List<ServiceDayModel> get allEffectiveServiceDays {
+    _ensureCacheDayFresh();
+    final cached = _cachedAllEffectiveServiceDays;
+    if (cached != null) return cached;
     final List<ServiceDayModel> all = [];
     final Set<String> clientIds = {};
     for (final c in _clients) {
@@ -445,6 +537,7 @@ class AppProvider extends ChangeNotifier {
       }
     }
     all.sort((a, b) => b.date.compareTo(a.date));
+    _cachedAllEffectiveServiceDays = all;
     return all;
   }
 
@@ -620,6 +713,8 @@ class AppProvider extends ChangeNotifier {
 
   /// Sum of company debts owed by clients (where balance < 0)
   double get totalClientDebtsOwedToCompany {
+    _ensureCacheDayFresh();
+    if (_cachedTotalClientDebts != null) return _cachedTotalClientDebts!;
     double total = 0.0;
     for (var c in _clients) {
       final bal = getClientBalance(c);
@@ -627,11 +722,14 @@ class AppProvider extends ChangeNotifier {
         total += bal.abs();
       }
     }
+    _cachedTotalClientDebts = total;
     return total;
   }
 
   /// Sum of client advance balances (where balance > 0)
   double get totalClientAdvancesHeldByCompany {
+    _ensureCacheDayFresh();
+    if (_cachedTotalClientAdvances != null) return _cachedTotalClientAdvances!;
     double total = 0.0;
     for (var c in _clients) {
       final bal = getClientBalance(c);
@@ -639,6 +737,7 @@ class AppProvider extends ChangeNotifier {
         total += bal;
       }
     }
+    _cachedTotalClientAdvances = total;
     return total;
   }
 
@@ -660,6 +759,8 @@ class AppProvider extends ChangeNotifier {
 
   /// إجمالي مستحقات مقدمي الخدمة غير المنصرفة المعلقة لهم طرف الشركة الآن (محتجزة داخل الخزينة)
   double get totalUnpaidCaregiverDues {
+    _ensureCacheDayFresh();
+    if (_cachedTotalUnpaidCaregiverDues != null) return _cachedTotalUnpaidCaregiverDues!;
     double total = 0.0;
     for (final name in allNurseNames) {
       final rem = getNurseRemainingBalance(name);
@@ -667,11 +768,14 @@ class AppProvider extends ChangeNotifier {
         total += rem;
       }
     }
+    _cachedTotalUnpaidCaregiverDues = total;
     return total;
   }
 
   /// إجمالي السلف الزائدة على مقدمي الخدمة (مديونيات لهم على أنفسهم لصالح الشركة)
   double get totalCaregiverOverpaidAdvances {
+    _ensureCacheDayFresh();
+    if (_cachedTotalCaregiverOverpaidAdvances != null) return _cachedTotalCaregiverOverpaidAdvances!;
     double total = 0.0;
     for (final name in allNurseNames) {
       final rem = getNurseRemainingBalance(name);
@@ -679,6 +783,7 @@ class AppProvider extends ChangeNotifier {
         total += rem.abs();
       }
     }
+    _cachedTotalCaregiverOverpaidAdvances = total;
     return total;
   }
 
@@ -744,8 +849,11 @@ class AppProvider extends ChangeNotifier {
 
   /// قائمة الورديات الفعلية المنفذة اليوم (وفق جدول الأيام والتوزيع اليدوي بدون ازدواجية)
   List<ServiceDayModel> get todayEffectiveShifts {
+    _ensureCacheDayFresh();
+    if (_cachedTodayEffectiveShifts != null) return _cachedTodayEffectiveShifts!;
     final todayKey = _dateKey(DateTime.now());
-    return allEffectiveServiceDays.where((d) => _dateKey(d.date) == todayKey).toList();
+    _cachedTodayEffectiveShifts = allEffectiveServiceDays.where((d) => _dateKey(d.date) == todayKey).toList();
+    return _cachedTodayEffectiveShifts!;
   }
 
   /// إجمالي ربح الشركة اليوم من فروق أسعار الورديات الفعلية المنفذة اليوم
@@ -940,6 +1048,7 @@ class AppProvider extends ChangeNotifier {
   int? _cachedMonthlyOffset;
 
   void invalidateFinancialSummaries() {
+    _invalidateDerivedCaches();
     _cachedTodayDailySummary = null;
     _cachedTodayDate = null;
     _cachedCurrentMonthlySummary = null;
@@ -3736,71 +3845,59 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> _persistAndSync() async {
-    await storageService.saveClients(_clients);
-    await storageService.savePayments(_payments);
-    await storageService.saveExpenses(_expenses);
-    await storageService.saveServiceDays(_serviceDays);
-    await storageService.saveNurseTransactions(_nurseTransactions);
-    await storageService.savePartnerLoans(_partnerLoans);
-    await storageService.savePartnerSettlements(_partnerSettlements);
-    await storageService.saveCaregivers(_caregivers);
-    await storageService.saveChatMessages(_chatMessages);
-    await storageService.saveCaseOffers(_caseOffers);
-    await storageService.saveOpeningBalances(_openingBalances);
-    await storageService.saveEstablishmentDebt(_establishmentDebt);
-    await storageService.saveNotifications(_notifications);
-    await storageService.saveManagementInstructions(_managementInstructions);
-
     _hasPendingOfflineSync = true;
-    await storageService.savePendingOfflineSync(true);
+    // Update UI IMMEDIATELY so button clicks feel instant (< 10ms!)
     notifyListeners();
 
-    // Push changes asynchronously
-    try {
-      final success = await cloudSyncService.pushData(
-        clients: _clients,
-        payments: _payments,
-        expenses: _expenses,
-        serviceDays: _serviceDays,
-        nurseTransactions: _nurseTransactions,
-        partnerLoans: _partnerLoans,
-        partnerSettlements: _partnerSettlements,
-        users: _users,
-        caregivers: _caregivers,
-        chatMessages: _chatMessages,
-        caseOffers: _caseOffers,
-        notifications: _notifications,
-        managementInstructions: _managementInstructions,
-        deletedIds: _deletedIds,
-        openingBalances: _openingBalances,
-        establishmentDebt: _establishmentDebt,
-      );
-      if (success) {
-        _hasPendingOfflineSync = false;
-        await storageService.savePendingOfflineSync(false);
-        notifyListeners();
-      }
-    } catch (_) {
-      // Offline mode: changes safely saved locally, will auto-sync once online
-    }
+    // Persist locally in parallel (fast < 5ms)
+    await Future.wait([
+      storageService.saveClients(_clients),
+      storageService.savePayments(_payments),
+      storageService.saveExpenses(_expenses),
+      storageService.saveServiceDays(_serviceDays),
+      storageService.saveNurseTransactions(_nurseTransactions),
+      storageService.savePartnerLoans(_partnerLoans),
+      storageService.savePartnerSettlements(_partnerSettlements),
+      storageService.saveCaregivers(_caregivers),
+      storageService.saveChatMessages(_chatMessages),
+      storageService.saveCaseOffers(_caseOffers),
+      storageService.saveOpeningBalances(_openingBalances),
+      storageService.saveEstablishmentDebt(_establishmentDebt),
+      storageService.saveNotifications(_notifications),
+      storageService.saveManagementInstructions(_managementInstructions),
+      storageService.savePendingOfflineSync(true),
+    ]);
+
+    // Push to Firebase asynchronously in background (NEVER blocks button/dialog!)
+    _triggerBackgroundPush();
   }
 
   // ==========================================
   // --- Nurse Accounts & Advances (حسابات وسلف التمريض) ---
   // ==========================================
 
-  /// تنظيف وتوحيد النصوص العربية للبحث والمطابقة الذكية
+  static final RegExp _reTashkeel = RegExp(r'[\u064B-\u0652]');
+  static final RegExp _reAlef = RegExp(r'[إأآا]');
+  static final RegExp _reSpaces = RegExp(r'\s+');
+  static final Map<String, String> _normArabicCache = {};
+
+  /// تنظيف وتوحيد النصوص العربية للبحث والمطابقة الذكية (مخزّنة في الذاكرة لسرعة فائقة)
   static String _normalizeArabic(String text) {
+    final cached = _normArabicCache[text];
+    if (cached != null) return cached;
     var s = text.trim().toLowerCase();
-    s = s.replaceAll(RegExp(r'[\u064B-\u0652]'), ''); // تشكيل
-    s = s.replaceAll(RegExp(r'[إأآا]'), 'ا'); // همزات الألف
+    s = s.replaceAll(_reTashkeel, ''); // تشكيل
+    s = s.replaceAll(_reAlef, 'ا'); // همزات الألف
     s = s.replaceAll('ة', 'ه'); // تاء مربوطة
     s = s.replaceAll('ى', 'ي'); // ألف مقصورة وياء
-    s = s.replaceAll(RegExp(r'\s+'), ' '); // مسافات زائدة
-    return s.trim();
+    s = s.replaceAll(_reSpaces, ' '); // مسافات زائدة
+    final res = s.trim();
+    if (_normArabicCache.length > 2000) _normArabicCache.clear();
+    _normArabicCache[text] = res;
+    return res;
   }
 
-  /// مطابقة ذكية بين أسماء وأكواد الممرضين
+  /// مطابقة ذكية بين أسماء وأكواد الممرضين (بسرعة O(1) عبر الكاش الداخلي)
   /// تضمن ربط الاسم المختصر (مثل: "زينب") بالاسم الرباعي (مثل: "زينب محمد عبد الحميد احمد خير الله") أو الكود (مثل: CG-002)
   bool isNurseNameMatch(String? a, String? b) {
     if (a == null || b == null) return false;
@@ -3808,6 +3905,12 @@ class AppProvider extends ChangeNotifier {
     final s2 = _normalizeArabic(b);
     if (s1.isEmpty || s2.isEmpty) return false;
     if (s1 == s2) return true;
+
+    final pairKey = s1.compareTo(s2) <= 0 ? '$s1|$s2' : '$s2|$s1';
+    final cached = _cachedNurseNameMatch[pairKey];
+    if (cached != null) return cached;
+
+    bool result = false;
 
     // 1. فحص سجلات مقدمي الخدمة المسجلين بقاعدة البيانات
     for (var c in _caregivers) {
@@ -3817,67 +3920,89 @@ class AppProvider extends ChangeNotifier {
 
       final m1 = (s1 == cCode || s1 == cName || (cUser.isNotEmpty && s1 == cUser));
       final m2 = (s2 == cCode || s2 == cName || (cUser.isNotEmpty && s2 == cUser));
-      if (m1 && m2) return true;
+      if (m1 && m2) {
+        result = true;
+        break;
+      }
 
       if (m1 || m2) {
         final other = m1 ? s2 : s1;
         if (cName.contains(other) || (other.length >= 3 && cName.startsWith(other))) {
-          return true;
+          result = true;
+          break;
         }
       }
     }
 
     // 2. فحص حسابات المستخدمين التمريض
-    for (var u in _users.where((u) => u.isNurse)) {
-      final uName = _normalizeArabic(u.displayName);
-      final uUser = _normalizeArabic(u.username);
-      final m1 = (s1 == uName || s1 == uUser);
-      final m2 = (s2 == uName || s2 == uUser);
-      if (m1 && m2) return true;
-      if (m1 || m2) {
-        final other = m1 ? s2 : s1;
-        if (uName.contains(other) || (other.length >= 3 && uName.startsWith(other))) {
-          return true;
+    if (!result) {
+      for (var u in _users) {
+        if (!u.isNurse) continue;
+        final uName = _normalizeArabic(u.displayName);
+        final uUser = _normalizeArabic(u.username);
+        final m1 = (s1 == uName || s1 == uUser);
+        final m2 = (s2 == uName || s2 == uUser);
+        if (m1 && m2) {
+          result = true;
+          break;
+        }
+        if (m1 || m2) {
+          final other = m1 ? s2 : s1;
+          if (uName.contains(other) || (other.length >= 3 && uName.startsWith(other))) {
+            result = true;
+            break;
+          }
         }
       }
     }
 
     // 3. تطابق احتواء مباشر للكلمات المركبة (أكبر من حرفين)
-    if (s1.length >= 3 && s2.length >= 3) {
-      if (s1.contains(s2) || s2.contains(s1)) return true;
+    if (!result && s1.length >= 3 && s2.length >= 3) {
+      if (s1.contains(s2) || s2.contains(s1)) result = true;
     }
 
     // 4. تطابق الاسم الأول إذا كان أحدهما اسماً مفرداً (مثل: "زينب")
-    final w1 = s1.split(' ');
-    final w2 = s2.split(' ');
-    if (w1.isNotEmpty && w2.isNotEmpty) {
-      if (w1.first == w2.first && w1.first.length >= 3) {
-        if (w1.length == 1 || w2.length == 1) return true;
+    if (!result) {
+      final w1 = s1.split(' ');
+      final w2 = s2.split(' ');
+      if (w1.isNotEmpty && w2.isNotEmpty) {
+        if (w1.first == w2.first && w1.first.length >= 3) {
+          if (w1.length == 1 || w2.length == 1) result = true;
+        }
       }
     }
 
-    return false;
+    _cachedNurseNameMatch[pairKey] = result;
+    return result;
   }
 
-  /// جلب الاسم الرسمي المعتمد للممرض المسجل بقاعدة البيانات
+  /// جلب الاسم الرسمي المعتمد للممرض المسجل بقاعدة البيانات (مخزّن لسرعة فائقة)
   String getCanonicalNurseName(String rawName) {
     final clean = rawName.trim();
     if (clean.isEmpty || clean == 'ممرض غير محدد' || clean == 'غير محدد') return clean;
+    final cached = _cachedCanonicalNurseName[clean];
+    if (cached != null) return cached;
     for (var c in _caregivers) {
       if (isNurseNameMatch(clean, c.name) || isNurseNameMatch(clean, c.code)) {
+        _cachedCanonicalNurseName[clean] = c.name;
         return c.name;
       }
     }
-    for (var u in _users.where((u) => u.isNurse)) {
+    for (var u in _users) {
+      if (!u.isNurse) continue;
       if (isNurseNameMatch(clean, u.displayName) || isNurseNameMatch(clean, u.username)) {
+        _cachedCanonicalNurseName[clean] = u.displayName;
         return u.displayName;
       }
     }
+    _cachedCanonicalNurseName[clean] = clean;
     return clean;
   }
 
   /// قائمة بأسماء كافة الممرضين والممرضات المسجلين في النظام
   List<String> get allNurseNames {
+    _ensureCacheDayFresh();
+    if (_cachedAllNurseNames != null) return _cachedAllNurseNames!;
     final set = <String>{};
     for (var c in _caregivers) {
       final n = c.name.trim();
@@ -3903,6 +4028,7 @@ class AppProvider extends ChangeNotifier {
     }
     final list = set.toList();
     list.sort((a, b) => a.compareTo(b));
+    _cachedAllNurseNames = list;
     return list;
   }
 
@@ -3923,10 +4049,15 @@ class AppProvider extends ChangeNotifier {
 
   /// كشف ورديات ممرض معين مرتبة من الأحدث للأقدم (من المصدر الموحد يوم بيوم بدون أي ازدواجية)
   List<ServiceDayModel> getNurseShifts(String nurseName) {
+    _ensureCacheDayFresh();
+    final key = _normalizeArabic(nurseName);
+    final cached = _cachedNurseShifts[key];
+    if (cached != null) return cached;
     final list = allEffectiveServiceDays
         .where((d) => isNurseNameMatch(d.nurseName, nurseName))
         .toList();
     list.sort((a, b) => b.date.compareTo(a.date));
+    _cachedNurseShifts[key] = list;
     return list;
   }
 

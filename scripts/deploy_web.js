@@ -27,7 +27,11 @@ function removeLegacyDebugFiles(dir) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       removeLegacyDebugFiles(full);
-    } else if (entry.name.endsWith('.symbols') || entry.name.endsWith('.map')) {
+    } else if (
+      entry.name.endsWith('.symbols') ||
+      entry.name.endsWith('.map') ||
+      (!fs.existsSync('build/web/main.dart.wasm') && (entry.name === 'main.dart.wasm' || entry.name === 'main.dart.mjs'))
+    ) {
       try { fs.unlinkSync(full); } catch (_) {}
     }
   }

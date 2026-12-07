@@ -13,8 +13,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-  <!-- Start fetching Flutter bootstrap immediately at highest priority -->
+  <!-- Start fetching Flutter bootstrap AND main.dart.js in parallel at millisecond 0 -->
   <link rel="preload" href="flutter_bootstrap.js" as="script">
+  <link rel="preload" href="main.dart.js" as="script">
   <script src="flutter_bootstrap.js" defer></script>
 
   <!-- iOS meta tags & icons -->

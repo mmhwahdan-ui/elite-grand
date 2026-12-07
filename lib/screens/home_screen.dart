@@ -66,46 +66,52 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 850;
 
-    // Ordered list of screens:
-    // 0: لوحة القيادة والتحكم (Dashboard)
-    // 1: الحالات والعملاء (Clients)
-    // 2: سجل الكوادر والتمريض (Caregivers)
-    // 3: جروب الفرص (Case Offers)
-    // 4: شات الشركة (Team Chat)
-    // 5: الإيرادات والتحصيلات (Revenues)
-    // 6: المصروفات والسلفيات (Expenses)
-    // 7: التقارير والأرباح (Financial Reports)
-    // 8: إدارة الصلاحيات (Users Permissions)
-    final List<Widget> screens = [
-      DashboardScreen(onNavigateTab: (idx) => setState(() => _currentIndex = idx)),
-      const ClientsListScreen(),
-      const CaregiversScreen(),
-      const CaseOffersScreen(),
-      const TeamChatScreen(),
-      _buildAuthorizedScreen(
-        isAuthorized: provider.canRecordPayment || provider.canViewFinancialReports || provider.isManager,
-        screen: const RevenuesScreen(),
-        title: 'الإيرادات والتحصيلات',
-      ),
-      _buildAuthorizedScreen(
-        isAuthorized: provider.canRecordExpense || provider.isManager,
-        screen: const ExpensesScreen(),
-        title: 'المصروفات والسلفيات',
-      ),
-      _buildAuthorizedScreen(
-        isAuthorized: provider.canViewFinancialReports || provider.isManager,
-        screen: const FinancialReportsScreen(),
-        title: 'التقارير والأرباح',
-      ),
-      _buildAuthorizedScreen(
-        isAuthorized: provider.canManagePermissions || provider.isManager,
-        screen: const UsersPermissionsScreen(),
-        title: 'إدارة الصلاحيات',
-      ),
-    ];
-
-    if (_currentIndex >= screens.length) {
+    // Lazy active screen builder: renders ONLY the currently visible tab
+    // instead of building/rebuilding all 9 heavy screens simultaneously on every tap!
+    const int totalTabs = 9;
+    if (_currentIndex >= totalTabs) {
       _currentIndex = 0;
+    }
+
+    Widget buildCurrentScreen() {
+      switch (_currentIndex) {
+        case 0:
+          return DashboardScreen(onNavigateTab: (idx) => setState(() => _currentIndex = idx));
+        case 1:
+          return const ClientsListScreen();
+        case 2:
+          return const CaregiversScreen();
+        case 3:
+          return const CaseOffersScreen();
+        case 4:
+          return const TeamChatScreen();
+        case 5:
+          return _buildAuthorizedScreen(
+            isAuthorized: provider.canRecordPayment || provider.canViewFinancialReports || provider.isManager,
+            screen: const RevenuesScreen(),
+            title: 'الإيرادات والتحصيلات',
+          );
+        case 6:
+          return _buildAuthorizedScreen(
+            isAuthorized: provider.canRecordExpense || provider.isManager,
+            screen: const ExpensesScreen(),
+            title: 'المصروفات والسلفيات',
+          );
+        case 7:
+          return _buildAuthorizedScreen(
+            isAuthorized: provider.canViewFinancialReports || provider.isManager,
+            screen: const FinancialReportsScreen(),
+            title: 'التقارير والأرباح',
+          );
+        case 8:
+          return _buildAuthorizedScreen(
+            isAuthorized: provider.canManagePermissions || provider.isManager,
+            screen: const UsersPermissionsScreen(),
+            title: 'إدارة الصلاحيات',
+          );
+        default:
+          return DashboardScreen(onNavigateTab: (idx) => setState(() => _currentIndex = idx));
+      }
     }
 
     return Directionality(
@@ -691,10 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (provider.showThursdayBanner)
                     _buildThursdaySettlementBanner(context, provider),
                   Expanded(
-                    child: IndexedStack(
-                      index: _currentIndex,
-                      children: screens,
-                    ),
+                    child: buildCurrentScreen(),
                   ),
                 ],
               ),
