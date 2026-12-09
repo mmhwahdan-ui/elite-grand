@@ -5,6 +5,7 @@ import '../models/nurse_transaction_model.dart';
 import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import 'caregiver_status_dates_dialog.dart';
+import 'manual_adjust_caregiver_balance_dialog.dart';
 import 'quick_excel_transaction_dialog.dart';
 
 /// جدول حسابات مقدم الخدمة التفاعلي:
@@ -159,6 +160,23 @@ class CaregiverMatrixLedgerDialog extends StatelessWidget {
                         label: const Text('صرف حساب (مع خصم سلفة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0F766E),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => showDialog(
+                          context: context,
+                          builder: (_) => ManualAdjustCaregiverBalanceDialog(
+                            nurseName: canonicalName,
+                            caregiver: cg,
+                          ),
+                        ),
+                        icon: const Icon(Icons.tune_rounded, size: 15),
+                        label: const Text('ضبط / تصفير آخر حساب ⚖️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0A2540),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),

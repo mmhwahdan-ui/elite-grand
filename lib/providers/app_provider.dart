@@ -1521,7 +1521,8 @@ class AppProvider extends ChangeNotifier {
         lastLocationUpdate: now,
         lastLocationSource: 'simulation_test',
       );
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
     }
 
     SoundService.playNotificationSound('admin_message');
@@ -1996,7 +1997,8 @@ class AppProvider extends ChangeNotifier {
           updatedAt: now,
         );
       }
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
     }
 
     // 7. Save all cleared collections to local storage
@@ -2236,7 +2238,8 @@ class AppProvider extends ChangeNotifier {
           );
           _caregivers.add(newCg);
         }
-        await storageService.saveCaregivers(_caregivers);
+        _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
 
         // Record opening advance / indebtedness on the caregiver if provided
         if (nurseOpeningAdvance != null && nurseOpeningAdvance > 0) {
@@ -2948,6 +2951,7 @@ class AppProvider extends ChangeNotifier {
       },
     );
 
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
     await _persistAndSync();
     notifyListeners();
@@ -3392,7 +3396,8 @@ class AppProvider extends ChangeNotifier {
             lastLocationUpdate: checkOutAt ?? DateTime.now(),
             lastLocationSource: 'shift_checkout',
           );
-          await storageService.saveCaregivers(_caregivers);
+          _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
         }
       }
       final gpsStr = checkOutLatitude != null ? ' [موقع جغرافي مثبت 📍]' : '';
@@ -3538,7 +3543,8 @@ class AppProvider extends ChangeNotifier {
         );
         _caregivers.add(newCg);
       }
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
     }
 
     await storageService.saveClients(_clients);
@@ -4237,7 +4243,8 @@ class AppProvider extends ChangeNotifier {
           }
           _caregivers = cgMap.values.toList();
           _syncCaregiverLocationsFromServiceDays();
-          await storageService.saveCaregivers(_caregivers);
+          _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
         }
         if (result.caseOffers != null) {
           final incomingOffers = result.caseOffers!.where((o) => !deletedSet.contains(o.id)).toList();
@@ -4663,7 +4670,14 @@ class AppProvider extends ChangeNotifier {
         .fold(0.0, (sum, t) => sum + t.amount);
   }
 
-  /// إجمالي ما استلمه الممرض (سلف + مستحقات منصرفة)
+  /// إجمالي الحركات الفعلية المنصرفة للممرض فقط (سلف + دفعات من سجل الحركات بدون إقحام الرصيد الافتتاحي السالب)
+  double getNurseActualTransactionsTotal(String nurseName) {
+    return _nurseTransactions
+        .where((t) => isNurseNameMatch(t.nurseName, nurseName))
+        .fold(0.0, (sum, t) => sum + t.amount);
+  }
+
+  /// إجمالي ما استلمه الممرض (سلف + مستحقات منصرفة + أي مديونية افتتاحية سابقة)
   double getNurseTotalReceived(String nurseName) {
     return getNurseTotalAdvances(nurseName) + getNurseTotalPayouts(nurseName);
   }
@@ -4747,6 +4761,7 @@ class AppProvider extends ChangeNotifier {
       updatedAt: DateTime.now(),
     );
     _clients[index] = updated;
+    _invalidateDerivedCaches();
     await storageService.saveClients(_clients);
 
     await _logAction(
@@ -4798,6 +4813,7 @@ class AppProvider extends ChangeNotifier {
       );
       _caregivers.add(newCg);
     }
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
 
     await _logAction(
@@ -4886,6 +4902,7 @@ class AppProvider extends ChangeNotifier {
 
     await storageService.saveServiceDays(_serviceDays);
     await storageService.saveClients(_clients);
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
 
     await _logAction(
@@ -5289,6 +5306,7 @@ class AppProvider extends ChangeNotifier {
 
     await storageService.saveNurseTransactions(_nurseTransactions);
     await storageService.saveExpenses(_expenses);
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -6851,7 +6869,8 @@ class AppProvider extends ChangeNotifier {
       if (_notifications.isNotEmpty && _notifications.first.metadata?['caregiverId'] == newId) {
         _notifications.removeAt(0);
       }
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
       await storageService.saveUsers(_users);
       await storageService.saveNotifications(_notifications);
       notifyListeners();
@@ -6862,6 +6881,7 @@ class AppProvider extends ChangeNotifier {
       );
     }
 
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
     await storageService.saveUsers(_users);
     _hasPendingOfflineSync = false;
@@ -6965,7 +6985,8 @@ class AppProvider extends ChangeNotifier {
         lastLocationUpdate: DateTime.now(),
         lastLocationSource: source,
       );
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
       await _persistAndSync();
       notifyListeners();
     }
@@ -7009,7 +7030,8 @@ class AppProvider extends ChangeNotifier {
         lastLoginAccuracy: (isLoginEvent && hasValidGps) ? accuracy : (prevLoginLat != null ? current.lastLoginAccuracy : null),
       );
 
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
 
       if (isLoginEvent) {
         await _logAction(
@@ -7113,7 +7135,8 @@ class AppProvider extends ChangeNotifier {
       }
     }
     if (changed) {
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
       notifyListeners();
     }
   }
@@ -7123,7 +7146,8 @@ class AppProvider extends ChangeNotifier {
     final idx = _caregivers.indexWhere((c) => c.id == caregiverId);
     if (idx != -1) {
       _caregivers[idx] = _caregivers[idx].clearLocation();
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
       notifyListeners();
     }
   }
@@ -7143,7 +7167,8 @@ class AppProvider extends ChangeNotifier {
         lastLocationAccuracy: accuracy,
         lastLocationUpdate: DateTime.now(),
       );
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
       notifyListeners();
     }
   }
@@ -7326,6 +7351,7 @@ class AppProvider extends ChangeNotifier {
     }
 
     await storageService.saveUsers(_users);
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
 
     // إرسال SMS تلقائي للممرض
@@ -7371,7 +7397,8 @@ class AppProvider extends ChangeNotifier {
       _caregivers[cgIdx] = _caregivers[cgIdx].copyWith(
         lastSmsSentAt: DateTime.now(),
       );
-      await storageService.saveCaregivers(_caregivers);
+      _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
     }
 
     await _logAction(
@@ -7397,6 +7424,7 @@ class AppProvider extends ChangeNotifier {
       );
     }
     await storageService.saveUsers(_users);
+    _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
     await _persistAndSync();
     notifyListeners();
@@ -7447,7 +7475,8 @@ class AppProvider extends ChangeNotifier {
           lastLocationUpdate: checkInAt ?? DateTime.now(),
           lastLocationSource: 'shift_checkin',
         );
-        await storageService.saveCaregivers(_caregivers);
+        _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
       }
     }
 
