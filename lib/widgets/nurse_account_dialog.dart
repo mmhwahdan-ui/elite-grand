@@ -7,6 +7,7 @@ import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../services/sms_service.dart';
 import '../services/location_service.dart';
+import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
 
 class NurseAccountDialog extends StatefulWidget {
@@ -147,28 +148,39 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
     }
   }
 
-  Future<void> _handleSendWhatsApp() async {
+  void _handleSendWhatsApp() {
     final username = _usernameCtrl.text.trim().toUpperCase();
     final password = _passwordCtrl.text.trim();
-    if (username.isEmpty || password.isEmpty) return;
-
-    // Save and activate credentials immediately before opening WhatsApp
-    final provider = context.read<AppProvider>();
-    try {
-      await provider.createOrUpdateNurseAccount(
-        caregiver: widget.caregiver,
-        username: username,
-        password: password,
-        sendSms: false,
+    if (username.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى كتابة كود المستخدم وكلمة المرور أولاً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          backgroundColor: Colors.redAccent,
+        ),
       );
-    } catch (_) {}
+      return;
+    }
 
-    SmsService.sendViaWhatsApp(
-      phone: widget.caregiver.phone,
+    // 1. Open WhatsApp SYNCHRONOUSLY inside the user click gesture BEFORE any await (prevents browser popup-blocking!)
+    final text = SmsService.formatCredentialsMessage(
       nurseName: widget.caregiver.name,
       username: username,
       password: password,
     );
+    WhatsAppService.shareMessage(
+      context: context,
+      phone: widget.caregiver.phone,
+      message: text,
+    );
+
+    // 2. Save & activate credentials in parallel so the caregiver can log in immediately
+    final provider = context.read<AppProvider>();
+    provider.createOrUpdateNurseAccount(
+      caregiver: widget.caregiver,
+      username: username,
+      password: password,
+      sendSms: false,
+    ).catchError((_) => false);
   }
 
   Future<void> _handleCopyCredentials() async {
@@ -204,9 +216,11 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
   }
 
   void _handleSendTutorialWhatsApp() {
-    SmsService.sendTutorialViaWhatsApp(
+    final text = SmsService.formatTutorialOnlyMessage(nurseName: widget.caregiver.name);
+    WhatsAppService.shareMessage(
+      context: context,
       phone: widget.caregiver.phone,
-      nurseName: widget.caregiver.name,
+      message: text,
     );
   }
 
@@ -464,7 +478,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: widget.caregiver.phone.trim().isNotEmpty ? _handleSendWhatsApp : null,
+                              onPressed: _handleSendWhatsApp,
                               icon: const Icon(Icons.send_rounded, size: 16, color: Colors.green),
                               label: const Text('إرسال عبر واتساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
                               style: OutlinedButton.styleFrom(
@@ -496,7 +510,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: widget.caregiver.phone.trim().isNotEmpty ? _handleSendTutorialWhatsApp : null,
+                              onPressed: _handleSendTutorialWhatsApp,
                               icon: const Icon(Icons.video_library_rounded, size: 16, color: Color(0xFFD97706)),
                               label: const Text('إرسال فيديو الشرح بالواتساب 🎥', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
                               style: OutlinedButton.styleFrom(

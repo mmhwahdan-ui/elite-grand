@@ -1365,13 +1365,12 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                 ),
               ),
               // Quick WhatsApp + Full Actions Menu
-              if (caregiver.phone.trim().isNotEmpty)
-                IconButton(
-                  icon: const Icon(Icons.chat_rounded, color: Color(0xFF16A34A), size: 20),
-                  tooltip: 'واتساب',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _showCaregiverWhatsAppSheet(context, provider, caregiver),
-                ),
+              IconButton(
+                icon: const Icon(Icons.chat_rounded, color: Color(0xFF16A34A), size: 20),
+                tooltip: 'إرسال رابط البرنامج / كشف حساب واتساب',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _showCaregiverWhatsAppSheet(context, provider, caregiver),
+              ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, color: AppTheme.primary, size: 20),
                 tooltip: 'خيارات الكادر',
@@ -1988,20 +1987,14 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
   }
 
   void _showCaregiverWhatsAppSheet(BuildContext context, AppProvider provider, CaregiverModel caregiver) {
-    final daysCount = provider.serviceDays.where((d) => provider.isNurseNameMatch(d.nurseName, caregiver.name)).length;
-    final totalEarned = provider.serviceDays
-        .where((d) => provider.isNurseNameMatch(d.nurseName, caregiver.name))
-        .fold(0.0, (s, d) => s + d.nursePrice);
-
-    final totalAdvances = provider.nurseTransactions
-        .where((t) => provider.isNurseNameMatch(t.nurseName, caregiver.name) && t.type == 'advance')
-        .fold(0.0, (s, t) => s + t.amount);
-
-    final totalPayouts = provider.nurseTransactions
-        .where((t) => provider.isNurseNameMatch(t.nurseName, caregiver.name) && t.type == 'payout')
-        .fold(0.0, (s, t) => s + t.amount);
-
-    final netDue = caregiver.openingBalance + totalEarned - totalAdvances - totalPayouts;
+    final daysCount = provider.getNurseDaysCount(caregiver.name);
+    final netDue = provider.getNurseElapsedRemainingBalance(caregiver.name);
+    final username = (caregiver.loginUsername != null && caregiver.loginUsername!.trim().isNotEmpty)
+        ? caregiver.loginUsername!.trim().toUpperCase()
+        : (caregiver.code.trim().isNotEmpty ? caregiver.code.trim().toUpperCase() : 'CG-${caregiver.id.substring(caregiver.id.length - 3)}');
+    final password = (caregiver.loginPassword != null && caregiver.loginPassword!.trim().isNotEmpty)
+        ? caregiver.loginPassword!.trim()
+        : '123456';
 
     showModalBottomSheet(
       context: context,
@@ -2019,7 +2012,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF25D366).withOpacity(0.15),
+                      color: const Color(0xFF25D366).withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(Icons.chat_rounded, color: Color(0xFF16A34A), size: 22),
@@ -2030,27 +2023,60 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('مراسلة مقدم الخدمة: ${caregiver.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold)),
-                        Text('كود: ${caregiver.code} • ${caregiver.phone}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
+                        Text(
+                          'كود: ${caregiver.code}${caregiver.phone.trim().isNotEmpty ? " • ${caregiver.phone}" : " • (سيتم اختيار الرقم من واتساب)"}',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
+                        ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const Divider(height: 24),
+              const Divider(height: 20),
+              ListTile(
+                leading: const Icon(Icons.link_rounded, color: Color(0xFF1D4ED8)),
+                title: const Text('إرسال رابط البرنامج وبيانات الدخول عبر واتساب 🌐', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: Text('الكود: $username • كلمة المرور: $password + رابط الدخول وفيديو الشرح', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  final text = SmsService.formatCredentialsMessage(
+                    nurseName: caregiver.name,
+                    username: username,
+                    password: password,
+                  );
+                  WhatsAppService.shareMessage(
+                    context: context,
+                    phone: caregiver.phone,
+                    message: text,
+                  );
+                  if (!caregiver.hasLoginAccount) {
+                    provider.createOrUpdateNurseAccount(
+                      caregiver: caregiver,
+                      username: username,
+                      password: password,
+                      sendSms: false,
+                    ).catchError((_) => false);
+                  }
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF0F766E)),
                 title: const Text('إرسال كشف حساب ومستحقات رسمية عبر واتساب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13)),
-                subtitle: Text('صافي المستحق للصرف: ${netDue.toStringAsFixed(0)} ج.م (منفذ: $daysCount يوم)', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                subtitle: Text(
+                  netDue > 0.01
+                      ? 'له طرف الشركة: ${netDue.toStringAsFixed(0)} ج.م (منفذ: $daysCount يوم)'
+                      : (netDue < -0.01
+                          ? 'عليه للشركة (سلف): ${netDue.abs().toStringAsFixed(0)} ج.م (منفذ: $daysCount يوم)'
+                          : 'حسابه خالص (0 ج.م) • منفذ: $daysCount يوم'),
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  WhatsAppService.shareCaregiverStatement(
+                  WhatsAppService.shareDetailedCaregiverStatement(
                     context: context,
-                    phone: caregiver.phone,
+                    provider: provider,
                     nurseName: caregiver.name,
-                    daysCount: daysCount,
-                    totalEarned: totalEarned,
-                    totalAdvances: totalAdvances + totalPayouts,
-                    netDue: netDue,
+                    overridePhone: caregiver.phone,
                   );
                 },
               ),
@@ -2073,9 +2099,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                 subtitle: const Text('شرح فيديو لطريقة الدخول، متابعة الحسابات، طلب الفرص، وتثبيت التطبيق', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  SmsService.sendTutorialViaWhatsApp(
+                  final text = SmsService.formatTutorialOnlyMessage(nurseName: caregiver.name);
+                  WhatsAppService.shareMessage(
+                    context: context,
                     phone: caregiver.phone,
-                    nurseName: caregiver.name,
+                    message: text,
                   );
                 },
               ),

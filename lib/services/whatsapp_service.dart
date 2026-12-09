@@ -1,21 +1,43 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:web/web.dart' as web;
 import '../models/settlement_report_model.dart';
 import '../providers/app_provider.dart';
 
 class WhatsAppService {
+  /// تحويل الأرقام العربية/الهندية والفارسية إلى أرقام إنجليزية (0-9)
+  static String _normalizeDigits(String input) {
+    const arabic = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    final buf = StringBuffer();
+    for (int i = 0; i < input.length; i++) {
+      final ch = input[i];
+      final aIdx = arabic.indexOf(ch);
+      if (aIdx != -1) {
+        buf.write(aIdx);
+        continue;
+      }
+      final pIdx = persian.indexOf(ch);
+      if (pIdx != -1) {
+        buf.write(pIdx);
+        continue;
+      }
+      buf.write(ch);
+    }
+    return buf.toString();
+  }
+
   /// تنظيف وتنسيق رقم الهاتف المصري إلى الصيغة الدولية لواتساب (201xxxxxxxxx)
   static String formatPhoneNumber(String phone) {
-    String clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    String clean = _normalizeDigits(phone).replaceAll(RegExp(r'[^0-9+]'), '');
     if (clean.startsWith('+')) {
       clean = clean.substring(1);
     }
     if (clean.startsWith('00')) {
       clean = clean.substring(2);
     }
-    // إذا كان يبدأ بـ 01 (أرقام مصرية)
+    // إذا كان يبدأ بـ 01 (أرقام مصرية 11 رقم)
     if (clean.startsWith('01') && clean.length == 11) {
       clean = '2$clean';
     } else if (clean.startsWith('1') && clean.length == 10) {
@@ -24,37 +46,65 @@ class WhatsAppService {
     return clean;
   }
 
-  /// فتح محادثة الواتساب مباشرة مع نص الرسالة
-  static void openChat({required BuildContext context, required String phone, required String message}) {
-    final cleanPhone = formatPhoneNumber(phone);
-    if (cleanPhone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('رقم الهاتف غير صالح للإرسال عبر واتساب', style: TextStyle(fontFamily: 'Cairo')),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-      return;
-    }
-
-    final encodedMsg = Uri.encodeComponent(message);
-    final waUrl = 'https://wa.me/$cleanPhone?text=$encodedMsg';
+  /// المحرك الموحد لفتح واتساب بأمان على جميع المتصفحات (مع بديل تلقائي عند حظر النوافذ المنبثقة + نسخ النص)
+  static void _launchWhatsApp({
+    required BuildContext context,
+    String? phone,
+    required String message,
+  }) {
+    final trimmedMsg = message.trim();
+    final cleanPhone = (phone != null && phone.trim().isNotEmpty) ? formatPhoneNumber(phone) : '';
+    final encodedMsg = Uri.encodeComponent(trimmedMsg);
+    final waUrl = cleanPhone.isNotEmpty
+        ? 'https://api.whatsapp.com/send?phone=$cleanPhone&text=$encodedMsg'
+        : 'https://api.whatsapp.com/send?text=$encodedMsg';
 
     try {
-      if (kIsWeb) {
-        web.window.open(waUrl, '_blank');
-      } else {
-        // Fallback for non-web platforms if applicable
-        web.window.open(waUrl, '_blank');
+      final win = web.window.open(waUrl, '_blank');
+      if (win == null) {
+        // Fallback via synthetic anchor click if browser blocked window.open
+        final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
+        anchor.href = waUrl;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        web.document.body?.append(anchor);
+        anchor.click();
+        anchor.remove();
+
+        // Also copy text to clipboard as instant backup
+        Clipboard.setData(ClipboardData(text: trimmedMsg));
+      }
+
+      if (cleanPhone.isEmpty && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'لا يوجد رقم هاتف مسجل — تم فتح واتساب لاختيار جهة الاتصال مباشرة (وتم نسخ النص كنسخة احتياطية)',
+              style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: Color(0xFF0F766E),
+          ),
+        );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تعذر فتح تطبيق واتساب: $e', style: const TextStyle(fontFamily: 'Cairo')),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      Clipboard.setData(ClipboardData(text: trimmedMsg));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تعذر فتح واتساب تلقائياً (تم نسخ الرسالة للحافظة للصقها مباشرة): $e',
+              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
+  }
+
+  /// فتح محادثة الواتساب مباشرة مع نص الرسالة (أو اختيار جهة الاتصال إذا كان الرقم فارغاً)
+  static void openChat({required BuildContext context, required String phone, required String message}) {
+    _launchWhatsApp(context: context, phone: phone, message: message);
   }
 
   /// 1. إيصال استلام نقدية رسمي للعميل
@@ -287,21 +337,7 @@ _إدارة المتابعة القانونية والرقابة الميدان�
     String? phone,
     required String message,
   }) {
-    final cleanPhone = (phone != null && phone.trim().isNotEmpty) ? formatPhoneNumber(phone) : '';
-    final encodedMsg = Uri.encodeComponent(message.trim());
-    final waUrl = cleanPhone.isNotEmpty
-        ? 'https://wa.me/$cleanPhone?text=$encodedMsg'
-        : 'https://wa.me/?text=$encodedMsg';
-    try {
-      web.window.open(waUrl, '_blank');
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تعذر فتح واتساب: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-    }
+    _launchWhatsApp(context: context, phone: phone, message: message);
   }
 
   /// 7. بناء رسالة التقرير الإداري والمالي الشامل لإرسالها لطاقم الإدارة على واتساب

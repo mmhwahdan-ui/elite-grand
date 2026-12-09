@@ -661,9 +661,9 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
 
   void _showClientWhatsAppSheet(BuildContext context, AppProvider provider, ClientModel client) {
     final balance = provider.getClientBalance(client);
-    final daysCount = provider.serviceDays.where((d) => d.clientId == client.id).length;
-    final totalDue = client.dailyPrice * daysCount;
-    final totalPaid = provider.payments.where((p) => p.clientId == client.id).fold(0.0, (s, p) => s + p.amount);
+    final daysCount = provider.getClientServedDaysCount(client);
+    final totalDue = provider.getClientAccruedCost(client);
+    final totalPaid = provider.getClientTotalPaid(client.id);
 
     showModalBottomSheet(
       context: context,
