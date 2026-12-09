@@ -609,10 +609,11 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
             textDirection: TextDirection.rtl,
             child: Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              clipBehavior: Clip.antiAlias,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               child: Container(
-                width: 700,
-                constraints: const BoxConstraints(maxHeight: 700),
+                width: 720,
+                constraints: const BoxConstraints(maxHeight: 740),
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1010,8 +1011,11 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         );
                       },
                     ),
-                    // Actions bar
-                    Row(
+                    // Actions bar (Wrap so buttons stay neatly inside dialog bounds on all screens)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         ElevatedButton.icon(
                           onPressed: () {
@@ -1020,45 +1024,57 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                               builder: (_) => ManualAdjustCaregiverBalanceDialog(nurseName: nurseName, caregiver: caregiver),
                             );
                           },
-                          icon: const Icon(Icons.scale, size: 16),
-                          label: const Text('ضبط الحساب يدوياً ⚖️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.teal.shade800, foregroundColor: Colors.white),
+                          icon: const Icon(Icons.scale, size: 15),
+                          label: const Text('ضبط الحساب يدوياً ⚖️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.teal.shade800,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          ),
                         ),
-                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: () {
                             _showAddTransactionDialog(context, defaultNurseName: nurseName, defaultType: 'advance');
                           },
-                          icon: const Icon(Icons.add, size: 16),
-                          label: const Text('تسجيل سلفة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800, foregroundColor: Colors.white),
+                          icon: const Icon(Icons.add, size: 15),
+                          label: const Text('تسجيل سلفة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.amber.shade800,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          ),
                         ),
-                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: () {
                             _showAddTransactionDialog(context, defaultNurseName: nurseName, defaultType: 'payout');
                           },
-                          icon: const Icon(Icons.payments, size: 16),
-                          label: const Text('صرف دفعة مستحقات', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accent, foregroundColor: Colors.white),
+                          icon: const Icon(Icons.payments, size: 15),
+                          label: const Text('صرف دفعة مستحقات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          ),
                         ),
-                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: () => _showCancelNurseAccountDialog(context, provider, nurseName, caregiver),
-                          icon: const Icon(Icons.delete_sweep, size: 16),
-                          label: const Text('إلغاء وتصفير الحساب 🗑️', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                          icon: const Icon(Icons.delete_sweep, size: 15),
+                          label: const Text('إلغاء وتصفير الحساب 🗑️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red.shade700,
                             foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           ),
                         ),
-                        const Spacer(),
                         OutlinedButton.icon(
                           onPressed: () {
                             ExportService.exportSingleNurseStatementToExcel(provider, nurseName);
                           },
-                          icon: const Icon(Icons.download, size: 16, color: Colors.green),
-                          label: const Text('تصدير إكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
+                          icon: const Icon(Icons.download, size: 15, color: Colors.green),
+                          label: const Text('تصدير إكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.green, fontWeight: FontWeight.bold)),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          ),
                         ),
                       ],
                     ),
