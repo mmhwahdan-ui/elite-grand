@@ -81,6 +81,8 @@ class CloudSyncService {
   String? cloudEndpoint;
   SyncStatus status = SyncStatus.idle;
   DateTime? lastSyncTime;
+  String? lastErrorMessage;
+  bool isPermissionError = false;
   Timer? _periodicTimer;
   String? _lastKnownRemoteTimestamp;
   void Function(String ts)? onRemoteTimestampUpdated;
@@ -207,14 +209,43 @@ class CloudSyncService {
       // CRITICAL: Never execute PUT if the pre-merge GET fails, otherwise a slow 4G connection
       // on a new device could overwrite the entire cloud database with empty/partial local state!
       bool remoteFetchOk = false;
+      Map<String, double>? effectiveOpeningBalances = openingBalances;
+      EstablishmentDebtLedger? effectiveEstDebt = establishmentDebt;
       try {
         final uri = Uri.parse(endpoint);
         final checkRes = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
+        if (checkRes.statusCode == 401 || checkRes.statusCode == 403) {
+          status = SyncStatus.error;
+          isPermissionError = true;
+          lastErrorMessage = 'رفض صلاحية السحابة (${checkRes.statusCode}) — يرجى التحقق من قواعد Firebase';
+          return false;
+        }
         if (checkRes.statusCode >= 200 && checkRes.statusCode < 300) {
           remoteFetchOk = true;
+          isPermissionError = false;
+          lastErrorMessage = null;
         }
         if (remoteFetchOk && checkRes.body.isNotEmpty && checkRes.body != 'null') {
           final Map<String, dynamic> remote = jsonDecode(utf8.decode(checkRes.bodyBytes));
+          // Protect non-zero remote openingBalances from being overwritten by an uninitialized/zero local device
+          if (!isFinancialReset && remote['openingBalances'] is Map) {
+            final rob = remote['openingBalances'] as Map;
+            final rBank = (rob['bank'] as num?)?.toDouble() ?? 0.0;
+            final rWallet = (rob['wallet'] as num?)?.toDouble() ?? 0.0;
+            final rCash = (rob['cash'] as num?)?.toDouble() ?? 0.0;
+            final localSum = ((effectiveOpeningBalances?['bank'] ?? 0.0).abs() +
+                (effectiveOpeningBalances?['wallet'] ?? 0.0).abs() +
+                (effectiveOpeningBalances?['cash'] ?? 0.0).abs());
+            if (localSum < 0.01 && (rBank != 0.0 || rWallet != 0.0 || rCash != 0.0)) {
+              effectiveOpeningBalances = {'bank': rBank, 'wallet': rWallet, 'cash': rCash};
+            }
+          }
+          if (!isFinancialReset && remote['establishmentDebt'] is Map) {
+            final remoteEst = EstablishmentDebtLedger.fromMap(Map<String, dynamic>.from(remote['establishmentDebt'] as Map));
+            if (effectiveEstDebt == null || (effectiveEstDebt.transactions.isEmpty && remoteEst.transactions.isNotEmpty)) {
+              effectiveEstDebt = remoteEst;
+            }
+          }
           final delSet = deletedIds.toSet();
           if (remote['deletedIds'] is List) {
             for (var did in (remote['deletedIds'] as List)) {
@@ -409,7 +440,7 @@ class CloudSyncService {
         'resetServiceDays': resetServiceDays,
         'deletedIds': combinedDeletedIds,
         'openingBalances':
-            openingBalances ?? {'bank': 0.0, 'wallet': 0.0, 'cash': 0.0},
+            effectiveOpeningBalances ?? {'bank': 0.0, 'wallet': 0.0, 'cash': 0.0},
         'clients': mergedClients.map((c) => c.toMap()).toList(),
         'payments': mergedPayments.map((p) => p.toMap()).toList(),
         'expenses': mergedExpenses.map((e) => e.toMap()).toList(),
@@ -423,7 +454,7 @@ class CloudSyncService {
         'caseOffers': mergedCaseOffers.map((o) => o.toMap()).toList(),
         'notifications': mergedNotifications.take(150).map((n) => n.toMap()).toList(),
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
-        if (establishmentDebt != null) 'establishmentDebt': establishmentDebt.toMap(),
+        if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
       };
 
       final uri = Uri.parse(endpoint);
@@ -440,11 +471,19 @@ class CloudSyncService {
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         status = SyncStatus.success;
+        isPermissionError = false;
+        lastErrorMessage = null;
         lastSyncTime = DateTime.now();
         _updateRemoteTimestamp(nowIso);
         return true;
       } else {
         status = SyncStatus.error;
+        if (response.statusCode == 401 || response.statusCode == 403) {
+          isPermissionError = true;
+          lastErrorMessage = 'رفض صلاحية السحابة (${response.statusCode}) — يرجى التحقق من قواعد Firebase';
+        } else {
+          lastErrorMessage = 'فشل رفع البيانات: رمز ${response.statusCode}';
+        }
         return false;
       }
     } catch (e) {
@@ -471,7 +510,18 @@ class CloudSyncService {
             headers: {'Accept': 'application/json'},
           ).timeout(const Duration(seconds: 6));
 
+          if (tsRes.statusCode == 401 || tsRes.statusCode == 403) {
+            status = SyncStatus.error;
+            isPermissionError = true;
+            lastErrorMessage = 'رفض صلاحية السحابة (${tsRes.statusCode}) — يرجى فتح قواعد Firebase';
+            return SyncResult(
+              success: false,
+              message: lastErrorMessage!,
+            );
+          }
           if (tsRes.statusCode >= 200 && tsRes.statusCode < 300 && tsRes.body.isNotEmpty && tsRes.body != 'null') {
+            isPermissionError = false;
+            lastErrorMessage = null;
             final remoteTs = tsRes.body.trim().replaceAll('"', '');
             if (_lastKnownRemoteTimestamp != null && _lastKnownRemoteTimestamp == remoteTs) {
               // Remote cloud data has NOT changed! No need to download 150KB or rebuild UI!
@@ -635,6 +685,8 @@ class CloudSyncService {
         }
 
         status = SyncStatus.success;
+        isPermissionError = false;
+        lastErrorMessage = null;
         lastSyncTime = DateTime.now();
 
         return SyncResult(
@@ -661,9 +713,15 @@ class CloudSyncService {
         );
       } else {
         status = SyncStatus.error;
+        if (response.statusCode == 401 || response.statusCode == 403) {
+          isPermissionError = true;
+          lastErrorMessage = 'رفض صلاحية السحابة (${response.statusCode}) — يرجى فتح قواعد Firebase';
+        } else {
+          lastErrorMessage = 'فشل الاتصال بالسحابة: رمز ${response.statusCode}';
+        }
         return SyncResult(
           success: false,
-          message: 'فشل الاتصال: رمز ${response.statusCode}',
+          message: lastErrorMessage!,
         );
       }
     } catch (e) {

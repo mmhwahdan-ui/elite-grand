@@ -113,6 +113,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _buildHeroHeader(context, provider, todayFormatted, isMobile, canEdit),
               const SizedBox(height: 12),
 
+              // Cloud Sync Warning Banner (impossible to miss if Firebase returns 401 or device is offline!)
+              if (provider.hasSyncWarning) ...[
+                _buildSyncWarningBanner(context, provider),
+                const SizedBox(height: 12),
+              ],
+
               // Security Radar Alert Banner (only if triggered)
               if (provider.activeLeakageAlerts.isNotEmpty) ...[
                 _buildLeakageRadarAlertBanner(context, provider),
@@ -337,9 +343,146 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                   ),
                 ),
+              OutlinedButton.icon(
+                onPressed: () => _confirmForcePullFromCloud(context, provider),
+                icon: const Icon(Icons.cloud_download_rounded, size: 16, color: Color(0xFF7DD3FC)),
+                label: const Text('سحب نسخة السحابة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: const Color(0xFF7DD3FC).withValues(alpha: 0.55)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                ),
+              ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSyncWarningBanner(BuildContext context, AppProvider provider) {
+    final isErr = provider.cloudSyncService.isPermissionError ||
+        provider.cloudSyncService.status.name == 'error';
+    final bg = isErr ? const Color(0xFFFEF2F2) : const Color(0xFFFFFBEB);
+    final border = isErr ? const Color(0xFFFCA5A5) : const Color(0xFFFCD34D);
+    final fg = isErr ? const Color(0xFFB91C1C) : const Color(0xFF92400E);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border, width: 1.4),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(isErr ? Icons.cloud_off_rounded : Icons.sync_problem_rounded, color: fg, size: 20),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Text(
+                  '⚠️ ${provider.syncWarningMessage}',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: fg),
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              ElevatedButton.icon(
+                onPressed: () async {
+                  final ok = await provider.syncWithCloud(silent: false, force: true);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ok ? '✅ تمت المزامنة مع السحابة بنجاح' : '❌ ${provider.statusMessage}',
+                          style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                        ),
+                        backgroundColor: ok ? const Color(0xFF047857) : Colors.red.shade700,
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.sync_rounded, size: 15),
+                label: const Text('مزامنة الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: fg,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _confirmForcePullFromCloud(context, provider),
+                icon: const Icon(Icons.cloud_download_rounded, size: 15),
+                label: const Text('سحب السحابة ☁️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: fg,
+                  side: BorderSide(color: fg),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmForcePullFromCloud(BuildContext context, AppProvider provider) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.cloud_download_rounded, color: Color(0xFF0A2540)),
+              SizedBox(width: 8),
+              Text('سحب النسخة السليمة من السحابة ☁️', style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: const Text(
+            'سيتم مسح الكاش المحلي على هذا الجهاز فقط وسحب أحدث نسخة كاملة من السحابة (Firebase) بدون رفع أي بيانات قديمة.\n\nمفيد جداً لتوحيد الموبايل مع الكمبيوتر فوراً.',
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF047857), foregroundColor: Colors.white),
+              icon: const Icon(Icons.cloud_download_rounded, size: 16),
+              label: const Text('سحب وتحديث الآن', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                final ok = await provider.forcePullOverwriteLocalFromCloud();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        ok ? '✅ تم سحب النسخة السليمة من السحابة وتطابق الجهاز 100%' : '❌ ${provider.statusMessage}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                      ),
+                      backgroundColor: ok ? const Color(0xFF047857) : Colors.red.shade700,
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

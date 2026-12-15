@@ -4129,6 +4129,7 @@ class AppProvider extends ChangeNotifier {
             managementInstructions: _managementInstructions,
             deletedIds: _deletedIds,
             openingBalances: _openingBalances,
+            establishmentDebt: _establishmentDebt,
           );
           if (pushSuccess) {
             _hasPendingOfflineSync = false;
@@ -4388,6 +4389,9 @@ class AppProvider extends ChangeNotifier {
       } else {
         // NEVER push empty/partial local state when remote pull failed due to network error!
         _statusMessage = result.message;
+        if (cloudSyncService.isPermissionError || cloudSyncService.status == SyncStatus.error) {
+          shouldNotify = true;
+        }
       }
     } catch (e) {
       _statusMessage = 'خطأ في المزامنة: $e';
@@ -4405,6 +4409,124 @@ class AppProvider extends ChangeNotifier {
       }
     }
     return pullSucceeded;
+  }
+
+  /// هل يوجد تنبيه أو خلل في التزامن السحابي يحتاج انتباه الإدارة؟
+  bool get hasSyncWarning =>
+      cloudSyncService.isPermissionError ||
+      cloudSyncService.status == SyncStatus.error ||
+      _hasPendingOfflineSync;
+
+  String get syncWarningMessage {
+    if (cloudSyncService.isPermissionError) {
+      return cloudSyncService.lastErrorMessage ??
+          'توقف التزامن السحابي: رفض صلاحيات قاعدة البيانات (401) — يرجى مراجعة قواعد Firebase';
+    }
+    if (cloudSyncService.status == SyncStatus.error) {
+      return cloudSyncService.lastErrorMessage ?? 'حدث خطأ أثناء الاتصال بالسحابة';
+    }
+    if (_hasPendingOfflineSync) {
+      return 'توجد تعديلات محلية لم تُرفع للسحابة بعد — اضغط «مزامنة الآن» للتأكد من اتصال الإنترنت';
+    }
+    return '';
+  }
+
+  /// سحب قسري كامل من السحابة واستبدال الكاش المحلي على هذا الجهاز بنسخة Firebase السليمة 100%
+  /// (مثالي لإصلاح أي موبايل عالق على كاش قديم بدون أن يرفع بياناته الغلط فوق السحابة!)
+  Future<bool> forcePullOverwriteLocalFromCloud() async {
+    _isLoading = true;
+    _statusMessage = 'جاري مسح الكاش المحلي وسحب النسخة السليمة من السحابة...';
+    notifyListeners();
+
+    try {
+      // 1. Discard pending local offline push so stale data on this device NEVER overwrites Firebase
+      _hasPendingOfflineSync = false;
+      await storageService.savePendingOfflineSync(false);
+
+      // 2. Pull full authoritative snapshot from Firebase
+      final result = await cloudSyncService.pullData(force: true);
+      if (!result.success) {
+        _statusMessage = result.message;
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      // 3. Replace local state completely with cloud truth
+      _deletedIds = List<String>.from(result.deletedIds ?? const []);
+      final delSet = _deletedIds.toSet();
+
+      if (result.openingBalances != null) {
+        _openingBalances = Map<String, double>.from(result.openingBalances!);
+      }
+      if (result.clients != null) {
+        _clients = result.clients!.where((c) => !delSet.contains(c.id)).toList();
+      }
+      if (result.payments != null) {
+        _payments = result.payments!.where((p) => !delSet.contains(p.id) && !delSet.contains(p.clientId)).toList();
+      }
+      if (result.expenses != null) {
+        _expenses = result.expenses!.where((e) => !delSet.contains(e.id)).toList();
+      }
+      if (result.serviceDays != null) {
+        _serviceDays = result.serviceDays!.where((d) => !delSet.contains(d.id) && !delSet.contains(d.clientId)).toList();
+      }
+      if (result.nurseTransactions != null) {
+        _nurseTransactions = result.nurseTransactions!.where((t) => !delSet.contains(t.id)).toList();
+      }
+      if (result.partnerLoans != null) {
+        _partnerLoans = result.partnerLoans!.where((l) => !delSet.contains(l.id)).toList();
+      }
+      if (result.partnerSettlements != null) {
+        _partnerSettlements = result.partnerSettlements!.where((s) => !delSet.contains(s.id)).toList();
+      }
+      if (result.caregivers != null) {
+        _caregivers = result.caregivers!.where((c) => !delSet.contains(c.id)).toList();
+        _syncCaregiverLocationsFromServiceDays();
+      }
+      if (result.users != null && result.users!.isNotEmpty) {
+        _users = result.users!.where((u) => !delSet.contains(u.id)).toList();
+        if (_currentUser != null) {
+          _currentUser = _users.firstWhere((u) => u.id == _currentUser!.id, orElse: () => _currentUser!);
+        }
+      }
+      if (result.chatMessages != null) _chatMessages = result.chatMessages!;
+      if (result.caseOffers != null) _caseOffers = result.caseOffers!.where((o) => !delSet.contains(o.id)).toList();
+      if (result.notifications != null) _notifications = result.notifications!;
+      if (result.managementInstructions != null) _managementInstructions = result.managementInstructions!;
+      if (result.establishmentDebt != null) _establishmentDebt = result.establishmentDebt!;
+
+      await Future.wait([
+        storageService.saveDeletedIds(_deletedIds),
+        storageService.saveOpeningBalances(_openingBalances),
+        storageService.saveClients(_clients),
+        storageService.savePayments(_payments),
+        storageService.saveExpenses(_expenses),
+        storageService.saveServiceDays(_serviceDays),
+        storageService.saveNurseTransactions(_nurseTransactions),
+        storageService.savePartnerLoans(_partnerLoans),
+        storageService.savePartnerSettlements(_partnerSettlements),
+        storageService.saveCaregivers(_caregivers),
+        storageService.saveUsers(_users),
+        storageService.saveChatMessages(_chatMessages),
+        storageService.saveCaseOffers(_caseOffers),
+        storageService.saveNotifications(_notifications),
+        storageService.saveManagementInstructions(_managementInstructions),
+        storageService.saveEstablishmentDebt(_establishmentDebt),
+        if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty)
+          storageService.saveLastRemoteTimestamp(result.lastUpdated),
+      ]);
+
+      _statusMessage = 'تم سحب النسخة السليمة من السحابة وتحديث الجهاز بالكامل ☁️✅';
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _statusMessage = 'تعذر سحب البيانات من السحابة: $e';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<void> _persistAndSync() async {
