@@ -74,12 +74,12 @@ class SyncResult {
 }
 
 class CloudSyncService {
-  /// Primary 24/7 Cloud Database on Google Firebase (works even if PC is off)
+  /// Primary 24/7 Dedicated Cloud Database on Google Firebase (elite-grand-nursing — 100% isolated!)
   static const String defaultFirebaseEndpoint =
-      'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand.json';
+      'https://elite-grand-nursing-default-rtdb.firebaseio.com/elite_grand.json';
 
-  /// Official Firebase Web API Key for permanent Anonymous Auth (rules: auth != null)
-  static const String firebaseWebApiKey = 'AIzaSyCYHkb-rqaqXre-cBE-_CPctjWqMjY9J0o';
+  /// Official Firebase Web API Key for permanent Anonymous Auth on elite-grand-nursing (rules: auth != null)
+  static const String firebaseWebApiKey = 'AIzaSyDY45ivuH8KAnsozvdJhjkGqVYqDMJTTXU';
 
   String? _firebaseIdToken;
   String? _firebaseRefreshToken;
@@ -217,7 +217,11 @@ class CloudSyncService {
 
   String get effectiveEndpoint {
     if (cloudEndpoint != null && cloudEndpoint!.trim().isNotEmpty) {
-      return cloudEndpoint!.trim();
+      final custom = cloudEndpoint!.trim();
+      // Auto-migrate any device still pointing at the old shared elite-grand-8a6c3 DB to the dedicated DB!
+      if (!custom.contains('elite-grand-8a6c3-default-rtdb.firebaseio.com')) {
+        return custom;
+      }
     }
     // If running on local developer/office machine, can connect to localhost
     if (kIsWeb) {
@@ -228,7 +232,7 @@ class CloudSyncService {
         }
       } catch (_) {}
     }
-    // Default to the 24/7 Firebase Cloud Database
+    // Default to the 24/7 Dedicated Firebase Cloud Database
     return defaultFirebaseEndpoint;
   }
 

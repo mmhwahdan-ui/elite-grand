@@ -78875,7 +78875,7 @@ c=c!=null&&c.length!==0}else c=!1
 s=c?3:4
 break
 case 3:p=6
-c=A.jp("https://securetoken.googleapis.com/v1/token?key=AIzaSyCYHkb-rqaqXre-cBE-_CPctjWqMjY9J0o")
+c=A.jp("https://securetoken.googleapis.com/v1/token?key=AIzaSyDY45ivuH8KAnsozvdJhjkGqVYqDMJTTXU")
 b=t.N
 b=A.as(["Content-Type","application/x-www-form-urlencoded"],b,b)
 a=n.b
@@ -78909,7 +78909,7 @@ break
 case 5:s=2
 break
 case 8:case 4:p=11
-c=A.jp("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyCYHkb-rqaqXre-cBE-_CPctjWqMjY9J0o")
+c=A.jp("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyDY45ivuH8KAnsozvdJhjkGqVYqDMJTTXU")
 b=t.N
 a=A.as(["Content-Type","application/json"],b,b)
 s=14
@@ -79023,11 +79023,11 @@ if(a.length===0)return
 this.z=a
 s=this.Q
 if(s!=null)s.$1(a)},
-gaeU(){var s,r,q=this.e
-if(q!=null&&B.e.A(q).length!==0)return B.e.A(q)
-try{q=A.NP()
-s=q.gGq(q)
-if(J.eU(s,"localhost")||J.eU(s,"127.0.0.1"))return"http://localhost:8080/api/data"}catch(r){}return"https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand.json"},
+gaeU(){var s,r,q,p=this.e
+if(p!=null&&B.e.A(p).length!==0){r=B.e.A(p)
+if(!B.e.n(r,"elite-grand-8a6c3-default-rtdb.firebaseio.com"))return r}try{p=A.NP()
+s=p.gGq(p)
+if(J.eU(s,"localhost")||J.eU(s,"127.0.0.1"))return"http://localhost:8080/api/data"}catch(q){}return"https://elite-grand-nursing-default-rtdb.firebaseio.com/elite_grand.json"},
 amb(a){var s,r=this,q={},p=r.y
 if(p!=null)p.cL(0)
 a.$0()

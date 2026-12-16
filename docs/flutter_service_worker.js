@@ -1,4 +1,4 @@
-const APP_CACHE = 'elite-grand-app-v46';
+const APP_CACHE = 'elite-grand-app-v47';
 const IMMUTABLE_CACHE = 'elite-grand-static-v1';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
@@ -206,9 +206,9 @@ self.addEventListener('fetch', (event) => {
 // ==========================================
 // Background Notifications & Lock-Screen Alerts Engine
 // ==========================================
-const FIREBASE_DB_URL = 'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand.json';
-const FIREBASE_TS_URL = 'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand/lastUpdated.json';
-const FIREBASE_API_KEY = 'AIzaSyCYHkb-rqaqXre-cBE-_CPctjWqMjY9J0o';
+const FIREBASE_DB_URL = 'https://elite-grand-nursing-default-rtdb.firebaseio.com/elite_grand.json';
+const FIREBASE_TS_URL = 'https://elite-grand-nursing-default-rtdb.firebaseio.com/elite_grand/lastUpdated.json';
+const FIREBASE_API_KEY = 'AIzaSyDY45ivuH8KAnsozvdJhjkGqVYqDMJTTXU';
 
 let swFirebaseToken = null;
 let swFirebaseTokenExp = 0;
