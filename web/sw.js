@@ -1,4 +1,4 @@
-const APP_CACHE = 'elite-grand-app-v45';
+const APP_CACHE = 'elite-grand-app-v46';
 const IMMUTABLE_CACHE = 'elite-grand-static-v1';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
@@ -208,6 +208,30 @@ self.addEventListener('fetch', (event) => {
 // ==========================================
 const FIREBASE_DB_URL = 'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand.json';
 const FIREBASE_TS_URL = 'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand/lastUpdated.json';
+const FIREBASE_API_KEY = 'AIzaSyCYHkb-rqaqXre-cBE-_CPctjWqMjY9J0o';
+
+let swFirebaseToken = null;
+let swFirebaseTokenExp = 0;
+
+async function getSwFirebaseToken() {
+  if (swFirebaseToken && Date.now() < swFirebaseTokenExp) return swFirebaseToken;
+  try {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ returnSecureToken: true }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.idToken) {
+      swFirebaseToken = data.idToken;
+      const expSec = parseInt(data.expiresIn || '3600', 10);
+      swFirebaseTokenExp = Date.now() + Math.max(60, expSec - 300) * 1000;
+      return swFirebaseToken;
+    }
+  } catch (_) {}
+  return null;
+}
 
 let swUserRole = 'unknown'; // 'nurse' | 'admin'
 let swLastCheckedTs = null;
@@ -247,7 +271,9 @@ self.addEventListener('periodicsync', (event) => {
 
 async function checkFirebaseInBackground() {
   try {
-    const tsRes = await fetch(FIREBASE_TS_URL, { cache: 'no-store' });
+    const tok = await getSwFirebaseToken();
+    const authSuffix = tok ? `?auth=${encodeURIComponent(tok)}` : '';
+    const tsRes = await fetch(`${FIREBASE_TS_URL}${authSuffix}`, { cache: 'no-store' });
     if (!tsRes.ok) return;
     const rawTs = (await tsRes.text()).trim().replace(/"/g, '');
     if (!rawTs || rawTs === 'null') return;
@@ -259,7 +285,7 @@ async function checkFirebaseInBackground() {
     const hasVisibleClient = clients.some((c) => c.visibilityState === 'visible');
     if (hasVisibleClient) return;
 
-    const dbRes = await fetch(FIREBASE_DB_URL, { cache: 'no-store' });
+    const dbRes = await fetch(`${FIREBASE_DB_URL}${authSuffix}`, { cache: 'no-store' });
     if (!dbRes.ok) return;
     const data = await dbRes.json();
     if (!data) return;

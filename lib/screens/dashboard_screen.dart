@@ -244,18 +244,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00D09C).withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFF00D09C).withValues(alpha: 0.5)),
-                          ),
-                          child: const Text(
-                            'سحابي متصل ✓',
-                            style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF00D09C)),
-                          ),
-                        ),
+                        Builder(builder: (_) {
+                          final isErr = provider.cloudSyncService.isPermissionError ||
+                              provider.cloudSyncService.status.name == 'error';
+                          final isPending = provider.hasPendingOfflineSync;
+                          final badgeColor = isErr
+                              ? const Color(0xFFF87171)
+                              : (isPending ? const Color(0xFFFBBF24) : const Color(0xFF00D09C));
+                          final badgeLabel = isErr
+                              ? 'السحابة متوقفة ✕'
+                              : (isPending ? 'جاري المزامنة ⏳' : 'سحابي متصل ✓');
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: badgeColor.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: badgeColor.withValues(alpha: 0.55)),
+                            ),
+                            child: Text(
+                              badgeLabel,
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.bold, color: badgeColor),
+                            ),
+                          );
+                        }),
                       ],
                     ),
                     const SizedBox(height: 2),

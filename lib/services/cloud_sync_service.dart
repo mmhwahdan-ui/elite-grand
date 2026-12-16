@@ -78,6 +78,119 @@ class CloudSyncService {
   static const String defaultFirebaseEndpoint =
       'https://elite-grand-8a6c3-default-rtdb.firebaseio.com/elite_grand.json';
 
+  /// Official Firebase Web API Key for permanent Anonymous Auth (rules: auth != null)
+  static const String firebaseWebApiKey = 'AIzaSyCYHkb-rqaqXre-cBE-_CPctjWqMjY9J0o';
+
+  String? _firebaseIdToken;
+  String? _firebaseRefreshToken;
+  DateTime? _firebaseTokenExpiry;
+  Future<String?>? _inFlightTokenFuture;
+
+  Future<String?> _getValidFirebaseIdToken({bool forceRefresh = false}) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _firebaseIdToken != null &&
+        _firebaseTokenExpiry != null &&
+        now.isBefore(_firebaseTokenExpiry!)) {
+      return _firebaseIdToken;
+    }
+    if (_inFlightTokenFuture != null && !forceRefresh) {
+      return _inFlightTokenFuture!;
+    }
+    final fut = _fetchOrRefreshFirebaseToken(forceRefresh: forceRefresh);
+    _inFlightTokenFuture = fut;
+    try {
+      return await fut;
+    } finally {
+      if (_inFlightTokenFuture == fut) _inFlightTokenFuture = null;
+    }
+  }
+
+  Future<String?> _fetchOrRefreshFirebaseToken({bool forceRefresh = false}) async {
+    // 1. Try refreshing existing anonymous session first
+    if (!forceRefresh && _firebaseRefreshToken != null && _firebaseRefreshToken!.isNotEmpty) {
+      try {
+        final res = await http.post(
+          Uri.parse('https://securetoken.googleapis.com/v1/token?key=$firebaseWebApiKey'),
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: 'grant_type=refresh_token&refresh_token=${Uri.encodeComponent(_firebaseRefreshToken!)}',
+        ).timeout(const Duration(seconds: 10));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          final map = jsonDecode(res.body) as Map<String, dynamic>;
+          final idTok = map['id_token']?.toString();
+          final refTok = map['refresh_token']?.toString();
+          final expSec = int.tryParse(map['expires_in']?.toString() ?? '3600') ?? 3600;
+          if (idTok != null && idTok.isNotEmpty) {
+            _firebaseIdToken = idTok;
+            if (refTok != null && refTok.isNotEmpty) _firebaseRefreshToken = refTok;
+            _firebaseTokenExpiry = DateTime.now().add(Duration(seconds: (expSec - 300).clamp(60, 3300)));
+            return _firebaseIdToken;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Sign up for a fresh Firebase Anonymous Auth token
+    try {
+      final res = await http.post(
+        Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$firebaseWebApiKey'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'returnSecureToken': true}),
+      ).timeout(const Duration(seconds: 10));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final map = jsonDecode(res.body) as Map<String, dynamic>;
+        final idTok = map['idToken']?.toString();
+        final refTok = map['refreshToken']?.toString();
+        final expSec = int.tryParse(map['expiresIn']?.toString() ?? '3600') ?? 3600;
+        if (idTok != null && idTok.isNotEmpty) {
+          _firebaseIdToken = idTok;
+          _firebaseRefreshToken = refTok;
+          _firebaseTokenExpiry = DateTime.now().add(Duration(seconds: (expSec - 300).clamp(60, 3300)));
+          return _firebaseIdToken;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<Uri> _authedUri(String rawUrl, {bool forceRefresh = false}) async {
+    final baseUri = Uri.parse(rawUrl);
+    if (!rawUrl.contains('firebaseio.com')) return baseUri;
+    final token = await _getValidFirebaseIdToken(forceRefresh: forceRefresh);
+    if (token == null || token.isEmpty) return baseUri;
+    final qp = Map<String, String>.from(baseUri.queryParameters);
+    qp['auth'] = token;
+    return baseUri.replace(queryParameters: qp);
+  }
+
+  Future<http.Response> _authedGet(String rawUrl, {Duration timeout = const Duration(seconds: 12)}) async {
+    var uri = await _authedUri(rawUrl);
+    var res = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(timeout);
+    if ((res.statusCode == 401 || res.statusCode == 403) && rawUrl.contains('firebaseio.com')) {
+      uri = await _authedUri(rawUrl, forceRefresh: true);
+      res = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(timeout);
+    }
+    return res;
+  }
+
+  Future<http.Response> _authedPut(String rawUrl, List<int> bodyBytes, {Duration timeout = const Duration(seconds: 15)}) async {
+    var uri = await _authedUri(rawUrl);
+    var res = await http.put(
+      uri,
+      headers: {'Content-Type': 'application/json; charset=utf-8', 'Accept': 'application/json'},
+      body: bodyBytes,
+    ).timeout(timeout);
+    if ((res.statusCode == 401 || res.statusCode == 403) && rawUrl.contains('firebaseio.com')) {
+      uri = await _authedUri(rawUrl, forceRefresh: true);
+      res = await http.put(
+        uri,
+        headers: {'Content-Type': 'application/json; charset=utf-8', 'Accept': 'application/json'},
+        body: bodyBytes,
+      ).timeout(timeout);
+    }
+    return res;
+  }
+
   String? cloudEndpoint;
   SyncStatus status = SyncStatus.idle;
   DateTime? lastSyncTime;
@@ -212,8 +325,7 @@ class CloudSyncService {
       Map<String, double>? effectiveOpeningBalances = openingBalances;
       EstablishmentDebtLedger? effectiveEstDebt = establishmentDebt;
       try {
-        final uri = Uri.parse(endpoint);
-        final checkRes = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
+        final checkRes = await _authedGet(endpoint, timeout: const Duration(seconds: 12));
         if (checkRes.statusCode == 401 || checkRes.statusCode == 403) {
           status = SyncStatus.error;
           isPermissionError = true;
@@ -457,17 +569,11 @@ class CloudSyncService {
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
       };
 
-      final uri = Uri.parse(endpoint);
-      final response = await http
-          .put(
-            uri,
-            headers: {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Accept': 'application/json',
-            },
-            body: utf8.encode(jsonEncode(payload)),
-          )
-          .timeout(const Duration(seconds: 15));
+      final response = await _authedPut(
+        endpoint,
+        utf8.encode(jsonEncode(payload)),
+        timeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         status = SyncStatus.success;
@@ -505,10 +611,7 @@ class CloudSyncService {
             ? endpoint.replaceAll('.json', '/lastUpdated.json')
             : '$endpoint/lastUpdated.json';
         try {
-          final tsRes = await http.get(
-            Uri.parse(tsUrl),
-            headers: {'Accept': 'application/json'},
-          ).timeout(const Duration(seconds: 6));
+          final tsRes = await _authedGet(tsUrl, timeout: const Duration(seconds: 6));
 
           if (tsRes.statusCode == 401 || tsRes.statusCode == 403) {
             status = SyncStatus.error;
@@ -538,11 +641,7 @@ class CloudSyncService {
       }
 
       status = SyncStatus.syncing;
-      final uri = Uri.parse(endpoint);
-      final response = await http.get(
-        uri,
-        headers: {'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 12));
+      final response = await _authedGet(endpoint, timeout: const Duration(seconds: 12));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         if (response.body.isEmpty || response.body == 'null') {
