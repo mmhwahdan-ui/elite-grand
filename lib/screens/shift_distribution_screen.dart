@@ -6,6 +6,7 @@ import '../models/client_model.dart';
 import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/delete_service_day_dialog.dart';
 
 class ShiftDistributionScreen extends StatefulWidget {
   final String? initialClientId;
@@ -1456,17 +1457,47 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                     onPressed: () async {
-                      await provider.markClientDayOff(clientId: client.id, date: date);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'تم تسجيل يوم ${dateFmt.format(date)} إجازة / بدون خدمة (0 ج.م)',
-                              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                            ),
-                            backgroundColor: Colors.orange.shade800,
-                          ),
+                      final action = await showDeleteServiceDayDialog(
+                        context: context,
+                        provider: provider,
+                        client: client,
+                        date: date,
+                        clientPrice: clientPrice,
+                        nursePrice: nursePrice,
+                        nurseName: nurseName,
+                        isExplicitManualRecord: isManualShift,
+                      );
+                      if (action == null || action == DeleteServiceDayAction.cancel) return;
+                      if (action == DeleteServiceDayAction.markDayOffRefund) {
+                        await provider.markClientDayOff(
+                          clientId: client.id,
+                          date: date,
+                          notes: 'إلغاء يوم خدمة من دفتر توزيع الورديات (رد ${clientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
                         );
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'تم إلغاء يوم ${dateFmt.format(date)} ← زاد رصيد ${client.name} بمبلغ +${clientPrice.toStringAsFixed(0)} ج.م وخُصم ${nursePrice.toStringAsFixed(0)} ج.م من الممرض',
+                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                              ),
+                              backgroundColor: const Color(0xFF059669),
+                            ),
+                          );
+                        }
+                      } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                        await provider.revertShiftToContractDefault(clientId: client.id, date: date);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'تم حذف التعديل اليدوي فقط ليوم ${dateFmt.format(date)} (يبقى تلقائياً بالعقد بدون زيادة الرصيد)',
+                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                              ),
+                              backgroundColor: Colors.blueGrey.shade700,
+                            ),
+                          );
+                        }
                       }
                     },
                     icon: const Icon(Icons.event_busy_rounded, size: 15),
@@ -1484,11 +1515,68 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: () async {
-                      await provider.revertShiftToContractDefault(clientId: client.id, date: date);
+                      if (isManualShift) {
+                        final action = await showDeleteServiceDayDialog(
+                          context: context,
+                          provider: provider,
+                          client: client,
+                          date: date,
+                          clientPrice: clientPrice,
+                          nursePrice: nursePrice,
+                          nurseName: nurseName,
+                          isExplicitManualRecord: true,
+                        );
+                        if (action == null || action == DeleteServiceDayAction.cancel) return;
+                        if (action == DeleteServiceDayAction.markDayOffRefund) {
+                          await provider.markClientDayOff(
+                            clientId: client.id,
+                            date: date,
+                            notes: 'إلغاء يوم خدمة من دفتر توزيع الورديات (رد ${clientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
+                          );
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'تم إلغاء يوم ${dateFmt.format(date)} ← زاد رصيد ${client.name} بمبلغ +${clientPrice.toStringAsFixed(0)} ج.م',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                ),
+                                backgroundColor: const Color(0xFF059669),
+                              ),
+                            );
+                          }
+                        } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                          await provider.revertShiftToContractDefault(clientId: client.id, date: date);
+                        }
+                      } else {
+                        final confirmRevert = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => Directionality(
+                            textDirection: TextDirection.rtl,
+                            child: AlertDialog(
+                              title: const Text('إعادة تفعيل اليوم في العقد؟', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                              content: Text(
+                                'هل تريد إلغاء إجازة يوم ${dateFmt.format(date)} وإعادة احتسابه كيوم عمل على ${client.name} (${client.dailyPrice.toStringAsFixed(0)} ج.م) والممرض (${client.nurseDailyPrice.toStringAsFixed(0)} ج.م)؟',
+                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                              ),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع', style: TextStyle(fontFamily: 'Cairo'))),
+                                ElevatedButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
+                                  child: const Text('نعم، إعادة الاحتساب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                        if (confirmRevert == true) {
+                          await provider.revertShiftToContractDefault(clientId: client.id, date: date);
+                        }
+                      }
                     },
                     icon: const Icon(Icons.restore_rounded, size: 15),
                     label: Text(
-                      inContract ? 'إرجاع للتلقائي' : 'حذف اليوم',
+                      isDayOff ? 'إلغاء الإجازة' : (inContract ? 'إرجاع للتلقائي' : 'حذف اليوم'),
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),

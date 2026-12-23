@@ -5,6 +5,7 @@ import '../models/client_model.dart';
 import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import 'delete_service_day_dialog.dart';
 
 class EditServiceDayDialog extends StatefulWidget {
   final ServiceDayModel serviceDay;
@@ -660,60 +661,116 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                 ),
                 const SizedBox(height: 16),
 
-                // Submit Buttons
-                Row(
+                // Submit & Cancel Day Buttons
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 2,
-                        ),
-                        icon: _isSubmitting
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : const Icon(Icons.save_rounded),
-                        label: Text(
-                          _isSubmitting ? 'جاري الحفظ...' : 'حفظ التعديلات وتحديث الحسابات',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
-                        ),
-                        onPressed: _isSubmitting
-                            ? null
-                            : () async {
-                                if (!_formKey.currentState!.validate()) return;
-                                setState(() => _isSubmitting = true);
-
-                                final updated = widget.serviceDay.copyWith(
-                                  date: _date,
-                                  nurseName: _nurseNameController.text.trim(),
-                                  shiftType: _shiftType,
-                                  clientPrice: _currentClientPrice,
-                                  nursePrice: _currentNursePrice,
-                                  notes: _notesController.text.trim(),
-                                  startTime: _startTime,
-                                  endTime: _endTime,
-                                  hoursCount: _hoursCount,
-                                );
-
-                                await provider.updateServiceDay(updated);
-
-                                if (context.mounted) {
-                                  Navigator.pop(context, true);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'تم تحديث وردية الممرض "${updated.nurseName}" وحسابات الخدمة بنجاح',
-                                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                      ),
-                                      backgroundColor: AppTheme.accent,
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                }
-                              },
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 2,
                       ),
+                      icon: _isSubmitting
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          : const Icon(Icons.save_rounded),
+                      label: Text(
+                        _isSubmitting ? 'جاري الحفظ...' : 'حفظ التعديلات وتحديث الحسابات',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                      ),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () async {
+                              if (!_formKey.currentState!.validate()) return;
+                              setState(() => _isSubmitting = true);
+
+                              final updated = widget.serviceDay.copyWith(
+                                date: _date,
+                                nurseName: _nurseNameController.text.trim(),
+                                shiftType: _shiftType,
+                                clientPrice: _currentClientPrice,
+                                nursePrice: _currentNursePrice,
+                                notes: _notesController.text.trim(),
+                                startTime: _startTime,
+                                endTime: _endTime,
+                                hoursCount: _hoursCount,
+                              );
+
+                              await provider.updateServiceDay(updated);
+
+                              if (context.mounted) {
+                                Navigator.pop(context, true);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'تم تحديث وردية الممرض "${updated.nurseName}" وحسابات الخدمة بنجاح',
+                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                    ),
+                                    backgroundColor: AppTheme.accent,
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFFCA5A5)),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.event_busy_rounded, size: 18),
+                      label: const Text(
+                        'إلغاء / حذف هذا اليوم (وزيادة رصيد العميل)',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Cairo'),
+                      ),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () async {
+                              final isExplicit = !widget.serviceDay.id.startsWith('calc_');
+                              final action = await showDeleteServiceDayDialog(
+                                context: context,
+                                provider: provider,
+                                client: widget.client,
+                                date: _date,
+                                clientPrice: widget.serviceDay.clientPrice,
+                                nursePrice: widget.serviceDay.nursePrice,
+                                nurseName: widget.serviceDay.nurseName,
+                                isExplicitManualRecord: isExplicit,
+                              );
+                              if (action == null || action == DeleteServiceDayAction.cancel) return;
+                              setState(() => _isSubmitting = true);
+                              if (action == DeleteServiceDayAction.markDayOffRefund) {
+                                await provider.markClientDayOff(
+                                  clientId: widget.client.id,
+                                  date: _date,
+                                  notes:
+                                      'إلغاء يوم خدمة من شاشة التعديل (رد ${widget.serviceDay.clientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
+                                );
+                              } else if (action == DeleteServiceDayAction.removeManualOverrideOnly && isExplicit) {
+                                await provider.deleteServiceDay(widget.serviceDay.id, markAsDayOff: false);
+                              }
+                              if (context.mounted) {
+                                Navigator.pop(context, true);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      action == DeleteServiceDayAction.markDayOffRefund
+                                          ? 'تم إلغاء اليوم ← زاد رصيد ${widget.client.name} بمبلغ +${widget.serviceDay.clientPrice.toStringAsFixed(0)} ج.م'
+                                          : 'تم حذف التعديل اليدوي فقط (يبقى اليوم تلقائياً في العقد)',
+                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                    ),
+                                    backgroundColor: action == DeleteServiceDayAction.markDayOffRefund
+                                        ? const Color(0xFF059669)
+                                        : Colors.blueGrey.shade700,
+                                  ),
+                                );
+                              }
+                            },
                     ),
                   ],
                 ),

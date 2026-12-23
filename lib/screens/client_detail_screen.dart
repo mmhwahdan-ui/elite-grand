@@ -19,6 +19,7 @@ import '../widgets/client_status_dates_dialog.dart';
 import 'shift_distribution_screen.dart';
 import '../services/pdf_print_service.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
+import '../widgets/delete_service_day_dialog.dart';
 
 class ClientDetailScreen extends StatelessWidget {
   final String clientId;
@@ -1047,28 +1048,45 @@ class ClientDetailScreen extends StatelessWidget {
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-                                    tooltip: 'حذف هذا اليوم',
+                                    tooltip: 'حذف / إلغاء هذا اليوم',
                                     onPressed: () async {
-                                      final confirm = await showDialog<bool>(
+                                      final action = await showDeleteServiceDayDialog(
                                         context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          title: const Text('تأكيد حذف اليومية', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                                          content: Text(
-                                            'هل تريد حذف سجل وردية يوم ${dateFormat.format(day.date)} الخاصة بالممرض "${day.nurseName}"؟',
-                                            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                          ),
-                                          actions: [
-                                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-                                            ElevatedButton(
-                                              onPressed: () => Navigator.pop(ctx, true),
-                                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                              child: const Text('حذف', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                                            ),
-                                          ],
-                                        ),
+                                        provider: provider,
+                                        client: client,
+                                        date: day.date,
+                                        clientPrice: day.clientPrice,
+                                        nursePrice: day.nursePrice,
+                                        nurseName: day.nurseName,
+                                        isExplicitManualRecord: true,
                                       );
-                                      if (confirm == true) {
-                                        await provider.deleteServiceDay(day.id);
+                                      if (action == null || action == DeleteServiceDayAction.cancel) return;
+                                      if (action == DeleteServiceDayAction.markDayOffRefund) {
+                                        await provider.deleteServiceDay(day.id, markAsDayOff: true);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'تم إلغاء يوم ${dateFormat.format(day.date)} ← زاد رصيد ${client.name} بمبلغ +${day.clientPrice.toStringAsFixed(0)} ج.م وخُصم ${day.nursePrice.toStringAsFixed(0)} ج.م من ${day.nurseName}',
+                                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                              ),
+                                              backgroundColor: const Color(0xFF059669),
+                                            ),
+                                          );
+                                        }
+                                      } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                                        await provider.deleteServiceDay(day.id, markAsDayOff: false);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'تم حذف التعديل اليدوي فقط ليوم ${dateFormat.format(day.date)} (يبقى اليوم محسوباً تلقائياً في العقد بدون زيادة الرصيد)',
+                                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                              ),
+                                              backgroundColor: Colors.blueGrey.shade700,
+                                            ),
+                                          );
+                                        }
                                       }
                                     },
                                   ),

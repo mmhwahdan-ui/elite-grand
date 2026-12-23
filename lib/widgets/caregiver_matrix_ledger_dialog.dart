@@ -7,6 +7,7 @@ import '../providers/app_provider.dart';
 import 'caregiver_status_dates_dialog.dart';
 import 'manual_adjust_caregiver_balance_dialog.dart';
 import 'quick_excel_transaction_dialog.dart';
+import 'delete_service_day_dialog.dart';
 
 /// جدول حسابات مقدم الخدمة التفاعلي:
 /// - العمود الأول على اليمين: تاريخ الخدمة
@@ -419,8 +420,34 @@ class CaregiverMatrixLedgerDialog extends StatelessWidget {
                 icon: const Icon(Icons.event_busy_rounded, size: 17),
                 label: const Text('إلغاء هذا اليوم (يُلغى من العميل والممرض معاً)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                 onPressed: () async {
-                  Navigator.pop(ctx);
-                  await provider.markClientDayOff(clientId: shift.clientId, date: shift.date, notes: 'إلغاء اليوم من جدول مقدم الخدمة');
+                  final targetClientIdx = provider.clients.indexWhere((c) => c.id == shift.clientId);
+                  if (targetClientIdx != -1) {
+                    final targetClient = provider.clients[targetClientIdx];
+                    final action = await showDeleteServiceDayDialog(
+                      context: ctx,
+                      provider: provider,
+                      client: targetClient,
+                      date: shift.date,
+                      clientPrice: shift.clientPrice,
+                      nursePrice: shift.nursePrice,
+                      nurseName: shift.nurseName,
+                      isExplicitManualRecord: !shift.id.startsWith('calc_'),
+                    );
+                    if (action == null || action == DeleteServiceDayAction.cancel) return;
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (action == DeleteServiceDayAction.markDayOffRefund) {
+                      await provider.markClientDayOff(
+                        clientId: shift.clientId,
+                        date: shift.date,
+                        notes: 'إلغاء اليوم من جدول مقدم الخدمة (رد ${shift.clientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
+                      );
+                    } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                      await provider.revertShiftToContractDefault(clientId: shift.clientId, date: shift.date);
+                    }
+                  } else {
+                    Navigator.pop(ctx);
+                    await provider.markClientDayOff(clientId: shift.clientId, date: shift.date, notes: 'إلغاء اليوم من جدول مقدم الخدمة');
+                  }
                 },
               ),
             ],

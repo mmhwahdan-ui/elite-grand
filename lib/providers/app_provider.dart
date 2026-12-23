@@ -3570,27 +3570,43 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// حذف يوم خدمة محدد
-  Future<void> deleteServiceDay(String dayId) async {
-    String targetClient = 'عميل';
-    String targetNurse = '';
+  /// [markAsDayOff] = true (الافتراضي الآمن): يُسجّل اليوم كـ إجازة/ملغي (0 ج.م) لزيادة رصيد العميل وخصم يومية الممرض بدون أن يعيد العقد احتسابه تلقائياً.
+  /// [markAsDayOff] = false: يحذف السجل اليدوي فقط ويعود اليوم للحساب التلقائي للعقد دون زيادة الرصيد.
+  Future<void> deleteServiceDay(String dayId, {bool markAsDayOff = true}) async {
+    ServiceDayModel? targetDay;
     for (final d in _serviceDays) {
       if (d.id == dayId) {
-        targetClient = d.clientName;
-        targetNurse = d.nurseName;
+        targetDay = d;
         break;
       }
     }
+
+    if (markAsDayOff && targetDay != null) {
+      await markClientDayOff(
+        clientId: targetDay.clientId,
+        date: targetDay.date,
+        notes:
+            'إلغاء وحذف يوم خدمة (رد ${targetDay.clientPrice.toStringAsFixed(0)} ج.م لرصيد العميل وخصم ${targetDay.nursePrice.toStringAsFixed(0)} ج.م من ${targetDay.nurseName})',
+      );
+      return;
+    }
+
+    final targetClient = targetDay?.clientName ?? 'عميل';
+    final targetNurse = targetDay?.nurseName ?? '';
+    final dateStr = targetDay != null ? DateFormat('yyyy/MM/dd').format(targetDay.date) : '';
     if (!_deletedIds.contains(dayId)) {
       _deletedIds.add(dayId);
     }
     _serviceDays.removeWhere((d) => d.id == dayId);
     await _logAction(
-      title: 'حذف يوم خدمة',
-      description: 'تم حذف يوم خدمة للعميل: $targetClient (التمريض: $targetNurse)',
+      title: 'حذف التعديل اليدوي ليوم خدمة',
+      description:
+          'تم حذف السجل اليدوي ليوم $dateStr للعميل: $targetClient (التمريض: $targetNurse) وإرجاعه للحساب التلقائي للعقد',
       actionType: 'service_days',
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
+    notifyListeners();
   }
 
   // --- Payment Actions ---

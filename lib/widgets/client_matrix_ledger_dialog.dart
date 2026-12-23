@@ -8,6 +8,7 @@ import '../providers/app_provider.dart';
 import '../screens/client_detail_screen.dart';
 import 'caregiver_matrix_ledger_dialog.dart';
 import 'client_status_dates_dialog.dart';
+import 'delete_service_day_dialog.dart';
 
 /// جدول حسابات الحالة النشطة التفاعلي:
 /// - العمود الأول على اليمين: اسم مقدم الخدمة (مع إمكانية تعديله وتعديل حساباته)
@@ -821,12 +822,27 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                       icon: const Icon(Icons.event_busy_rounded, size: 17),
                       label: const Text('إلغاء هذا اليوم (يُلغى من العميل ومن مقدم الخدمة تلقائياً)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800)),
                       onPressed: () async {
-                        Navigator.pop(ctx);
-                        await provider.markClientDayOff(
-                          clientId: client.id,
+                        final action = await showDeleteServiceDayDialog(
+                          context: ctx,
+                          provider: provider,
+                          client: client,
                           date: selectedDate,
-                          notes: 'تم إلغاء اليوم من جدول الحالة (أُلغي تلقائياً من العميل والممرض)',
+                          clientPrice: existingShift.clientPrice,
+                          nursePrice: existingShift.nursePrice,
+                          nurseName: existingShift.nurseName,
+                          isExplicitManualRecord: !existingShift.id.startsWith('calc_'),
                         );
+                        if (action == null || action == DeleteServiceDayAction.cancel) return;
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (action == DeleteServiceDayAction.markDayOffRefund) {
+                          await provider.markClientDayOff(
+                            clientId: client.id,
+                            date: selectedDate,
+                            notes: 'تم إلغاء اليوم من جدول الحالة (رد ${existingShift.clientPrice.toStringAsFixed(0)} ج لرصيد العميل وأُلغي من الممرض)',
+                          );
+                        } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                          await provider.revertShiftToContractDefault(clientId: client.id, date: selectedDate);
+                        }
                       },
                     ),
                   ],
