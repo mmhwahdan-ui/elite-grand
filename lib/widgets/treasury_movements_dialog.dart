@@ -244,6 +244,33 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
                     ),
                     const SizedBox(width: 6),
                     Tooltip(
+                      message: 'مطابقة رصيد البرنامج مع البنك الفعلي واكتشاف أي فرق',
+                      child: InkWell(
+                        onTap: () => _showBankReconciliationChecker(context, provider),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF6EE7B7).withValues(alpha: 0.6)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.balance_rounded, color: Color(0xFFA7F3D0), size: 15),
+                              SizedBox(width: 4),
+                              Text(
+                                'مطابقة البنك',
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
                       message: 'مطابقة وتقفيل الدرج اليومي',
                       child: InkWell(
                         onTap: () {
@@ -1218,6 +1245,187 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showBankReconciliationChecker(BuildContext context, AppProvider provider) {
+    final actualCtrl = TextEditingController(
+      text: provider.totalTreasuryBalance.toStringAsFixed(0),
+    );
+    final dateFmt = DateFormat('yyyy/MM/dd');
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final appBank = provider.currentBankBalance;
+          final appTotal = provider.totalTreasuryBalance;
+          final actualVal = double.tryParse(actualCtrl.text.trim().replaceAll(',', '')) ?? appTotal;
+          final diff = appTotal - actualVal; // موجب = البرنامج أزيد، سالب = البنك الفعلي أزيد
+          final absDiff = diff.abs();
+          final isMatched = absDiff < 0.5;
+
+          final matchingExpenses = !isMatched
+              ? provider.expenses
+                  .where((e) => (e.amount - absDiff).abs() < 1.0)
+                  .toList()
+              : <ExpenseModel>[];
+          final matchingPayments = !isMatched
+              ? provider.payments
+                  .where((p) => (p.amount.abs() - absDiff).abs() < 1.0)
+                  .toList()
+              : <PaymentModel>[];
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              title: const Row(
+                children: [
+                  Icon(Icons.balance_rounded, color: Color(0xFF0F766E)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'مطابقة رصيد الخزينة مع البنك الفعلي ⚖️',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 460,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('رصيد الخزينة في البرنامج الآن:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                                Text(_fmtMoney(appTotal), style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0A2540))),
+                              ],
+                            ),
+                            if ((appBank - appTotal).abs() >= 1) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('منها الحساب البنكي:', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                                  Text(_fmtMoney(appBank), style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: actualCtrl,
+                        autofocus: true,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w900),
+                        decoration: InputDecoration(
+                          labelText: 'اكتب الرصيد الفعلي الموجود في البنك الآن (ج.م)',
+                          labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
+                          suffixText: 'ج.م',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onChanged: (_) => setDialogState(() {}),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isMatched ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isMatched ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isMatched
+                                  ? '✅ الرصيد مطابق للبنك الفعلي 100% (فرق 0 ج.م)'
+                                  : (diff > 0
+                                      ? '⚠️ البرنامج أزيد من الفعلي بمبلغ: +${_fmtMoney(absDiff)}'
+                                      : '⚠️ البنك الفعلي أزيد من البرنامج بمبلغ: +${_fmtMoney(absDiff)}'),
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: isMatched ? const Color(0xFF047857) : const Color(0xFFB91C1C),
+                              ),
+                            ),
+                            if (!isMatched) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                diff > 0
+                                    ? 'احتمال وجود مصروف أو صرف تمريض خرج من البنك ولم يُسجّل في البرنامج (أو تحصيل مسجّل بالزيادة).'
+                                    : 'احتمال وجود تحصيل دخل البنك ولم يُسجّل في البرنامج (أو مصروف مسجّل مرتين بالخطأ).',
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7F1D1D)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (!isMatched && (matchingExpenses.isNotEmpty || matchingPayments.isNotEmpty)) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          '🔎 حركات مسجلة بنفس مبلغ الفرق (${_fmtMoney(absDiff)}) لمراجعتها فوراً:',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                        ),
+                        const SizedBox(height: 6),
+                        ...matchingExpenses.take(5).map((e) => Container(
+                              margin: const EdgeInsets.only(bottom: 5),
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFBEB),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFFDE68A)),
+                              ),
+                              child: Text(
+                                'منصرف • ${dateFmt.format(e.expenseDate)} • ${e.title} (${_fmtMoney(e.amount)})',
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                              ),
+                            )),
+                        ...matchingPayments.take(5).map((p) => Container(
+                              margin: const EdgeInsets.only(bottom: 5),
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFA7F3D0)),
+                              ),
+                              child: Text(
+                                'تحصيل • ${dateFmt.format(p.paymentDate)} • ${p.clientName} (${_fmtMoney(p.amount)})',
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+                              ),
+                            )),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

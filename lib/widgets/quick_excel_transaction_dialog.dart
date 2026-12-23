@@ -837,6 +837,46 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
       } else if (_txType == 'nurse_payout') {
         if (validNurseName == null) return;
         final advDed = double.tryParse(_advanceDeductCtrl.text.trim()) ?? 0.0;
+        final netCheck = (amt - advDed).clamp(0.0, double.infinity);
+        final dup = provider.findDuplicateSameDayNurseTx(
+          nurseName: validNurseName,
+          amount: netCheck > 0 ? netCheck : amt,
+          date: _date,
+          type: 'payout',
+        );
+        if (dup != null && mounted) {
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (c) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Row(
+                  children: [
+                    Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('تنبيه: احتمال صرف مكرر في نفس اليوم!', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900))),
+                  ],
+                ),
+                content: Text(
+                  'تم تسجيل صرف مستحقات للممرض "$validNurseName" بنفس المبلغ (${dup.amount.toStringAsFixed(0)} ج.م) في نفس التاريخ (${DateFormat('yyyy/MM/dd').format(_date)}) بالفعل!\nهل أنت متأكد أنها حركة جديدة وليست تكراراً بالخطأ؟',
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('تراجع (منع التكرار)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, foregroundColor: Colors.white),
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('نعم، سجلها كحركة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (proceed != true) {
+            if (mounted) setState(() => _isSaving = false);
+            return;
+          }
+        }
         await provider.recordNursePayoutWithAdvanceDeduction(
           nurseName: validNurseName,
           grossAmount: amt,
@@ -852,6 +892,45 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
         );
       } else if (_txType == 'nurse_advance') {
         if (validNurseName == null) return;
+        final dupAdv = provider.findDuplicateSameDayNurseTx(
+          nurseName: validNurseName,
+          amount: amt,
+          date: _date,
+          type: 'advance',
+        );
+        if (dupAdv != null && mounted) {
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (c) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: const Row(
+                  children: [
+                    Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('تنبيه: احتمال سلفة مكررة في نفس اليوم!', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900))),
+                  ],
+                ),
+                content: Text(
+                  'تم تسجيل سلفة للممرض "$validNurseName" بنفس المبلغ (${dupAdv.amount.toStringAsFixed(0)} ج.م) في نفس التاريخ (${DateFormat('yyyy/MM/dd').format(_date)}) بالفعل!\nهل أنت متأكد أنها سلفة جديدة وليست تكراراً بالخطأ؟',
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('تراجع (منع التكرار)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, foregroundColor: Colors.white),
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('نعم، سجلها كسلفة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (proceed != true) {
+            if (mounted) setState(() => _isSaving = false);
+            return;
+          }
+        }
         await provider.recordNurseTransaction(
           nurseName: validNurseName,
           amount: amt,

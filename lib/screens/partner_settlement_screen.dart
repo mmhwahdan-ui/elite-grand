@@ -20,6 +20,89 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
   final TextEditingController _customProfitCtrl = TextEditingController();
   bool _useCustomProfit = false;
 
+  /// خريطة تحديد الخصم لكل سلفة/قسط على حدة (loanId -> المبلغ المخصوم هذا الشهر، 0 = مؤجل للشهر القادم دون خصمه من الربح)
+  final Map<String, double> _loanDeductions = {};
+
+  Map<String, double> _buildEffectiveLoanDeductions(AppProvider provider) {
+    final Map<String, double> result = {};
+    for (final loan in provider.partnerLoans) {
+      if (loan.isFullyPaid) continue;
+      if (_loanDeductions.containsKey(loan.id)) {
+        result[loan.id] = _loanDeductions[loan.id]!.clamp(0.0, loan.remainingAmount);
+      } else {
+        result[loan.id] = provider.getDefaultMonthlyDeductionForLoan(loan);
+      }
+    }
+    return result;
+  }
+
+  Future<void> _showCustomLoanDeductionDialog(
+    BuildContext context,
+    PartnerLoanModel loan,
+    double currentDeduction,
+  ) async {
+    final ctrl = TextEditingController(text: currentDeduction.toStringAsFixed(0));
+    final entered = await showDialog<double>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'تحديد مبلغ الخصم من سلفة ${loan.partnerName}',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'المتبقي من السلفة/القرض: ${loan.remainingAmount.toStringAsFixed(0)} ج.م\nاكتب المبلغ المراد خصمه هذا الشهر (أو اكتب 0 لتأجيلها بالكامل للشهر القادم):',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 16),
+                decoration: InputDecoration(
+                  labelText: 'المبلغ المخصوم هذا الشهر (ج.م)',
+                  labelStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                  suffixText: 'ج.م',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 0.0),
+              child: const Text('تأجيل بالكامل (0 ج)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
+              onPressed: () {
+                final v = double.tryParse(ctrl.text.trim().replaceAll(',', '')) ?? 0.0;
+                Navigator.pop(ctx, v.clamp(0.0, loan.remainingAmount));
+              },
+              child: const Text('اعتماد المبلغ', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (entered != null && mounted) {
+      setState(() {
+        _loanDeductions[loan.id] = entered.clamp(0.0, loan.remainingAmount);
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -321,9 +404,24 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   const SizedBox(height: 14),
 
                   // Partner Breakdown
-                  _buildPartnerMiniPayout('أ/ وهدان (المدير العام)', calc['wahdanNet'] as double, calc['wahdanLoan'] as double),
-                  _buildPartnerMiniPayout('أ/ شيماء (المتابعة والتشغيل)', calc['shimaaNet'] as double, calc['shimaaLoan'] as double),
-                  _buildPartnerMiniPayout('أ/ زيزو (الحسابات والمالية)', calc['zezoNet'] as double, calc['zezoLoan'] as double),
+                  _buildPartnerMiniPayout(
+                    'أ/ وهدان (المدير العام)',
+                    calc['wahdanNet'] as double,
+                    calc['wahdanLoan'] as double,
+                    postponed: (calc['wahdanPostponed'] as double? ?? 0.0),
+                  ),
+                  _buildPartnerMiniPayout(
+                    'أ/ شيماء (المتابعة والتشغيل)',
+                    calc['shimaaNet'] as double,
+                    calc['shimaaLoan'] as double,
+                    postponed: (calc['shimaaPostponed'] as double? ?? 0.0),
+                  ),
+                  _buildPartnerMiniPayout(
+                    'أ/ زيزو (الحسابات والمالية)',
+                    calc['zezoNet'] as double,
+                    calc['zezoLoan'] as double,
+                    postponed: (calc['zezoPostponed'] as double? ?? 0.0),
+                  ),
                   const SizedBox(height: 14),
 
                   // Payment Channel
@@ -355,18 +453,20 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
               ElevatedButton(
                 onPressed: () async {
+                  final effectiveDeductions = _buildEffectiveLoanDeductions(provider);
                   await provider.executePartnerSettlement(
                     settlementDate: _selectedSettlementDate,
                     customNetProfit: calc['profit'] as double,
                     paymentChannel: paymentChannel,
                     notes: notesCtrl.text.trim(),
+                    customLoanDeductionsByLoanId: effectiveDeductions,
                   );
 
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('تم تأكيد صرف الأرباح وتحديث الخزينة وسداد أقساط السلف بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        content: Text('تم تأكيد صرف الأرباح وتحديث الخزينة وسداد/تأجيل السلف بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         backgroundColor: AppTheme.accent,
                       ),
                     );
@@ -392,21 +492,268 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
     );
   }
 
-  Widget _buildPartnerMiniPayout(String name, double net, double loanDeduction) {
+  Widget _buildPartnerMiniPayout(String name, double net, double loanDeduction, {double postponed = 0.0}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(name, style: const TextStyle(fontSize: 12, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-          Row(
+          Expanded(child: Text(name, style: const TextStyle(fontSize: 12, fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (loanDeduction > 0)
-                Text('(خصم سلفة: -${loanDeduction.toStringAsFixed(0)})  ', style: const TextStyle(fontSize: 11, color: Colors.amber, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                Text('(خصم: -${loanDeduction.toStringAsFixed(0)})', style: const TextStyle(fontSize: 10.5, color: Color(0xFFB45309), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              if (postponed > 0)
+                Text('(مؤجل: ${postponed.toStringAsFixed(0)})', style: const TextStyle(fontSize: 10.5, color: Colors.deepPurple, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
               Text('${net.toStringAsFixed(0)} ج.م', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal, fontFamily: 'Cairo')),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLoanControlPanel(AppProvider provider, Map<String, double> effectiveDeductions, DateFormat dateFormat) {
+    final activeLoans = provider.partnerLoans.where((l) => !l.isFullyPaid).toList();
+    if (activeLoans.isEmpty) return const SizedBox.shrink();
+
+    final canControl = provider.isManager || provider.isAccountant || provider.canEditAnyData;
+
+    return Card(
+      elevation: 1.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFDDD6FE), width: 1.2),
+      ),
+      color: const Color(0xFFFAF5FF),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.tune_rounded, color: Color(0xFF6D28D9), size: 22),
+                    SizedBox(width: 8),
+                    Text(
+                      'التحكم في سلف وأقساط الشركاء لتقفيل يوم 23 (خصم أو تأجيل للشهر القادم):',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                    ),
+                  ],
+                ),
+                if (canControl)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0F766E),
+                          side: const BorderSide(color: Color(0xFF0F766E)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            for (final l in activeLoans) {
+                              _loanDeductions[l.id] = provider.getDefaultMonthlyDeductionForLoan(l);
+                            }
+                          });
+                        },
+                        icon: const Icon(Icons.check_circle_outline, size: 15),
+                        label: const Text('خصم المقرر للكل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                      ),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF6D28D9),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            for (final l in activeLoans) {
+                              _loanDeductions[l.id] = 0.0;
+                            }
+                          });
+                        },
+                        icon: const Icon(Icons.skip_next_rounded, size: 16),
+                        label: const Text('تأجيل كل السلف والأقساط للشهر القادم', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'أي سلفة أو قسط تختار له «تأجيل للشهر القادم» لن يُخصم من ربح الشريك هذا الشهر وسيظل رصيده قائماً لتقفيل الشهر القادم تلقائياً.',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF5B21B6)),
+            ),
+            const SizedBox(height: 10),
+            ...activeLoans.map((loan) {
+              final defaultAmt = provider.getDefaultMonthlyDeductionForLoan(loan);
+              final chosen = effectiveDeductions[loan.id] ?? defaultAmt;
+              final bool isPostponed = chosen <= 0.01;
+              final bool isDefault = (chosen - defaultAmt).abs() <= 0.5 && chosen > 0;
+              final bool isPartial = !isPostponed && !isDefault;
+              final isInstallment = loan.repaymentType == 'installments';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isPostponed
+                        ? const Color(0xFFC4B5FD)
+                        : (isPartial ? const Color(0xFFFCD34D) : const Color(0xFFA7F3D0)),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                loan.partnerName,
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isInstallment ? const Color(0xFFEDE9FE) : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isInstallment ? 'قسط شهري (${loan.monthlyDeduction.toStringAsFixed(0)} ج)' : 'سلفة شريك',
+                                  style: TextStyle(
+                                    fontFamily: 'Cairo',
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: isInstallment ? const Color(0xFF5B21B6) : const Color(0xFF92400E),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '• متبقي: ${loan.remainingAmount.toStringAsFixed(0)} ج.م (${dateFormat.format(loan.date)})',
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isPostponed
+                                ? const Color(0xFFEDE9FE)
+                                : (isPartial ? const Color(0xFFFEF3C7) : const Color(0xFFECFDF5)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            isPostponed
+                                ? '⏭️ مؤجل للشهر القادم (0 ج)'
+                                : 'سيُخصم: ${chosen.toStringAsFixed(0)} ج.م',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: isPostponed
+                                  ? const Color(0xFF5B21B6)
+                                  : (isPartial ? const Color(0xFFB45309) : const Color(0xFF047857)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (loan.notes.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        loan.notes,
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                    if (canControl) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: Text(
+                              '✅ خصم المقرر (${defaultAmt.toStringAsFixed(0)} ج)',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isDefault ? Colors.white : const Color(0xFF065F46),
+                              ),
+                            ),
+                            selected: isDefault,
+                            selectedColor: const Color(0xFF059669),
+                            backgroundColor: const Color(0xFFECFDF5),
+                            onSelected: (_) {
+                              setState(() => _loanDeductions[loan.id] = defaultAmt);
+                            },
+                          ),
+                          ChoiceChip(
+                            label: Text(
+                              isPartial ? '✂️ خصم جزئي (${chosen.toStringAsFixed(0)} ج)' : '✂️ خصم مبلغ جزئي',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isPartial ? Colors.white : const Color(0xFF92400E),
+                              ),
+                            ),
+                            selected: isPartial,
+                            selectedColor: const Color(0xFFD97706),
+                            backgroundColor: const Color(0xFFFFFBEB),
+                            onSelected: (_) => _showCustomLoanDeductionDialog(context, loan, chosen),
+                          ),
+                          ChoiceChip(
+                            label: Text(
+                              '⏭️ تأجيل للشهر القادم (بدون خصم)',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isPostponed ? Colors.white : const Color(0xFF5B21B6),
+                              ),
+                            ),
+                            selected: isPostponed,
+                            selectedColor: const Color(0xFF6D28D9),
+                            backgroundColor: const Color(0xFFF5F3FF),
+                            onSelected: (_) {
+                              setState(() => _loanDeductions[loan.id] = 0.0);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
       ),
     );
   }
@@ -421,9 +768,11 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
       customProfit = double.tryParse(_customProfitCtrl.text.trim());
     }
 
+    final effectiveDeductions = _buildEffectiveLoanDeductions(provider);
     final calc = provider.calculateCycle23Settlement(
       settlementDate: _selectedSettlementDate,
       customNetProfit: customProfit,
+      customLoanDeductionsByLoanId: effectiveDeductions,
     );
 
     final totalProfit = calc['profit'] as double;
@@ -706,6 +1055,10 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
               ),
               const SizedBox(height: 20),
 
+              // Per-loan & per-installment control panel (deduct / partial / postpone to next month)
+              _buildLoanControlPanel(provider, effectiveDeductions, dateFormat),
+              const SizedBox(height: 16),
+
               // Partners Profit Distribution Cards (Wahdan, Shimaa, Zezo)
               const Text(
                 'توزيع أرباح الشركاء والأنصبة الرسمية:',
@@ -713,60 +1066,71 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
               ),
               const SizedBox(height: 12),
 
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Wahdan Card (40%)
-                  Expanded(
-                    child: _buildPartnerCard(
-                      name: 'أ/ وهدان',
-                      roleTitle: 'المدير العام',
-                      percentage: '40%',
-                      baseProfit: calc['wahdanBase'] as double,
-                      adminDeduction: calc['wahdanAdminDeduction'] as double,
-                      adminDeductionLabel: 'خصم مساهمة ضمان شيماء (40/60)',
-                      loanDeduction: calc['wahdanLoan'] as double,
-                      netPayout: calc['wahdanNet'] as double,
-                      themeColor: const Color(0xFF1E3A8A), // Deep Blue
-                      icon: Icons.admin_panel_settings,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final wahdanCard = _buildPartnerCard(
+                    name: 'أ/ وهدان',
+                    roleTitle: 'المدير العام',
+                    percentage: '40%',
+                    baseProfit: calc['wahdanBase'] as double,
+                    adminDeduction: calc['wahdanAdminDeduction'] as double,
+                    adminDeductionLabel: 'خصم مساهمة ضمان شيماء (80/20)',
+                    loanDeduction: calc['wahdanLoan'] as double,
+                    postponedLoanAmount: (calc['wahdanPostponed'] as double? ?? 0.0),
+                    netPayout: calc['wahdanNet'] as double,
+                    themeColor: const Color(0xFF1E3A8A), // Deep Blue
+                    icon: Icons.admin_panel_settings,
+                  );
+                  final shimaaCard = _buildPartnerCard(
+                    name: 'أ/ شيماء',
+                    roleTitle: 'المتابعة والتشغيل',
+                    percentage: '40% (ضمان 6000)',
+                    baseProfit: calc['shimaaBase'] as double,
+                    subsidyAmount: calc['shimaaSubsidy'] as double,
+                    subsidyLabel: 'دعم ضمان الحد الأدنى (6000 ج.م)',
+                    loanDeduction: calc['shimaaLoan'] as double,
+                    postponedLoanAmount: (calc['shimaaPostponed'] as double? ?? 0.0),
+                    netPayout: calc['shimaaNet'] as double,
+                    themeColor: const Color(0xFF7C3AED), // Purple
+                    icon: Icons.support_agent,
+                    isGuaranteedMinimum: true,
+                  );
+                  final zezoCard = _buildPartnerCard(
+                    name: 'أ/ زيزو',
+                    roleTitle: 'الحسابات والمالية',
+                    percentage: '20%',
+                    baseProfit: calc['zezoBase'] as double,
+                    adminDeduction: calc['zezoAdminDeduction'] as double,
+                    adminDeductionLabel: 'خصم مساهمة ضمان شيماء (20/80)',
+                    loanDeduction: calc['zezoLoan'] as double,
+                    postponedLoanAmount: (calc['zezoPostponed'] as double? ?? 0.0),
+                    netPayout: calc['zezoNet'] as double,
+                    themeColor: const Color(0xFF0D9488), // Teal
+                    icon: Icons.account_balance,
+                  );
 
-                  // 2. Shimaa Card (40% with minimum guarantee)
-                  Expanded(
-                    child: _buildPartnerCard(
-                      name: 'أ/ شيماء',
-                      roleTitle: 'المتابعة والتشغيل',
-                      percentage: '40% (ضمان 6000)',
-                      baseProfit: calc['shimaaBase'] as double,
-                      subsidyAmount: calc['shimaaSubsidy'] as double,
-                      subsidyLabel: 'دعم ضمان الحد الأدنى (6000 ج.م)',
-                      loanDeduction: calc['shimaaLoan'] as double,
-                      netPayout: calc['shimaaNet'] as double,
-                      themeColor: const Color(0xFF7C3AED), // Purple
-                      icon: Icons.support_agent,
-                      isGuaranteedMinimum: true,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // 3. Zezo Card (20%)
-                  Expanded(
-                    child: _buildPartnerCard(
-                      name: 'أ/ زيزو',
-                      roleTitle: 'الحسابات والمالية',
-                      percentage: '20%',
-                      baseProfit: calc['zezoBase'] as double,
-                      adminDeduction: calc['zezoAdminDeduction'] as double,
-                      adminDeductionLabel: 'خصم مساهمة ضمان شيماء (20/60)',
-                      loanDeduction: calc['zezoLoan'] as double,
-                      netPayout: calc['zezoNet'] as double,
-                      themeColor: const Color(0xFF0D9488), // Teal
-                      icon: Icons.account_balance,
-                    ),
-                  ),
-                ],
+                  if (constraints.maxWidth < 760) {
+                    return Column(
+                      children: [
+                        wahdanCard,
+                        const SizedBox(height: 10),
+                        shimaaCard,
+                        const SizedBox(height: 10),
+                        zezoCard,
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: wahdanCard),
+                      const SizedBox(width: 12),
+                      Expanded(child: shimaaCard),
+                      const SizedBox(width: 12),
+                      Expanded(child: zezoCard),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 24),
 
@@ -959,6 +1323,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
     double subsidyAmount = 0.0,
     String? subsidyLabel,
     required double loanDeduction,
+    double postponedLoanAmount = 0.0,
     required double netPayout,
     required Color themeColor,
     required IconData icon,
@@ -1050,14 +1415,28 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('استقطاع سلفة الشريك:', style: TextStyle(fontSize: 10, color: Colors.amber, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
-                        Text('- ${loanDeduction.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Colors.amber, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+                        const Text('استقطاع سلف/أقساط هذا الشهر:', style: TextStyle(fontSize: 10, color: Color(0xFFB45309), fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+                        Text('- ${loanDeduction.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Color(0xFFB45309), fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
                       ],
                     ),
                   ),
-                ] else ...[
+                ] else if (postponedLoanAmount <= 0) ...[
                   const SizedBox(height: 6),
                   const Text('لا توجد سلف مستقطعة هذا الشهر', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                ],
+                if (postponedLoanAmount > 0) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: const Color(0xFFF5F3FF), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFDDD6FE))),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('⏭️ مؤجل للشهر القادم (بدون خصم):', style: TextStyle(fontSize: 10, color: Color(0xFF5B21B6), fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+                        Text('${postponedLoanAmount.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, color: Color(0xFF5B21B6), fontWeight: FontWeight.w900, fontFamily: 'Cairo')),
+                      ],
+                    ),
+                  ),
                 ],
 
                 const Divider(height: 16),

@@ -553,6 +553,43 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                     return;
                   }
 
+                  final dupTx = provider.findDuplicateSameDayNurseTx(
+                    nurseName: nurse,
+                    amount: amount,
+                    date: selectedDate,
+                    type: transType,
+                  );
+                  if (dupTx != null) {
+                    final proceed = await showDialog<bool>(
+                      context: ctx,
+                      builder: (c) => Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: AlertDialog(
+                          title: const Row(
+                            children: [
+                              Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                              SizedBox(width: 8),
+                              Expanded(child: Text('تنبيه: احتمال صرف/سلفة مكررة في نفس اليوم!', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900))),
+                            ],
+                          ),
+                          content: Text(
+                            'تم تسجيل نفس المبلغ (${dupTx.amount.toStringAsFixed(0)} ج.م) للممرض "$nurse" في نفس التاريخ (${DateFormat('yyyy/MM/dd').format(selectedDate)}) بالفعل!\nهل أنت متأكد أنها حركة جديدة وليست تكراراً بالخطأ؟',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('تراجع (منع التكرار)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, foregroundColor: Colors.white),
+                              onPressed: () => Navigator.pop(c, true),
+                              child: const Text('نعم، سجلها كحركة جديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                    if (proceed != true) return;
+                  }
+
                   await provider.recordNurseTransaction(
                     nurseName: nurse,
                     amount: amount,

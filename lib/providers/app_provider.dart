@@ -5587,10 +5587,42 @@ class AppProvider extends ChangeNotifier {
     await _persistAndSync();
   }
 
+  /// القيمة الافتراضية المقررة للخصم لهذا الشهر من سلفة/قسط شريك محدد
+  double getDefaultMonthlyDeductionForLoan(PartnerLoanModel loan) {
+    if (loan.isFullyPaid) return 0.0;
+    if (loan.repaymentType == 'installments') {
+      return loan.monthlyDeduction < loan.remainingAmount
+          ? loan.monthlyDeduction
+          : loan.remainingAmount;
+    }
+    return loan.remainingAmount;
+  }
+
+  /// التحقق من وجود حركة صرف أو سلفة مماثلة لنفس الممرضة بنفس المبلغ في نفس اليوم لمنع التكرار بالخطأ
+  NurseTransactionModel? findDuplicateSameDayNurseTx({
+    required String nurseName,
+    required double amount,
+    required DateTime date,
+    required String type,
+  }) {
+    final targetKey = _dateKey(date);
+    for (final tx in _nurseTransactions) {
+      if (tx.type == type &&
+          _dateKey(tx.date) == targetKey &&
+          (tx.amount - amount).abs() < 0.5 &&
+          isNurseNameMatch(tx.nurseName, nurseName)) {
+        return tx;
+      }
+    }
+    return null;
+  }
+
   /// حساب أرباح دورة 23 الشهرية وقواعد التوزيع
+  /// يدعم [customLoanDeductionsByLoanId] لتحديد المبلغ المخصوم من كل سلفة/قسط على حدة (0 = مؤجل للشهر القادم دون خصمه من الربح)
   Map<String, dynamic> calculateCycle23Settlement({
     required DateTime settlementDate,
     double? customNetProfit,
+    Map<String, double>? customLoanDeductionsByLoanId,
   }) {
     // Start date is 23rd of previous month
     final previousMonth = settlementDate.month == 1 ? 12 : settlementDate.month - 1;
@@ -5653,10 +5685,35 @@ class AppProvider extends ChangeNotifier {
       zezoFinal = (zezoBase - zezoAdminDeduction).clamp(0.0, double.infinity);
     }
 
-    // 3. Partner Loans deduction
-    final wahdanLoan = getPartnerMonthlyLoanDeduction('wahdan').clamp(0.0, wahdanFinal);
-    final shimaaLoan = getPartnerMonthlyLoanDeduction('shimaa').clamp(0.0, shimaaFinal);
-    final zezoLoan = getPartnerMonthlyLoanDeduction('zezo').clamp(0.0, zezoFinal);
+    // 3. Partner Loans deduction (supports per-loan deduct / partial / postpone to next month)
+    double computeRequestedForPartner(String username) {
+      if (customLoanDeductionsByLoanId == null) {
+        return getPartnerMonthlyLoanDeduction(username);
+      }
+      double sum = 0.0;
+      for (final l in _partnerLoans) {
+        if (l.partnerUsername == username && !l.isFullyPaid) {
+          final raw = customLoanDeductionsByLoanId.containsKey(l.id)
+              ? customLoanDeductionsByLoanId[l.id]!
+              : getDefaultMonthlyDeductionForLoan(l);
+          sum += raw.clamp(0.0, l.remainingAmount);
+        }
+      }
+      return sum;
+    }
+
+    double computePostponedForPartner(String username, double actualDeducted) {
+      final totalDue = getPartnerMonthlyLoanDeduction(username);
+      return (totalDue - actualDeducted).clamp(0.0, double.infinity);
+    }
+
+    final wahdanLoan = computeRequestedForPartner('wahdan').clamp(0.0, wahdanFinal);
+    final shimaaLoan = computeRequestedForPartner('shimaa').clamp(0.0, shimaaFinal);
+    final zezoLoan = computeRequestedForPartner('zezo').clamp(0.0, zezoFinal);
+
+    final wahdanPostponed = computePostponedForPartner('wahdan', wahdanLoan);
+    final shimaaPostponed = computePostponedForPartner('shimaa', shimaaLoan);
+    final zezoPostponed = computePostponedForPartner('zezo', zezoLoan);
 
     final wahdanBeforeEst = (wahdanFinal - wahdanLoan).clamp(0.0, double.infinity);
     final shimaaBeforeEst = (shimaaFinal - shimaaLoan).clamp(0.0, double.infinity);
@@ -5682,7 +5739,12 @@ class AppProvider extends ChangeNotifier {
     final reserve = effectiveCashReserveInTreasury; // 36,000 - المتبقي من قرض رأس المال (30,000 حالياً ويزيد 1,000 شهرياً)
     final double capitalInstallmentThisCycle = _partnerLoans
         .where((l) => l.partnerUsername == 'shimaa' && l.repaymentType == 'installments' && l.remainingAmount > 0)
-        .fold(0.0, (s, l) => s + (l.monthlyDeduction < l.remainingAmount ? l.monthlyDeduction : l.remainingAmount))
+        .fold(0.0, (s, l) {
+          final planned = customLoanDeductionsByLoanId != null && customLoanDeductionsByLoanId.containsKey(l.id)
+              ? customLoanDeductionsByLoanId[l.id]!.clamp(0.0, l.remainingAmount)
+              : (l.monthlyDeduction < l.remainingAmount ? l.monthlyDeduction : l.remainingAmount);
+          return s + planned;
+        })
         .clamp(0.0, shimaaLoan);
     final nextMonthCashReserve = (reserve + capitalInstallmentThisCycle).clamp(0.0, mandatoryReserve);
     final clientAdvances = totalClientAdvancesHeldByCompany;
@@ -5723,6 +5785,7 @@ class AppProvider extends ChangeNotifier {
       'wahdanAdminDeduction': wahdanAdminDeduction,
       'wahdanFinal': wahdanFinal,
       'wahdanLoan': wahdanLoan,
+      'wahdanPostponed': wahdanPostponed,
       'wahdanBeforeEst': wahdanBeforeEst,
       'wahdanEstBonus': wahdanEstBonus,
       'wahdanNet': wahdanNet,
@@ -5730,6 +5793,7 @@ class AppProvider extends ChangeNotifier {
       'shimaaSubsidy': shimaaSubsidy,
       'shimaaFinal': shimaaFinal,
       'shimaaLoan': shimaaLoan,
+      'shimaaPostponed': shimaaPostponed,
       'shimaaBeforeEst': shimaaBeforeEst,
       'shimaaEstDed': shimaaEstDed,
       'shimaaNet': shimaaNet,
@@ -5737,6 +5801,7 @@ class AppProvider extends ChangeNotifier {
       'zezoAdminDeduction': zezoAdminDeduction,
       'zezoFinal': zezoFinal,
       'zezoLoan': zezoLoan,
+      'zezoPostponed': zezoPostponed,
       'zezoBeforeEst': zezoBeforeEst,
       'zezoEstDed': zezoEstDed,
       'zezoNet': zezoNet,
@@ -5746,20 +5811,37 @@ class AppProvider extends ChangeNotifier {
     };
   }
 
-  /// تنفيذ وصرف تصفية أرباح دورة 23 وتحديث الخزينة وسداد أقساط السلف
+  /// تنفيذ وصرف تصفية أرباح دورة 23 وتحديث الخزينة وسداد أو تأجيل أقساط وسلف الشركاء
   Future<void> executePartnerSettlement({
     required DateTime settlementDate,
     required double customNetProfit,
     String paymentChannel = 'bank', // الخزنة التلقائية الحساب البنكي
     String notes = '',
+    Map<String, double>? customLoanDeductionsByLoanId,
   }) async {
     final calc = calculateCycle23Settlement(
       settlementDate: settlementDate,
       customNetProfit: customNetProfit,
+      customLoanDeductionsByLoanId: customLoanDeductionsByLoanId,
     );
 
     final settlementId = 'settle_${_uuid.v4().substring(0, 8)}';
     final cycleTitle = 'تصفية دورة 23 ${_getMonthName(settlementDate.month)} ${settlementDate.year}';
+
+    final List<String> postponedSummaryParts = [];
+    if ((calc['wahdanPostponed'] as double? ?? 0) > 0) {
+      postponedSummaryParts.add('تأجيل سلف وهدان: ${(calc['wahdanPostponed'] as double).toStringAsFixed(0)} ج');
+    }
+    if ((calc['shimaaPostponed'] as double? ?? 0) > 0) {
+      postponedSummaryParts.add('تأجيل سلف/أقساط شيماء: ${(calc['shimaaPostponed'] as double).toStringAsFixed(0)} ج');
+    }
+    if ((calc['zezoPostponed'] as double? ?? 0) > 0) {
+      postponedSummaryParts.add('تأجيل سلف زيزو: ${(calc['zezoPostponed'] as double).toStringAsFixed(0)} ج');
+    }
+    final combinedNotes = [
+      if (notes.trim().isNotEmpty) notes.trim(),
+      if (postponedSummaryParts.isNotEmpty) 'مؤجل للشهر القادم (${postponedSummaryParts.join(' | ')})',
+    ].join(' • ');
 
     final settlement = PartnerSettlementModel(
       id: settlementId,
@@ -5788,17 +5870,28 @@ class AppProvider extends ChangeNotifier {
       nurseAdvanceEscrow: calc['nurseAdvanceEscrow'] as double,
       safeTreasuryCash: calc['safeTreasuryCash'] as double,
       isDisbursed: true,
-      notes: notes.trim(),
+      notes: combinedNotes,
       recordedBy: _currentUser?.username ?? 'wahdan',
       createdAt: DateTime.now(),
     );
 
     _partnerSettlements.insert(0, settlement);
 
-    // Apply loan repayments to active loans
-    _applyLoanRepayment('wahdan', calc['wahdanLoan'] as double);
-    _applyLoanRepayment('shimaa', calc['shimaaLoan'] as double);
-    _applyLoanRepayment('zezo', calc['zezoLoan'] as double);
+    // Apply loan repayments (respecting exact per-loan deduct / partial / postpone decisions)
+    if (customLoanDeductionsByLoanId != null) {
+      _applyLoanRepaymentByMap(
+        customLoanDeductionsByLoanId,
+        {
+          'wahdan': calc['wahdanLoan'] as double,
+          'shimaa': calc['shimaaLoan'] as double,
+          'zezo': calc['zezoLoan'] as double,
+        },
+      );
+    } else {
+      _applyLoanRepayment('wahdan', calc['wahdanLoan'] as double);
+      _applyLoanRepayment('shimaa', calc['shimaaLoan'] as double);
+      _applyLoanRepayment('zezo', calc['zezoLoan'] as double);
+    }
 
     // Record expense for disbursed profits
     if (settlement.totalDisbursed > 0) {
@@ -5809,7 +5902,8 @@ class AppProvider extends ChangeNotifier {
         amount: settlement.totalDisbursed,
         expenseDate: settlementDate,
         paymentChannel: paymentChannel,
-        notes: 'وهدان: ${settlement.wahdanNetPayout.toStringAsFixed(0)} ج.م | شيماء: ${settlement.shimaaNetPayout.toStringAsFixed(0)} ج.م | زيزو: ${settlement.zezoNetPayout.toStringAsFixed(0)} ج.م',
+        notes:
+            'وهدان: ${settlement.wahdanNetPayout.toStringAsFixed(0)} ج.م | شيماء: ${settlement.shimaaNetPayout.toStringAsFixed(0)} ج.م | زيزو: ${settlement.zezoNetPayout.toStringAsFixed(0)} ج.م${postponedSummaryParts.isNotEmpty ? ' • ${postponedSummaryParts.join(' | ')}' : ''}',
         recordedBy: _currentUser?.username ?? 'wahdan',
         createdAt: DateTime.now(),
       );
@@ -5818,10 +5912,34 @@ class AppProvider extends ChangeNotifier {
 
     await _logAction(
       title: 'اعتماد تصفية أرباح الشركاء',
-      description: 'تم اعتماد وصرف $cycleTitle - إجمالي المنصرف: ${settlement.totalDisbursed.toStringAsFixed(0)} ج.م (متبقي الخزينة: ${settlement.remainingTreasuryCash.toStringAsFixed(0)} ج.م)',
+      description:
+          'تم اعتماد وصرف $cycleTitle - إجمالي المنصرف: ${settlement.totalDisbursed.toStringAsFixed(0)} ج.م (متبقي الخزينة: ${settlement.remainingTreasuryCash.toStringAsFixed(0)} ج.م)${postponedSummaryParts.isNotEmpty ? ' • ${postponedSummaryParts.join(' | ')}' : ''}',
       actionType: 'partner_settlement',
     );
     await _persistAndSync();
+    notifyListeners();
+  }
+
+  void _applyLoanRepaymentByMap(
+    Map<String, double> requestedByLoanId,
+    Map<String, double> partnerMaxCap,
+  ) {
+    final Map<String, double> partnerRemainingCap = Map<String, double>.from(partnerMaxCap);
+    for (int i = 0; i < _partnerLoans.length; i++) {
+      final loan = _partnerLoans[i];
+      if (loan.isFullyPaid) continue;
+      final capLeft = partnerRemainingCap[loan.partnerUsername] ?? 0.0;
+      if (capLeft <= 0) continue;
+      final requested = requestedByLoanId.containsKey(loan.id)
+          ? requestedByLoanId[loan.id]!
+          : getDefaultMonthlyDeductionForLoan(loan);
+      if (requested <= 0) continue; // مؤجل للشهر القادم بدون أي خصم
+      final allowed = requested.clamp(0.0, loan.remainingAmount).clamp(0.0, capLeft);
+      if (allowed > 0) {
+        _partnerLoans[i] = loan.copyWith(paidAmount: loan.paidAmount + allowed);
+        partnerRemainingCap[loan.partnerUsername] = (capLeft - allowed).clamp(0.0, double.infinity);
+      }
+    }
   }
 
   void _applyLoanRepayment(String username, double amountToDeduct) {
