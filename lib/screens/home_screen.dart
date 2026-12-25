@@ -31,6 +31,7 @@ import '../widgets/edit_company_dialog.dart';
 import '../widgets/leakage_radar_dialog.dart';
 import '../widgets/leakage_radar_test_dialog.dart';
 import '../widgets/live_presence_dialog.dart';
+import '../widgets/desktop_windows_workspace.dart';
 import '../services/pwa_install_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -44,6 +45,14 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _dismissedNotifBanner = false;
+  bool _windowsMode = true;
+  final DesktopWindowsController _windowsController = DesktopWindowsController();
+
+  @override
+  void dispose() {
+    _windowsController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -65,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 850;
+    final isDesktopWindowsActive = !isMobile && screenWidth >= 900 && _windowsMode;
 
     // Lazy active screen builder: renders ONLY the currently visible tab
     // instead of building/rebuilding all 9 heavy screens simultaneously on every tap!
@@ -195,6 +205,49 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           actions: [
+            // Desktop Multi-Window Mode Toggle (Windows ERP <-> Classic Mode)
+            if (!isMobile && screenWidth >= 900) ...[
+              Tooltip(
+                message: _windowsMode
+                    ? 'أنت الآن في وضع النوافذ المتعددة (Windows) — اضغط للرجوع للوضع الكلاسيكي'
+                    : 'تفعيل وضع النوافذ المتعددة (Windows ERP) لفتح كذا شباك جنب بعض',
+                child: InkWell(
+                  onTap: () => setState(() => _windowsMode = !_windowsMode),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _windowsMode
+                          ? const Color(0xFF00D09C).withValues(alpha: 0.22)
+                          : Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: _windowsMode ? const Color(0xFF00D09C) : Colors.white54,
+                        width: 1.3,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _windowsMode ? Icons.desktop_windows_rounded : Icons.view_agenda_rounded,
+                          size: 15,
+                          color: _windowsMode ? const Color(0xFF00D09C) : Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _windowsMode ? 'وضع النوافذ ✓' : 'وضع النوافذ',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+
             // Radar Alert Badge in AppBar (if active alerts exist)
             if (provider.activeLeakageAlertsCount > 0)
               InkWell(
@@ -697,7 +750,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (provider.showThursdayBanner)
                     _buildThursdaySettlementBanner(context, provider),
                   Expanded(
-                    child: buildCurrentScreen(),
+                    child: isDesktopWindowsActive
+                        ? DesktopWindowsWorkspace(
+                            controller: _windowsController,
+                            onSwitchToClassic: () => setState(() => _windowsMode = false),
+                          )
+                        : buildCurrentScreen(),
                   ),
                 ],
               ),
@@ -884,10 +942,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   badgeColor: const Color(0xFF0F766E),
                   onTap: () {
                     if (isDrawer) Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
-                    );
+                    if (!isDrawer && _windowsMode && MediaQuery.of(context).size.width >= 900) {
+                      _windowsController.open('shifts');
+                    } else {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ShiftDistributionScreen()),
+                      );
+                    }
                   },
                 ),
               _buildActionTile(
@@ -1165,7 +1227,24 @@ class _HomeScreenState extends State<HomeScreen> {
       child: InkWell(
         onTap: () {
           setState(() => _currentIndex = index);
-          if (isDrawer) Navigator.pop(context);
+          if (isDrawer) {
+            Navigator.pop(context);
+          } else if (_windowsMode && MediaQuery.of(context).size.width >= 900) {
+            const indexToWindowKind = [
+              'classic_dashboard',
+              'clients',
+              'caregivers_dir',
+              'case_offers',
+              'team_chat',
+              'revenues',
+              'expenses',
+              'reports',
+              'permissions',
+            ];
+            if (index >= 0 && index < indexToWindowKind.length) {
+              _windowsController.open(indexToWindowKind[index]);
+            }
+          }
         },
         borderRadius: BorderRadius.circular(10),
         child: Container(
