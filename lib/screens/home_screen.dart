@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _dismissedNotifBanner = false;
   bool _windowsMode = true;
+  bool _showDesktopSidebarInWindowsMode = false;
   final DesktopWindowsController _windowsController = DesktopWindowsController();
 
   @override
@@ -137,7 +138,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   tooltip: 'القائمة الرئيسية',
                   onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                 )
-              : null,
+              : (isDesktopWindowsActive
+                  ? IconButton(
+                      icon: Icon(
+                        _showDesktopSidebarInWindowsMode ? Icons.menu_open_rounded : Icons.menu_rounded,
+                        color: Colors.white,
+                        size: 23,
+                      ),
+                      tooltip: _showDesktopSidebarInWindowsMode ? 'إخفاء القائمة الجانبية (توسيع الشاشة)' : 'إظهار القائمة الجانبية',
+                      onPressed: () => setState(() => _showDesktopSidebarInWindowsMode = !_showDesktopSidebarInWindowsMode),
+                    )
+                  : null),
           title: InkWell(
             onTap: () {
               showDialog(
@@ -684,10 +695,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         body: Row(
           children: [
-            // 1. Right Sidebar on Desktop (appears on the RIGHT in RTL)
-            if (!isMobile)
+            // 1. Right Sidebar on Desktop (collapsed by default in Windows mode for 100% full-screen width!)
+            if (!isMobile && (!isDesktopWindowsActive || _showDesktopSidebarInWindowsMode))
               Container(
-                width: 250,
+                width: 240,
                 decoration: const BoxDecoration(
                   color: Color(0xFF0F1E36),
                   border: Border(left: BorderSide(color: Color(0xFF1E3A5F), width: 1)),

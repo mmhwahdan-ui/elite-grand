@@ -60,7 +60,7 @@ class _DesktopWindow {
   double width;
   double height;
   bool minimized = false;
-  bool maximized = false;
+  bool maximized;
   int zIndex;
 
   _DesktopWindow({
@@ -75,6 +75,7 @@ class _DesktopWindow {
     required this.y,
     required this.width,
     required this.height,
+    this.maximized = true,
     required this.zIndex,
   });
 }
@@ -103,6 +104,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
   int _topZ = 10;
   Size _canvasSize = const Size(1100, 620);
   bool _initializedDefaultWindows = false;
+  bool _hideKpiBar = false;
 
   // Quick filter states inside Level-1 list windows
   String _clientsSearch = '';
@@ -130,9 +132,14 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     _initializedDefaultWindows = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _openWindow('clients');
       _openWindow('treasury');
-      _tileWindows();
+      _openWindow('clients');
+      // Keep treasury ready in taskbar while clients opens full-screen cleanly
+      if (_windows.isNotEmpty) {
+        setState(() {
+          _windows.first.minimized = true;
+        });
+      }
     });
   }
 
@@ -154,10 +161,11 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     final wWidth = meta.width.clamp(340.0, canvasW - 24);
     final wHeight = meta.height.clamp(320.0, canvasH - 24);
     final step = (count % 6) * 34.0;
-    // RTL cascading from right edge to left
+    // RTL cascading from right edge to left (used when user restores from maximized)
     final startX = (canvasW - wWidth - 18 - step * 1.4).clamp(12.0, (canvasW - wWidth).clamp(12.0, canvasW));
     final startY = (12.0 + step).clamp(10.0, (canvasH - wHeight).clamp(10.0, canvasH));
 
+    // Open every new window MAXIMIZED (full-screen) by default so it uses 100% of the screen!
     setState(() {
       _windows.add(_DesktopWindow(
         id: winId,
@@ -171,6 +179,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
         y: startY,
         width: wWidth,
         height: wHeight,
+        maximized: true,
         zIndex: ++_topZ,
       ));
     });
@@ -490,91 +499,69 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
       textDirection: TextDirection.rtl,
       child: Column(
         children: [
-          // 1. FIXED LIVE KPI RESULTS STRIP (Always pinned at top!)
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              border: Border(bottom: BorderSide(color: Color(0xFFCBD5E1), width: 1)),
-            ),
-            child: Column(
-              children: [
-                // 6 Live Result KPI Cards
-                Row(
+          // 1. COMPACT SINGLE-ROW LIVE KPI STRIP (Sleek ~50px bar, collapsible to 100% full-screen!)
+          if (!_hideKpiBar)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                border: Border(bottom: BorderSide(color: Color(0xFFCBD5E1), width: 1)),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    Expanded(
-                      child: _buildLiveKpiCard(
-                        icon: Icons.account_balance_wallet_rounded,
-                        title: 'رصيد الخزينة والبنك',
-                        value: _fmtMoney(provider.totalTreasuryBalance),
-                        sub: 'بنك: ${_fmtMoney(provider.currentBankBalance)}',
-                        accent: const Color(0xFF0A2540),
-                        onTap: () => _openWindow('treasury'),
-                      ),
+                    _buildCompactKpiPill(
+                      icon: Icons.account_balance_wallet_rounded,
+                      title: 'الخزينة',
+                      value: _fmtMoney(provider.totalTreasuryBalance),
+                      accent: const Color(0xFF0A2540),
+                      onTap: () => _openWindow('treasury'),
                     ),
+                    const SizedBox(width: 6),
+                    _buildCompactKpiPill(
+                      icon: Icons.people_alt_rounded,
+                      title: 'النشطة',
+                      value: '$activeClientsCount حالة',
+                      accent: const Color(0xFF0F766E),
+                      onTap: () => _openWindow('clients'),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildCompactKpiPill(
+                      icon: Icons.medical_services_rounded,
+                      title: 'التمريض',
+                      value: _fmtMoney(provider.totalUnpaidCaregiverDues),
+                      accent: const Color(0xFFD97706),
+                      onTap: () => _openWindow('nurses'),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildCompactKpiPill(
+                      icon: Icons.trending_up_rounded,
+                      title: 'ربح اليوم',
+                      value: _fmtMoney(provider.todayGrossProfit),
+                      accent: const Color(0xFF059669),
+                      onTap: () => _openWindow('daily_profit'),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildCompactKpiPill(
+                      icon: Icons.pie_chart_rounded,
+                      title: 'التوزيع (23)',
+                      value: _fmtMoney(provider.totalDistributableTreasuryCash),
+                      accent: const Color(0xFF6D28D9),
+                      onTap: () => _openWindow('profit'),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildCompactKpiPill(
+                      icon: Icons.radar_rounded,
+                      title: 'الرادار',
+                      value: radarAlerts > 0 ? '$radarAlerts إنذار!' : 'آمن ✓',
+                      accent: radarAlerts > 0 ? const Color(0xFFDC2626) : const Color(0xFF047857),
+                      highlight: radarAlerts > 0,
+                      onTap: () => _openWindow('radar'),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(width: 1, height: 26, color: const Color(0xFFCBD5E1)),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildLiveKpiCard(
-                        icon: Icons.people_alt_rounded,
-                        title: 'الحالات النشطة',
-                        value: '$activeClientsCount حالة',
-                        sub: 'إجمالي ${provider.clients.length} عميل',
-                        accent: const Color(0xFF0F766E),
-                        onTap: () => _openWindow('clients'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildLiveKpiCard(
-                        icon: Icons.medical_services_rounded,
-                        title: 'مستحقات التمريض',
-                        value: _fmtMoney(provider.totalUnpaidCaregiverDues),
-                        sub: '${provider.allNurseNames.length} ممرض/ة',
-                        accent: const Color(0xFFD97706),
-                        onTap: () => _openWindow('nurses'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildLiveKpiCard(
-                        icon: Icons.trending_up_rounded,
-                        title: 'الربح اليومي',
-                        value: _fmtMoney(provider.todayGrossProfit),
-                        sub: '${provider.todayEffectiveShifts.length} وردية اليوم',
-                        accent: const Color(0xFF059669),
-                        onTap: () => _openWindow('daily_profit'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildLiveKpiCard(
-                        icon: Icons.pie_chart_rounded,
-                        title: 'ربح التوزيع (23)',
-                        value: _fmtMoney(provider.totalDistributableTreasuryCash),
-                        sub: 'تقفيل وسلف الشركاء',
-                        accent: const Color(0xFF6D28D9),
-                        onTap: () => _openWindow('profit'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildLiveKpiCard(
-                        icon: Icons.radar_rounded,
-                        title: 'رادار الحالات',
-                        value: radarAlerts > 0 ? '$radarAlerts إنذار!' : 'آمن 100% ✓',
-                        sub: radarAlerts > 0 ? 'اضغط للمراجعة الفورية' : 'مراقبة نشطة لحظياً',
-                        accent: radarAlerts > 0 ? const Color(0xFFDC2626) : const Color(0xFF047857),
-                        highlight: radarAlerts > 0,
-                        onTap: () => _openWindow('radar'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Quick Window Actions Toolbar
-                Row(
-                  children: [
                     ElevatedButton.icon(
                       onPressed: () {
                         showDialog(
@@ -585,89 +572,83 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF00A87E),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      icon: const Icon(Icons.bolt_rounded, size: 15),
-                      label: const Text('حركة سريعة (تحصيل/صرف/سلفة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800)),
+                      icon: const Icon(Icons.bolt_rounded, size: 14),
+                      label: const Text('حركة سريعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
                     OutlinedButton.icon(
                       onPressed: () => _openWindow('shifts'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF0F766E),
                         side: const BorderSide(color: Color(0xFF0F766E)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.edit_calendar_rounded, size: 14),
-                      label: const Text('دفتر الورديات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                      label: const Text('الورديات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
-                    const SizedBox(width: 6),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        await provider.forcePullOverwriteLocalFromCloud();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('تم سحب أحدث نسخة من السحابة وتحديث كل النوافذ ✓', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                              backgroundColor: Color(0xFF059669),
-                            ),
-                          );
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF1D4ED8),
-                        side: const BorderSide(color: Color(0xFF93C5FD)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    const SizedBox(width: 5),
+                    Tooltip(
+                      message: 'سحب أحدث نسخة من السحابة',
+                      child: IconButton(
+                        onPressed: () async {
+                          await provider.forcePullOverwriteLocalFromCloud();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم سحب أحدث نسخة من السحابة وتحديث كل النوافذ ✓', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                backgroundColor: Color(0xFF059669),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.cloud_download_rounded, size: 18, color: Color(0xFF1D4ED8)),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                       ),
-                      icon: const Icon(Icons.cloud_download_rounded, size: 14),
-                      label: const Text('سحب السحابة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: _tileWindows,
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF334155),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        minimumSize: Size.zero,
+                    Tooltip(
+                      message: 'رصّ النوافذ المفتوحة جنب بعض (مقارنة شباكين)',
+                      child: IconButton(
+                        onPressed: _tileWindows,
+                        icon: const Icon(Icons.grid_view_rounded, size: 18, color: Color(0xFF334155)),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                       ),
-                      icon: const Icon(Icons.grid_view_rounded, size: 15),
-                      label: const Text('رصّ جنب بعض', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
-                    TextButton.icon(
-                      onPressed: _cascadeWindows,
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF334155),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        minimumSize: Size.zero,
+                    Tooltip(
+                      message: 'ترتيب متدرج عائم',
+                      child: IconButton(
+                        onPressed: _cascadeWindows,
+                        icon: const Icon(Icons.layers_rounded, size: 18, color: Color(0xFF334155)),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                       ),
-                      icon: const Icon(Icons.layers_rounded, size: 15),
-                      label: const Text('ترتيب متدرج', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
-                    if (_windows.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: () => setState(() => _windows.clear()),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          minimumSize: Size.zero,
-                        ),
-                        icon: const Icon(Icons.close_fullscreen_rounded, size: 15),
-                        label: const Text('إغلاق الكل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                    Tooltip(
+                      message: 'إخفاء شريط الكروت لتكبير مساحة العمل 100%',
+                      child: IconButton(
+                        onPressed: () => setState(() => _hideKpiBar = true),
+                        icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: Color(0xFF475569)),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                       ),
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
 
           // 2. MULTI-WINDOW DESKTOP CANVAS
           Expanded(
@@ -865,6 +846,28 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (_hideKpiBar) ...[
+                  InkWell(
+                    onTap: () => setState(() => _hideKpiBar = false),
+                    borderRadius: BorderRadius.circular(7),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1D4ED8),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.bar_chart_rounded, size: 13, color: Colors.white),
+                          SizedBox(width: 4),
+                          Text('إظهار الكروت', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Text(
                   '${_windows.length} شباك مفتوح',
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white70),
@@ -877,65 +880,45 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     );
   }
 
-  Widget _buildLiveKpiCard({
+  Widget _buildCompactKpiPill({
     required IconData icon,
     required String title,
     required String value,
-    required String sub,
     required Color accent,
     required VoidCallback onTap,
     bool highlight = false,
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: highlight ? const Color(0xFFFEF2F2) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: highlight ? const Color(0xFFEF4444) : accent.withValues(alpha: 0.25),
-            width: highlight ? 1.5 : 1,
+            color: highlight ? const Color(0xFFEF4444) : accent.withValues(alpha: 0.28),
+            width: highlight ? 1.4 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
+            Icon(icon, size: 15, color: accent),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 15, color: accent),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
-                  ),
+                Text(
+                  title,
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.grey.shade600, height: 1.1),
                 ),
-                Icon(Icons.open_in_new_rounded, size: 12, color: accent.withValues(alpha: 0.7)),
+                Text(
+                  value,
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: accent, height: 1.2),
+                ),
               ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900, color: accent),
-            ),
-            Text(
-              sub,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
             ),
           ],
         ),
@@ -949,10 +932,13 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     _DesktopWindow w, {
     required bool isActive,
   }) {
-    final double left = w.maximized ? 6 : w.x;
-    final double top = w.maximized ? 6 : w.y;
-    final double width = w.maximized ? (_canvasSize.width - 12).clamp(360.0, 4000.0) : w.width;
-    final double height = w.maximized ? (_canvasSize.height - 12).clamp(320.0, 3000.0) : w.height;
+    // Maximized windows fill 100% of the canvas edge-to-edge with zero wasted padding!
+    final double left = w.maximized ? 0 : w.x;
+    final double top = w.maximized ? 0 : w.y;
+    final double width = w.maximized ? _canvasSize.width.clamp(360.0, 4000.0) : w.width;
+    final double height = w.maximized ? _canvasSize.height.clamp(300.0, 3000.0) : w.height;
+    final double radius = w.maximized ? 0.0 : 14.0;
+    final double titleBarH = w.maximized ? 34.0 : 38.0;
 
     return Positioned(
       key: ValueKey('win_${w.id}'),
@@ -966,18 +952,20 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
           if (!isActive) _focusWindow(w.id);
         },
         child: Material(
-          elevation: isActive ? 14 : 4,
+          elevation: w.maximized ? 0 : (isActive ? 14 : 4),
           shadowColor: Colors.black.withValues(alpha: isActive ? 0.28 : 0.14),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(radius),
           clipBehavior: Clip.antiAlias,
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isActive ? w.accent : const Color(0xFFCBD5E1),
-                width: isActive ? 1.8 : 1,
-              ),
+              borderRadius: BorderRadius.circular(radius),
+              border: w.maximized
+                  ? null
+                  : Border.all(
+                      color: isActive ? w.accent : const Color(0xFFCBD5E1),
+                      width: isActive ? 1.8 : 1,
+                    ),
             ),
             child: Column(
               children: [
@@ -995,7 +983,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                     });
                   },
                   child: Container(
-                    height: 40,
+                    height: titleBarH,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -1008,7 +996,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                     ),
                     child: Row(
                       children: [
-                        Icon(w.icon, size: 16, color: Colors.white),
+                        Icon(w.icon, size: 15, color: Colors.white),
                         const SizedBox(width: 7),
                         Expanded(
                           child: Row(
@@ -1018,7 +1006,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                   w.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -1036,11 +1024,20 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                             ],
                           ),
                         ),
-                        _winCtrlBtn(Icons.remove_rounded, 'تصغير', () => _toggleMinimize(w.id)),
+                        _winCtrlBtn(
+                          _hideKpiBar ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                          _hideKpiBar ? 'إظهار شريط الكروت العلوي' : 'ملء الشاشة الكامل (إخفاء الكروت مؤقتاً)',
+                          () => setState(() {
+                            w.maximized = true;
+                            _hideKpiBar = !_hideKpiBar;
+                          }),
+                        ),
+                        const SizedBox(width: 4),
+                        _winCtrlBtn(Icons.remove_rounded, 'تصغير للشريط', () => _toggleMinimize(w.id)),
                         const SizedBox(width: 4),
                         _winCtrlBtn(
                           w.maximized ? Icons.filter_none_rounded : Icons.crop_square_rounded,
-                          w.maximized ? 'استعادة الحجم' : 'تكبير الشباك',
+                          w.maximized ? 'تصغير لشباك عائم (للمقارنة جنب شباك تاني)' : 'تكبير الشباك ملء الشاشة',
                           () => _toggleMaximize(w.id),
                         ),
                         const SizedBox(width: 4),
@@ -1055,7 +1052,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   child: Stack(
                     children: [
                       MediaQuery(
-                        data: MediaQuery.of(context).copyWith(size: Size(width, (height - 40).clamp(200.0, 3000.0))),
+                        data: MediaQuery.of(context).copyWith(size: Size(width, (height - titleBarH).clamp(200.0, 3000.0))),
                         child: _buildWindowContent(context, provider, w),
                       ),
                       if (!w.maximized)
@@ -1146,7 +1143,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
       case 'radar':
         return _buildRadarWindow(context, provider);
       case 'shifts':
-        return _NestedWindowScreen(child: ShiftDistributionScreen(initialClientId: w.entityId));
+        return _NestedWindowScreen(child: ShiftDistributionScreen(initialClientId: w.entityId, embedded: true));
       case 'nurse_accounts_full':
         return const _NestedWindowScreen(child: NurseAccountsScreen());
       case 'clients_full':
