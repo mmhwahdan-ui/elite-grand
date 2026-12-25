@@ -312,11 +312,20 @@
       }
     });
 
-    // Single fast Service Worker (no conflict with Flutter's deprecated SW)
+    // Single fast Service Worker with automatic seamless reload when a new version activates
     if ('serviceWorker' in navigator) {
+      var _swReloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function() {
+        if (_swReloading) return;
+        _swReloading = true;
+        window.location.reload();
+      });
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function(reg) {
           console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
+          window.addEventListener('focus', function() {
+            reg.update().catch(function() {});
+          });
         }).catch(function(err) {
           console.warn('[PWA] ServiceWorker registration failed:', err);
         });

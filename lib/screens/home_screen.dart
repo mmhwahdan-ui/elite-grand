@@ -47,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _dismissedNotifBanner = false;
   bool _windowsMode = true;
   bool _showDesktopSidebarInWindowsMode = false;
+  bool _hasFullScreenWindow = false;
   final DesktopWindowsController _windowsController = DesktopWindowsController();
 
   @override
@@ -76,6 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 850;
     final isDesktopWindowsActive = !isMobile && screenWidth >= 900 && _windowsMode;
+    final hideChromeForFullScreenWindow = isDesktopWindowsActive && _hasFullScreenWindow;
 
     // Lazy active screen builder: renders ONLY the currently visible tab
     // instead of building/rebuilding all 9 heavy screens simultaneously on every tap!
@@ -130,7 +132,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         key: _scaffoldKey,
         drawer: isMobile ? Drawer(backgroundColor: const Color(0xFF0F1E36), child: _buildSidebarContent(context, provider, isDrawer: true)) : null,
-        appBar: AppBar(
+        appBar: hideChromeForFullScreenWindow
+            ? null
+            : AppBar(
           titleSpacing: isMobile ? 8 : 16,
           leading: isMobile
               ? IconButton(
@@ -695,8 +699,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         body: Row(
           children: [
-            // 1. Right Sidebar on Desktop (collapsed by default in Windows mode for 100% full-screen width!)
-            if (!isMobile && (!isDesktopWindowsActive || _showDesktopSidebarInWindowsMode))
+            // 1. Right Sidebar on Desktop (completely hidden when a full-screen window is active!)
+            if (!isMobile && !hideChromeForFullScreenWindow && (!isDesktopWindowsActive || _showDesktopSidebarInWindowsMode))
               Container(
                 width: 240,
                 decoration: const BoxDecoration(
@@ -710,7 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: Column(
                 children: [
-                  if (!_dismissedNotifBanner && SoundService.getNotificationPermission() == 'default')
+                  if (!hideChromeForFullScreenWindow && !_dismissedNotifBanner && SoundService.getNotificationPermission() == 'default')
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: const BoxDecoration(
@@ -758,13 +762,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                  if (provider.showThursdayBanner)
+                  if (!hideChromeForFullScreenWindow && provider.showThursdayBanner)
                     _buildThursdaySettlementBanner(context, provider),
                   Expanded(
                     child: isDesktopWindowsActive
                         ? DesktopWindowsWorkspace(
                             controller: _windowsController,
-                            onSwitchToClassic: () => setState(() => _windowsMode = false),
+                            onSwitchToClassic: () => setState(() {
+                              _windowsMode = false;
+                              _hasFullScreenWindow = false;
+                            }),
+                            onFullScreenWindowChanged: (active) {
+                              if (_hasFullScreenWindow != active && mounted) {
+                                setState(() => _hasFullScreenWindow = active);
+                              }
+                            },
                           )
                         : buildCurrentScreen(),
                   ),

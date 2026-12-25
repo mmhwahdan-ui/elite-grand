@@ -1,4 +1,4 @@
-const APP_CACHE = 'elite-grand-app-v51';
+const APP_CACHE = 'elite-grand-app-v52';
 const IMMUTABLE_CACHE = 'elite-grand-static-v1';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
