@@ -68586,7 +68586,7 @@ n=B.e.A(o.c)
 if(n.length!==0)r.D(0,n)}for(s=k.y,q=s.length,p=0;p<s.length;s.length===q||(0,A.L)(s),++p){n=B.e.A(s[p].e)
 if(n.length!==0&&n!=="\u0645\u0645\u0631\u0636 \u063a\u064a\u0631 \u0645\u062d\u062f\u062f")r.D(0,k.iI(n))}for(s=k.r,q=s.length,p=0;p<s.length;s.length===q||(0,A.L)(s),++p){m=s[p].ax
 n=B.e.A(m==null?"":m)
-if(n.length!==0&&n!=="\u063a\u064a\u0631 \u0645\u062d\u062f\u062f")r.D(0,k.iI(n))}for(s=k.z,q=s.length,p=0;p<s.length;s.length===q||(0,A.L)(s),++p){n=B.e.A(s[p].b)
+if(n.length!==0&&n!=="\u063a\u064a\u0631 \u0645\u062d\u062f\u062f"&&n!=="\u0645\u062a\u063a\u064a\u0631")r.D(0,k.iI(n))}for(s=k.z,q=s.length,p=0;p<s.length;s.length===q||(0,A.L)(s),++p){n=B.e.A(s[p].b)
 if(n.length!==0)r.D(0,k.iI(n))}l=A.w(r,r.$ti.c)
 B.b.dd(l,new A.anL())
 return k.ry=l},
@@ -74851,7 +74851,7 @@ case 1:return B.rb
 case 3:return B.Gi
 case 4:return B.GA
 case 0:default:return B.Gj}},
-a66(a,b){var s="\u0633\u062d\u0627\u0628\u064a \u0645\u062a\u0635\u0644"
+a66(a,b){var s="\u0633\u062d\u0627\u0628\u064a \u0645\u062a\u0635\u0644 \u2022 v57"
 if(b)return"\u0645\u0639\u0644\u0642 \u0644\u0644\u0645\u0632\u0627\u0645\u0646\u0629"
 switch(a.a){case 2:return s
 case 1:return"\u062c\u0627\u0631\u064a \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629..."

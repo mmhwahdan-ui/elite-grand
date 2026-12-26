@@ -4778,7 +4778,7 @@ class AppProvider extends ChangeNotifier {
     }
     for (var c in _clients) {
       final n = (c.nurseAssigned ?? '').trim();
-      if (n.isNotEmpty && n != 'غير محدد') {
+      if (n.isNotEmpty && n != 'غير محدد' && n != 'متغير') {
         set.add(getCanonicalNurseName(n));
       }
     }

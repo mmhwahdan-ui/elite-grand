@@ -1,4 +1,4 @@
-const APP_CACHE = 'elite-grand-app-v56';
+const APP_CACHE = 'elite-grand-app-v57';
 const IMMUTABLE_CACHE = 'elite-grand-static-v1';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
@@ -133,12 +133,15 @@ self.addEventListener('fetch', (event) => {
   //      so repeat opens boot in < 1 second without waiting to re-download 5+ MB!
   if (isAppBundleAsset(event, url)) {
     const forceNetwork = event.request.mode === 'navigate' && url.searchParams.has('v');
+    const bustUrl = new URL(event.request.url);
+    bustUrl.searchParams.set('_swv', APP_CACHE);
+    const freshFetch = () => fetch(bustUrl.toString(), { cache: 'no-store' });
 
     if (forceNetwork) {
       event.respondWith(
         caches.open(APP_CACHE).then(async (cache) => {
           try {
-            const netRes = await fetch(event.request);
+            const netRes = await freshFetch();
             if (netRes && netRes.status === 200) {
               cache.put('index.html', netRes.clone());
               cache.put('./', netRes.clone());
@@ -159,7 +162,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(APP_CACHE).then(async (cache) => {
         const cached = await cache.match(event.request, { ignoreSearch: true });
-        const networkPromise = fetch(event.request)
+        const networkPromise = freshFetch()
           .then((netRes) => {
             if (netRes && netRes.status === 200) {
               cache.put(event.request, netRes.clone());
