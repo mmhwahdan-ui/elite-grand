@@ -46,7 +46,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
 
     final filtered = caregivers.where((c) {
       final currentCase = provider.getCaregiverCurrentCase(c.name);
-      final isWorking = c.isCurrentlyWorking || currentCase != null;
+      final isWorking = !c.isBlocked && (c.isCurrentlyWorking || currentCase != null);
 
       // Separate Blocked Offices tab from Caregivers list so counts & lists stay crystal clean
       if (_selectedFilter == 'blocked_offices') {
@@ -113,7 +113,9 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     final notRecommendedCount = nonOfficeCaregivers.where((c) => !c.isRecommended && !c.isBlocked).length;
     final smokerCount = nonOfficeCaregivers.where((c) => c.isSmoker && !c.isBlocked).length;
     final nonSmokerCount = nonOfficeCaregivers.where((c) => !c.isSmoker && !c.isBlocked).length;
-    final workingCount = nonOfficeCaregivers.where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null).length;
+    final workingCount = nonOfficeCaregivers
+        .where((c) => !c.isBlocked && (c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null))
+        .length;
     final blockedCount = nonOfficeCaregivers.where((c) => c.isBlocked).length;
     final blockedOfficesCount = caregivers.where((c) => c.isBlockedOffice).length;
     final rosterCount = nonOfficeCaregivers
@@ -230,7 +232,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
           ],
         ),
         body: DraggableFabOverlay(
-          showButton: canManage && !isZezo,
+          showButton: isMobile && canManage && !isZezo,
           storageKey: 'caregivers',
           onPressed: () {
             showDialog(
@@ -468,21 +470,21 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               children: [
                                 _buildFilterChip('الكل ($totalCount)', 'all'),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('⭐ مرشح ($recommendedCount)', 'recommended', icon: Icons.star_rounded, activeColor: const Color(0xFFD97706)),
+                                _buildFilterChip('مرشح ($recommendedCount)', 'recommended', icon: Icons.star_rounded, activeColor: const Color(0xFFD97706)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('غير مرشح ($notRecommendedCount)', 'not_recommended', icon: Icons.star_border_rounded, activeColor: const Color(0xFF475569)),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('🚬 مدخن ($smokerCount)', 'smoker', icon: Icons.smoking_rooms_rounded, activeColor: const Color(0xFFB91C1C)),
+                                _buildFilterChip('مدخن ($smokerCount)', 'smoker', icon: Icons.smoking_rooms_rounded, activeColor: const Color(0xFFB91C1C)),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('🚭 غير مدخن ($nonSmokerCount)', 'non_smoker', icon: Icons.smoke_free_rounded, activeColor: const Color(0xFF047857)),
+                                _buildFilterChip('غير مدخن ($nonSmokerCount)', 'non_smoker', icon: Icons.smoke_free_rounded, activeColor: const Color(0xFF047857)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('متاحين ($availableCount)', 'available', icon: Icons.event_available, activeColor: Colors.blue),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('🚫 البلوك العام ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
+                                _buildFilterChip('البلوك العام ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('🏢 مكاتب محظورة ($blockedOfficesCount)', 'blocked_offices', icon: Icons.domain_disabled_rounded, activeColor: const Color(0xFF991B1B)),
+                                _buildFilterChip('مكاتب محظورة ($blockedOfficesCount)', 'blocked_offices', icon: Icons.domain_disabled_rounded, activeColor: const Color(0xFF991B1B)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('تمريض حكومي', 'gov_nurse', icon: Icons.local_hospital_outlined, activeColor: const Color(0xFF0369A1)),
                                 const SizedBox(width: 6),
@@ -674,9 +676,16 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                       borderRadius: BorderRadius.circular(6),
                                                       border: Border.all(color: const Color(0xFFF87171)),
                                                     ),
-                                                    child: const Text(
-                                                      '🚬 مدخن',
-                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF991B1B)),
+                                                    child: const Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.smoking_rooms_rounded, size: 12, color: Color(0xFF991B1B)),
+                                                        SizedBox(width: 3),
+                                                        Text(
+                                                          'مدخن',
+                                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF991B1B)),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 if (caregiver.effectiveAge != null)
@@ -1648,7 +1657,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
       avatar: icon != null
           ? Icon(
               icon,
-              size: 14,
+              size: 16,
               color: isSelected ? Colors.white : color,
             )
           : null,

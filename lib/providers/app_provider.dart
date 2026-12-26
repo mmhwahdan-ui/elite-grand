@@ -4254,14 +4254,27 @@ class AppProvider extends ChangeNotifier {
         }
         if (result.caregivers != null) {
           final remoteCgs = result.caregivers!.where((c) => !deletedSet.contains(c.id)).toList();
-          final cgMap = {for (var c in _caregivers) if (!deletedSet.contains(c.id)) c.id: c};
-          for (var c in remoteCgs) {
-            cgMap[c.id] = c;
+          if (!_hasPendingOfflineSync && remoteCgs.isNotEmpty) {
+            // Cloud is authoritative when no local edits are pending — purges any stale/merged ghost records from localStorage
+            _caregivers = List<CaregiverModel>.from(remoteCgs);
+          } else {
+            final cgMap = {for (var c in _caregivers) if (!deletedSet.contains(c.id)) c.id: c};
+            final remoteCodes = {
+              for (var c in remoteCgs)
+                if (c.code.trim().isNotEmpty) c.code.trim().toUpperCase(),
+            };
+            cgMap.removeWhere((id, c) =>
+                !remoteCgs.any((r) => r.id == id) &&
+                c.code.trim().isNotEmpty &&
+                remoteCodes.contains(c.code.trim().toUpperCase()));
+            for (var c in remoteCgs) {
+              cgMap[c.id] = c;
+            }
+            _caregivers = cgMap.values.toList();
           }
-          _caregivers = cgMap.values.toList();
           _syncCaregiverLocationsFromServiceDays();
           _invalidateDerivedCaches();
-    await storageService.saveCaregivers(_caregivers);
+          await storageService.saveCaregivers(_caregivers);
         }
         if (result.caseOffers != null) {
           final incomingOffers = result.caseOffers!.where((o) => !deletedSet.contains(o.id)).toList();
@@ -4598,8 +4611,8 @@ class AppProvider extends ChangeNotifier {
     return res;
   }
 
-  /// مطابقة ذكية بين أسماء وأكواد الممرضين (بسرعة O(1) عبر الكاش الداخلي)
-  /// تضمن ربط الاسم المختصر (مثل: "زينب") بالاسم الرباعي (مثل: "زينب محمد عبد الحميد احمد خير الله") أو الكود (مثل: CG-002)
+  /// مطابقة ذكية ودقيقة بين أسماء وأكواد الممرضين (بسرعة O(1) عبر الكاش الداخلي)
+  /// تمنع التطابق الخاطئ بالأسماء الشائعة (مثل "محمد" أو "آية") مع مئات الكوادر الأخرى أو البلوك العام
   bool isNurseNameMatch(String? a, String? b) {
     if (a == null || b == null) return false;
     final s1 = _normalizeArabic(a);
@@ -4613,7 +4626,7 @@ class AppProvider extends ChangeNotifier {
 
     bool result = false;
 
-    // 1. فحص سجلات مقدمي الخدمة المسجلين بقاعدة البيانات
+    // 1. تطابق تام عبر الكود أو اسم الدخول لنفس سجل الكادر
     for (var c in _caregivers) {
       final cName = _normalizeArabic(c.name);
       final cCode = _normalizeArabic(c.code);
@@ -4625,17 +4638,9 @@ class AppProvider extends ChangeNotifier {
         result = true;
         break;
       }
-
-      if (m1 || m2) {
-        final other = m1 ? s2 : s1;
-        if (cName.contains(other) || (other.length >= 3 && cName.startsWith(other))) {
-          result = true;
-          break;
-        }
-      }
     }
 
-    // 2. فحص حسابات المستخدمين التمريض
+    // 2. تطابق تام عبر حساب مستخدم التمريض (اسم العرض ↔ اسم الدخول)
     if (!result) {
       for (var u in _users) {
         if (!u.isNurse) continue;
@@ -4647,28 +4652,51 @@ class AppProvider extends ChangeNotifier {
           result = true;
           break;
         }
-        if (m1 || m2) {
-          final other = m1 ? s2 : s1;
-          if (uName.contains(other) || (other.length >= 3 && uName.startsWith(other))) {
-            result = true;
-            break;
-          }
-        }
       }
     }
 
-    // 3. تطابق احتواء مباشر للكلمات المركبة (أكبر من حرفين)
-    if (!result && s1.length >= 3 && s2.length >= 3) {
-      if (s1.contains(s2) || s2.contains(s1)) result = true;
-    }
-
-    // 4. تطابق الاسم الأول إذا كان أحدهما اسماً مفرداً (مثل: "زينب")
+    // 3. تطابق ذكي وآمن بالبادئة (بداية الاسم فقط — بدون contains العشوائي)
     if (!result) {
-      final w1 = s1.split(' ');
-      final w2 = s2.split(' ');
+      final w1 = s1.split(' ').where((w) => w.isNotEmpty).toList();
+      final w2 = s2.split(' ').where((w) => w.isNotEmpty).toList();
       if (w1.isNotEmpty && w2.isNotEmpty) {
-        if (w1.first == w2.first && w1.first.length >= 3) {
-          if (w1.length == 1 || w2.length == 1) result = true;
+        final shorter = w1.length <= w2.length ? w1 : w2;
+        final longer = w1.length <= w2.length ? w2 : w1;
+
+        if (shorter.length >= 2 && longer.length > shorter.length) {
+          // تطابق اسم ثنائي/ثلاثي في بداية الاسم الكامل (مثلاً "شام عصمت" مع "شام عصمت عبدالمنعم شحاته")
+          bool allLeadingMatch = true;
+          for (int i = 0; i < shorter.length; i++) {
+            if (longer[i] != shorter[i]) {
+              allLeadingMatch = false;
+              break;
+            }
+          }
+          if (allLeadingMatch) result = true;
+        } else if (shorter.length == 1 && longer.length > 1 && shorter.first.length >= 3 && longer.first == shorter.first) {
+          // اسم مفرد (مثل "شام" أو "محمود"): لا نربطه بالأسماء المركبة إلا إذا لم يوجد كادر بنفس الاسم المفرد تماماً
+          final shortWord = shorter.first;
+          final longStr = longer.join(' ');
+          final hasExactSingleCaregiver = _caregivers.any((c) => _normalizeArabic(c.name) == shortWord);
+          if (!hasExactSingleCaregiver) {
+            final longCgList = _caregivers.where((c) => _normalizeArabic(c.name) == longStr).toList();
+            if (longCgList.isNotEmpty) {
+              final target = longCgList.first;
+              if (!target.isBlocked && !target.isBlockedOffice) {
+                final sameFirstActive = _caregivers.where((c) {
+                  if (c.isBlocked || c.isBlockedOffice) return false;
+                  final cw = _normalizeArabic(c.name).split(' ');
+                  return cw.isNotEmpty && cw.first == shortWord;
+                }).toList();
+                if (sameFirstActive.length == 1) {
+                  result = true;
+                } else if (target.hasWorkedWithUs || target.hasLoginAccount) {
+                  // إذا تكرر الاسم الأول بين عدة كوادر، نربط فقط بالكادر الذي له تعامل فعلي أو حساب مسجل معنا
+                  result = true;
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -6828,6 +6856,19 @@ class AppProvider extends ChangeNotifier {
     final clean = caregiverName.trim();
     if (clean.isEmpty) return null;
 
+    // إذا كان الكادر محظوراً أو مكتباً محظوراً فلا يُحسب ضمن العاملين بحالات حالياً
+    final normClean = _normalizeArabic(clean);
+    CaregiverModel? exactRegistered;
+    for (final c in _caregivers) {
+      if (_normalizeArabic(c.name) == normClean) {
+        exactRegistered = c;
+        break;
+      }
+    }
+    if (exactRegistered != null && (exactRegistered.isBlocked || exactRegistered.isBlockedOffice)) {
+      return null;
+    }
+
     // 1. أولاً نبحث في العملاء النشطين (active أو ready_to_start)
     for (var client in _clients) {
       if ((client.status == 'active' || client.status == 'ready_to_start') &&
@@ -6849,8 +6890,10 @@ class AppProvider extends ChangeNotifier {
     }
 
     // 3. التحقق من السجل المحفوظ في ملف مقدم الخدمة
-    final registered = findCaregiverByName(caregiverName);
+    final registered = exactRegistered ?? findCaregiverByName(caregiverName);
     if (registered != null &&
+        !registered.isBlocked &&
+        !registered.isBlockedOffice &&
         registered.isCurrentlyWorking &&
         registered.currentClientName != null &&
         registered.currentClientName!.trim().isNotEmpty) {
