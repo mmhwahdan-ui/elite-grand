@@ -44,7 +44,9 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
   late TextEditingController _loginUsernameController;
   late TextEditingController _loginPasswordController;
 
-  String _shiftPreference = 'both'; // 'hours12', 'hours24', 'both'
+  String _shiftPreference = 'both';
+  String _gender = 'female';
+  bool _acceptsQuickVisits = false; // 'hours12', 'hours24', 'both'
   double _rating = 5.0;
   bool _isBlocked = false;
   bool _isBlockedOffice = false;
@@ -105,6 +107,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
 
     if (c != null) {
       _shiftPreference = c.shiftPreference;
+      _gender = c.effectiveGender;
+      _acceptsQuickVisits = c.effectiveAcceptsQuickVisits;
       _rating = c.rating;
       _isBlocked = c.isBlocked;
       _isBlockedOffice = c.isBlockedOffice;
@@ -305,6 +309,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             weight: weight,
             height: height,
             shiftPreference: _shiftPreference,
+            gender: _gender,
+            acceptsQuickVisits: _acceptsQuickVisits,
             dailyPrice: dailyPrice,
             rating: _rating,
             isRecommended: _isRecommended,
@@ -349,6 +355,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             weight: weight,
             height: height,
             shiftPreference: _shiftPreference,
+            gender: _gender,
+            acceptsQuickVisits: _acceptsQuickVisits,
             dailyPrice: dailyPrice,
             rating: _rating,
             isRecommended: _isRecommended,
@@ -393,6 +401,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
           weight: weight,
           height: height,
           shiftPreference: _shiftPreference,
+          gender: _gender,
+          acceptsQuickVisits: _acceptsQuickVisits,
           dailyPrice: dailyPrice,
           rating: _rating,
           isRecommended: _isRecommended,
@@ -728,6 +738,41 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                               value: _isSmoker,
                               activeThumbColor: const Color(0xFFDC2626),
                               onChanged: (v) => setState(() => _isSmoker = v),
+                            ),
+                            const Divider(height: 8),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              title: const Text('⚡ يقبل زيارات سريعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900)),
+                              subtitle: const Text('كانيولا، حقن، غيار جروح، متابعة منزلية سريعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                              value: _acceptsQuickVisits,
+                              activeThumbColor: const Color(0xFF0284C7),
+                              onChanged: (v) => setState(() => _acceptsQuickVisits = v),
+                            ),
+                            const Divider(height: 8),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  const Text('النوع:', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900)),
+                                  const SizedBox(width: 12),
+                                  ChoiceChip(
+                                    label: const Text('بنات (أنثى)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                                    selected: _gender == 'female',
+                                    selectedColor: const Color(0xFFDB2777),
+                                    labelStyle: TextStyle(color: _gender == 'female' ? Colors.white : Colors.grey.shade800),
+                                    onSelected: (_) => setState(() => _gender = 'female'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ChoiceChip(
+                                    label: const Text('ولاد (ذكر)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                                    selected: _gender == 'male',
+                                    selectedColor: const Color(0xFF1D4ED8),
+                                    labelStyle: TextStyle(color: _gender == 'male' ? Colors.white : Colors.grey.shade800),
+                                    onSelected: (_) => setState(() => _gender = 'male'),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),

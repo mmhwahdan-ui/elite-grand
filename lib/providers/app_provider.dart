@@ -1294,11 +1294,18 @@ class AppProvider extends ChangeNotifier {
     }
 
     // Restore persisted cloud timestamp when local data is already cached so repeat opens
-    // skip downloading ~120 KB if nothing changed on Firebase (30-byte check only!)
+    // skip downloading ~120 KB if nothing changed on Firebase (30-byte check only!).
+    // On schema upgrades (v58: gender, normalized specialties, ghost-record purge), force one clean cloud pull!
+    const String currentCaregiversSchemaVer = 'v58';
+    final bool needsSchemaRefresh =
+        storageService.prefs.getString('elite_caregivers_schema_ver') != currentCaregiversSchemaVer;
     cloudSyncService.onRemoteTimestampUpdated = (ts) {
       storageService.saveLastRemoteTimestamp(ts);
+      if (needsSchemaRefresh) {
+        storageService.prefs.setString('elite_caregivers_schema_ver', currentCaregiversSchemaVer);
+      }
     };
-    if (_clients.isNotEmpty || _caregivers.isNotEmpty) {
+    if (!needsSchemaRefresh && (_clients.isNotEmpty || _caregivers.isNotEmpty)) {
       cloudSyncService.setInitialRemoteTimestamp(storageService.loadLastRemoteTimestamp());
     }
 

@@ -8,6 +8,7 @@ import '../widgets/add_edit_caregiver_dialog.dart';
 import '../widgets/caregiver_detail_dialog.dart';
 import '../widgets/nurse_account_dialog.dart';
 import '../widgets/management_instructions_dialog.dart';
+import '../widgets/whatsapp_case_dispatch_dialog.dart';
 import '../widgets/draggable_floating_button.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
@@ -25,8 +26,64 @@ class CaregiversScreen extends StatefulWidget {
 
 class _CaregiversScreenState extends State<CaregiversScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'all'; // all, working, available, blocked, 12h, 24h
+  // Section mode: 'active_pool' (الكوادر), 'blocked' (البلوك العام), 'blocked_offices' (مكاتب محظورة)
+  String _sectionMode = 'active_pool';
+  // Multi-level cascading smart filters (combinable together!)
+  String _genderFilter = 'all'; // 'all' | 'female' | 'male'
+  String _specialtyFilter = 'all'; // 'all' | 'priv_nurse' | 'gov_nurse' | 'sitter' | 'other'
+  String _shiftFilter = 'all'; // 'all' | '12h' | '24h' | 'quick_visits'
+  String _smokerFilter = 'all'; // 'all' | 'non_smoker' | 'smoker'
+  String _recommendFilter = 'all'; // 'all' | 'recommended' | 'not_recommended'
+  String _availabilityFilter = 'all'; // 'all' | 'available' | 'working'
+  String _workTagFilter = 'all'; // 'all' | 'roster' | 'relief' | 'self_reg'
+  bool _filtersExpanded = true;
   bool? _compactViewOverride; // null = auto (compact on mobile, detailed on desktop)
+
+  bool get _hasAnySubFilter =>
+      _genderFilter != 'all' ||
+      _specialtyFilter != 'all' ||
+      _shiftFilter != 'all' ||
+      _smokerFilter != 'all' ||
+      _recommendFilter != 'all' ||
+      _availabilityFilter != 'all' ||
+      _workTagFilter != 'all' ||
+      _searchController.text.trim().isNotEmpty;
+
+  void _resetAllSubFilters() {
+    setState(() {
+      _genderFilter = 'all';
+      _specialtyFilter = 'all';
+      _shiftFilter = 'all';
+      _smokerFilter = 'all';
+      _recommendFilter = 'all';
+      _availabilityFilter = 'all';
+      _workTagFilter = 'all';
+      _searchController.clear();
+    });
+  }
+
+  String _buildActiveFilterSummary() {
+    final parts = <String>[];
+    if (_genderFilter == 'female') parts.add('بنات');
+    if (_genderFilter == 'male') parts.add('ولاد');
+    if (_specialtyFilter == 'priv_nurse') parts.add('تمريض خاص');
+    if (_specialtyFilter == 'gov_nurse') parts.add('تمريض حكومي');
+    if (_specialtyFilter == 'sitter') parts.add('جليس / جليسة');
+    if (_specialtyFilter == 'other') parts.add('أخرى');
+    if (_shiftFilter == '12h') parts.add('شفت 12 ساعة');
+    if (_shiftFilter == '24h') parts.add('إقامة 24 ساعة');
+    if (_shiftFilter == 'quick_visits') parts.add('زيارات سريعة');
+    if (_smokerFilter == 'non_smoker') parts.add('غير مدخن');
+    if (_smokerFilter == 'smoker') parts.add('مدخن');
+    if (_recommendFilter == 'recommended') parts.add('مرشح');
+    if (_recommendFilter == 'not_recommended') parts.add('غير مرشح');
+    if (_availabilityFilter == 'available') parts.add('متاحين');
+    if (_availabilityFilter == 'working') parts.add('يعملون الآن');
+    if (_workTagFilter == 'roster') parts.add('روستر');
+    if (_workTagFilter == 'relief') parts.add('سد إجازة');
+    if (_workTagFilter == 'self_reg') parts.add('تسجيل ذاتي');
+    return parts.join(' ← ');
+  }
 
   @override
   void dispose() {
@@ -34,95 +91,128 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     super.dispose();
   }
 
+  bool _matchesSearch(CaregiverModel c, String searchQuery, String? currentCase) {
+    if (searchQuery.isEmpty) return true;
+    final normQueryPhone = CaregiverModel.normalizeEgyptianPhone(searchQuery);
+    final matchName = c.name.toLowerCase().contains(searchQuery);
+    final matchCode = c.code.toLowerCase().contains(searchQuery);
+    final matchPhone = c.phone.contains(searchQuery) ||
+        (normQueryPhone.length >= 6 && c.phone.contains(normQueryPhone));
+    final matchNationalId = c.nationalId.contains(searchQuery);
+    final matchArea = c.residenceArea.toLowerCase().contains(searchQuery) || c.address.toLowerCase().contains(searchQuery);
+    final matchQual = c.qualification.toLowerCase().contains(searchQuery) ||
+        c.workSystem.toLowerCase().contains(searchQuery) ||
+        c.educationLevel.toLowerCase().contains(searchQuery);
+    final matchBlock = (c.blockReason ?? '').toLowerCase().contains(searchQuery);
+    final matchNotes = (c.notes ?? '').toLowerCase().contains(searchQuery) ||
+        (c.recommendationNote ?? '').toLowerCase().contains(searchQuery);
+    final matchCase = (currentCase ?? '').toLowerCase().contains(searchQuery);
+    return matchName || matchCode || matchPhone || matchNationalId || matchArea || matchQual || matchBlock || matchNotes || matchCase;
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final canManage = provider.canManageCaregivers;
     final isZezo = provider.currentUser?.username == 'zezo';
+    final canDispatchWhatsApp = canManage || isZezo || provider.isAdmin;
     final caregivers = provider.caregivers;
-
-    // Filter calculations
     final searchQuery = _searchController.text.trim().toLowerCase();
 
-    final filtered = caregivers.where((c) {
-      final currentCase = provider.getCaregiverCurrentCase(c.name);
-      final isWorking = !c.isBlocked && (c.isCurrentlyWorking || currentCase != null);
+    // Base partitions
+    final nonOfficeCaregivers = caregivers.where((c) => !c.isBlockedOffice).toList();
+    final activePool = nonOfficeCaregivers.where((c) => !c.isBlocked).toList();
+    final blockedList = nonOfficeCaregivers.where((c) => c.isBlocked).toList();
+    final blockedOfficesList = caregivers.where((c) => c.isBlockedOffice).toList();
 
-      // Separate Blocked Offices tab from Caregivers list so counts & lists stay crystal clean
-      if (_selectedFilter == 'blocked_offices') {
-        if (!c.isBlockedOffice) return false;
-      } else {
-        if (c.isBlockedOffice) return false;
-      }
+    // Global KPI stats
+    final totalCount = nonOfficeCaregivers.length;
+    final workingCount = activePool
+        .where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null)
+        .length;
+    final availableCount = activePool.length - workingCount;
+    final blockedCount = blockedList.length;
+    final blockedOfficesCount = blockedOfficesList.length;
 
-      // Filter by status / recommendation / smoker / specialty / shift
-      if (_selectedFilter == 'recommended' && (!c.isRecommended || c.isBlocked)) return false;
-      if (_selectedFilter == 'not_recommended' && (c.isRecommended || c.isBlocked)) return false;
-      if (_selectedFilter == 'smoker' && (!c.isSmoker || c.isBlocked)) return false;
-      if (_selectedFilter == 'non_smoker' && (c.isSmoker || c.isBlocked)) return false;
-      if (_selectedFilter == 'working' && !isWorking) return false;
-      if (_selectedFilter == 'available' && (isWorking || c.isBlocked)) return false;
-      if (_selectedFilter == 'blocked' && !c.isBlocked) return false;
-      if (_selectedFilter == 'self_reg' && c.createdBy != 'self_registration') return false;
-      if (_selectedFilter == '12h' && (c.isBlocked || (c.shiftPreference != 'hours12' && c.shiftPreference != 'both'))) return false;
-      if (_selectedFilter == '24h' && (c.isBlocked || (c.shiftPreference != 'hours24' && c.shiftPreference != 'both'))) return false;
-      if (_selectedFilter == 'gov_nurse') {
-        final q = c.qualification;
-        if (c.isBlocked || !(q.contains('حكوم') || q.contains('ت ح') || q.contains('ت-ح') || q.contains('تمريض ح') || q.contains('مزاول') || q.contains('امتياز'))) return false;
-      }
-      if (_selectedFilter == 'priv_nurse') {
-        final q = c.qualification;
-        if (c.isBlocked || !(q.contains('خاص') || q.contains('ت خ') || q.contains('ت-خ') || q.contains('تمريض خ'))) return false;
-      }
-      if (_selectedFilter == 'sitter') {
-        final q = c.qualification;
-        if (c.isBlocked || !(q.contains('جليس') || q.startsWith('ج ') || q.startsWith('ج-'))) return false;
-      }
-      if (_selectedFilter == 'relief') {
-        final ws = '${c.workSystem} ${c.notes ?? ''}';
-        if (c.isBlocked || !(ws.contains('سد') || ws.contains('اجاز') || ws.contains('إجاز') || ws.contains('دروب'))) return false;
-      }
-      if (_selectedFilter == 'roster') {
-        final ws = '${c.workSystem} ${c.qualification} ${c.notes ?? ''}';
-        if (c.isBlocked || !ws.contains('روستر')) return false;
-      }
-
-      // Search query (matches name, code, phone, NID, area, qualification, workSystem, education, blockReason, notes)
-      if (searchQuery.isNotEmpty) {
-        final normQueryPhone = CaregiverModel.normalizeEgyptianPhone(searchQuery);
-        final matchName = c.name.toLowerCase().contains(searchQuery);
-        final matchCode = c.code.toLowerCase().contains(searchQuery);
-        final matchPhone = c.phone.contains(searchQuery) ||
-            (normQueryPhone.length >= 6 && c.phone.contains(normQueryPhone));
-        final matchNationalId = c.nationalId.contains(searchQuery);
-        final matchArea = c.residenceArea.toLowerCase().contains(searchQuery) || c.address.toLowerCase().contains(searchQuery);
-        final matchQual = c.qualification.toLowerCase().contains(searchQuery) || c.workSystem.toLowerCase().contains(searchQuery) || c.educationLevel.toLowerCase().contains(searchQuery);
-        final matchBlock = (c.blockReason ?? '').toLowerCase().contains(searchQuery);
-        final matchNotes = (c.notes ?? '').toLowerCase().contains(searchQuery) || (c.recommendationNote ?? '').toLowerCase().contains(searchQuery);
-        final matchCase = (currentCase ?? '').toLowerCase().contains(searchQuery);
-        return matchName || matchCode || matchPhone || matchNationalId || matchArea || matchQual || matchBlock || matchNotes || matchCase;
-      }
-
+    // Cascading Level 1: Gender (computed on activePool)
+    final femaleCount = activePool.where((c) => c.isFemale).length;
+    final maleCount = activePool.where((c) => c.isMale).length;
+    final afterGender = activePool.where((c) {
+      if (_genderFilter == 'female') return c.isFemale;
+      if (_genderFilter == 'male') return c.isMale;
       return true;
     }).toList();
 
-    // Stats
-    final nonOfficeCaregivers = caregivers.where((c) => !c.isBlockedOffice).toList();
-    final totalCount = nonOfficeCaregivers.length;
-    final recommendedCount = nonOfficeCaregivers.where((c) => c.isRecommended && !c.isBlocked).length;
-    final notRecommendedCount = nonOfficeCaregivers.where((c) => !c.isRecommended && !c.isBlocked).length;
-    final smokerCount = nonOfficeCaregivers.where((c) => c.isSmoker && !c.isBlocked).length;
-    final nonSmokerCount = nonOfficeCaregivers.where((c) => !c.isSmoker && !c.isBlocked).length;
-    final workingCount = nonOfficeCaregivers
-        .where((c) => !c.isBlocked && (c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null))
+    // Cascading Level 2: Specialty (computed inside selected gender)
+    final privNurseCount = afterGender.where((c) => c.specialtyCategory == 'priv_nurse').length;
+    final govNurseCount = afterGender.where((c) => c.specialtyCategory == 'gov_nurse').length;
+    final sitterCount = afterGender.where((c) => c.specialtyCategory == 'sitter').length;
+    final otherSpecCount = afterGender.where((c) => c.specialtyCategory == 'other').length;
+    final afterSpecialty = afterGender.where((c) {
+      if (_specialtyFilter == 'all') return true;
+      return c.specialtyCategory == _specialtyFilter;
+    }).toList();
+
+    // Cascading Level 3: Shift system (computed inside selected gender + specialty)
+    final shift12Count = afterSpecialty.where((c) => c.supports12h).length;
+    final shift24Count = afterSpecialty.where((c) => c.supports24h).length;
+    final quickVisitsCount = afterSpecialty.where((c) => c.effectiveAcceptsQuickVisits).length;
+    final afterShift = afterSpecialty.where((c) {
+      if (_shiftFilter == '12h') return c.supports12h;
+      if (_shiftFilter == '24h') return c.supports24h;
+      if (_shiftFilter == 'quick_visits') return c.effectiveAcceptsQuickVisits;
+      return true;
+    }).toList();
+
+    // Cascading Level 4: Smoking + Recommendation + Availability + Work tags (computed inside Levels 1-3)
+    final nonSmokerCount = afterShift.where((c) => !c.isSmoker).length;
+    final smokerCount = afterShift.where((c) => c.isSmoker).length;
+    final afterSmoker = afterShift.where((c) {
+      if (_smokerFilter == 'non_smoker') return !c.isSmoker;
+      if (_smokerFilter == 'smoker') return c.isSmoker;
+      return true;
+    }).toList();
+
+    final recommendedCount = afterSmoker.where((c) => c.isRecommended).length;
+    final notRecommendedCount = afterSmoker.where((c) => !c.isRecommended).length;
+    final availInSliceCount = afterSmoker
+        .where((c) => !(c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null))
         .length;
-    final blockedCount = nonOfficeCaregivers.where((c) => c.isBlocked).length;
-    final blockedOfficesCount = caregivers.where((c) => c.isBlockedOffice).length;
-    final rosterCount = nonOfficeCaregivers
-        .where((c) => !c.isBlocked && '${c.workSystem} ${c.qualification} ${c.notes ?? ''}'.contains('روستر'))
+    final workingInSliceCount = afterSmoker.length - availInSliceCount;
+    final rosterCount = afterSmoker
+        .where((c) => '${c.workSystem} ${c.qualification} ${c.notes ?? ''}'.contains('روستر'))
         .length;
-    final availableCount = nonOfficeCaregivers.where((c) => !c.isBlocked && !c.isCurrentlyWorking && provider.getCaregiverCurrentCase(c.name) == null).length;
-    final selfRegCount = nonOfficeCaregivers.where((c) => c.createdBy == 'self_registration').length;
+    final reliefCount = afterSmoker.where((c) {
+      final ws = '${c.workSystem} ${c.notes ?? ''}';
+      return ws.contains('سد') || ws.contains('اجاز') || ws.contains('إجاز') || ws.contains('دروب');
+    }).length;
+    final selfRegCount = afterSmoker.where((c) => c.createdBy == 'self_registration').length;
+
+    // Final filtered list according to section mode
+    final List<CaregiverModel> filtered;
+    if (_sectionMode == 'blocked') {
+      filtered = blockedList.where((c) => _matchesSearch(c, searchQuery, null)).toList();
+    } else if (_sectionMode == 'blocked_offices') {
+      filtered = blockedOfficesList.where((c) => _matchesSearch(c, searchQuery, null)).toList();
+    } else {
+      filtered = afterSmoker.where((c) {
+        final currentCase = provider.getCaregiverCurrentCase(c.name);
+        final isWorking = c.isCurrentlyWorking || currentCase != null;
+        if (_recommendFilter == 'recommended' && !c.isRecommended) return false;
+        if (_recommendFilter == 'not_recommended' && c.isRecommended) return false;
+        if (_availabilityFilter == 'available' && isWorking) return false;
+        if (_availabilityFilter == 'working' && !isWorking) return false;
+        if (_workTagFilter == 'roster') {
+          if (!'${c.workSystem} ${c.qualification} ${c.notes ?? ''}'.contains('روستر')) return false;
+        } else if (_workTagFilter == 'relief') {
+          final ws = '${c.workSystem} ${c.notes ?? ''}';
+          if (!(ws.contains('سد') || ws.contains('اجاز') || ws.contains('إجاز') || ws.contains('دروب'))) return false;
+        } else if (_workTagFilter == 'self_reg') {
+          if (c.createdBy != 'self_registration') return false;
+        }
+        return _matchesSearch(c, searchQuery, currentCase);
+      }).toList();
+    }
 
     final isMobile = MediaQuery.of(context).size.width < 700;
 
@@ -325,8 +415,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               count: totalCount,
                               icon: Icons.people_alt,
                               color: AppTheme.primary,
-                              isSelected: _selectedFilter == 'all',
-                              onTap: () => setState(() => _selectedFilter = 'all'),
+                              isSelected: _sectionMode == 'active_pool' && _availabilityFilter == 'all',
+                              onTap: () => setState(() {
+                                _sectionMode = 'active_pool';
+                                _availabilityFilter = 'all';
+                              }),
                             ),
                             const SizedBox(width: 8),
                             _buildStatCard(
@@ -334,8 +427,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               count: workingCount,
                               icon: Icons.check_circle_outline,
                               color: Colors.green,
-                              isSelected: _selectedFilter == 'working',
-                              onTap: () => setState(() => _selectedFilter = 'working'),
+                              isSelected: _sectionMode == 'active_pool' && _availabilityFilter == 'working',
+                              onTap: () => setState(() {
+                                _sectionMode = 'active_pool';
+                                _availabilityFilter = 'working';
+                              }),
                             ),
                             const SizedBox(width: 8),
                             _buildStatCard(
@@ -343,8 +439,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               count: availableCount,
                               icon: Icons.event_available,
                               color: Colors.blue,
-                              isSelected: _selectedFilter == 'available',
-                              onTap: () => setState(() => _selectedFilter = 'available'),
+                              isSelected: _sectionMode == 'active_pool' && _availabilityFilter == 'available',
+                              onTap: () => setState(() {
+                                _sectionMode = 'active_pool';
+                                _availabilityFilter = 'available';
+                              }),
                             ),
                             const SizedBox(width: 8),
                             _buildStatCard(
@@ -352,8 +451,8 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               count: blockedCount,
                               icon: Icons.block,
                               color: Colors.red,
-                              isSelected: _selectedFilter == 'blocked',
-                              onTap: () => setState(() => _selectedFilter = 'blocked'),
+                              isSelected: _sectionMode == 'blocked',
+                              onTap: () => setState(() => _sectionMode = 'blocked'),
                             ),
                           ],
                         ),
@@ -462,48 +561,334 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          // Filter Chips
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                _buildFilterChip('الكل ($totalCount)', 'all'),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('مرشح ($recommendedCount)', 'recommended', icon: Icons.star_rounded, activeColor: const Color(0xFFD97706)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('غير مرشح ($notRecommendedCount)', 'not_recommended', icon: Icons.star_border_rounded, activeColor: const Color(0xFF475569)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('مدخن ($smokerCount)', 'smoker', icon: Icons.smoking_rooms_rounded, activeColor: const Color(0xFFB91C1C)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('غير مدخن ($nonSmokerCount)', 'non_smoker', icon: Icons.smoke_free_rounded, activeColor: const Color(0xFF047857)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('متاحين ($availableCount)', 'available', icon: Icons.event_available, activeColor: Colors.blue),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('البلوك العام ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('مكاتب محظورة ($blockedOfficesCount)', 'blocked_offices', icon: Icons.domain_disabled_rounded, activeColor: const Color(0xFF991B1B)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('تمريض حكومي', 'gov_nurse', icon: Icons.local_hospital_outlined, activeColor: const Color(0xFF0369A1)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('تمريض خاص', 'priv_nurse', icon: Icons.medical_services_outlined, activeColor: const Color(0xFF0F766E)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('جليسة مسنين', 'sitter', icon: Icons.elderly_rounded, activeColor: const Color(0xFF7C3AED)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('روستر ($rosterCount)', 'roster', icon: Icons.event_repeat_rounded, activeColor: const Color(0xFF4F46E5)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('سد إجازة', 'relief', icon: Icons.swap_horiz_rounded, activeColor: const Color(0xFFB45309)),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('ورديات 12 ساعة', '12h', icon: Icons.schedule),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('إقامة 24 ساعة', '24h', icon: Icons.hotel),
-                                const SizedBox(width: 6),
-                                _buildFilterChip('تسجيل ذاتي ($selfRegCount)', 'self_reg', icon: Icons.how_to_reg_rounded, activeColor: const Color(0xFF0F766E)),
-                              ],
-                            ),
+                          const SizedBox(height: 10),
+                          // Top Mode Switcher: Active Caregivers vs Blacklist vs Blocked Offices
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    _buildSmartChip(
+                                      label: 'الكوادر للتشغيل (${activePool.length})',
+                                      icon: Icons.medical_services_rounded,
+                                      isSelected: _sectionMode == 'active_pool',
+                                      activeColor: AppTheme.primary,
+                                      onTap: () => setState(() => _sectionMode = 'active_pool'),
+                                    ),
+                                    _buildSmartChip(
+                                      label: 'البلوك العام ($blockedCount)',
+                                      icon: Icons.block_rounded,
+                                      isSelected: _sectionMode == 'blocked',
+                                      activeColor: Colors.red.shade700,
+                                      onTap: () => setState(() => _sectionMode = 'blocked'),
+                                    ),
+                                    _buildSmartChip(
+                                      label: 'مكاتب محظورة ($blockedOfficesCount)',
+                                      icon: Icons.domain_disabled_rounded,
+                                      isSelected: _sectionMode == 'blocked_offices',
+                                      activeColor: const Color(0xFF991B1B),
+                                      onTap: () => setState(() => _sectionMode = 'blocked_offices'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (_sectionMode == 'active_pool')
+                                TextButton.icon(
+                                  onPressed: () => setState(() => _filtersExpanded = !_filtersExpanded),
+                                  icon: Icon(_filtersExpanded ? Icons.expand_less_rounded : Icons.tune_rounded, size: 18),
+                                  label: Text(
+                                    _filtersExpanded ? 'إخفاء التصفية' : 'إظهار التصفية الذكية',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                            ],
                           ),
+
+                          // Smart 4-Level Cascading Filter Panel (Active Caregivers Pool)
+                          if (_sectionMode == 'active_pool' && _filtersExpanded) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Level 1: Gender (بنات / ولاد)
+                                  _buildFilterRow(
+                                    title: '1) النوع:',
+                                    chips: [
+                                      _buildSmartChip(
+                                        label: 'الكل (${activePool.length})',
+                                        isSelected: _genderFilter == 'all',
+                                        activeColor: AppTheme.primary,
+                                        onTap: () => setState(() => _genderFilter = 'all'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'بنات ($femaleCount)',
+                                        icon: Icons.female_rounded,
+                                        isSelected: _genderFilter == 'female',
+                                        activeColor: const Color(0xFFDB2777),
+                                        onTap: () => setState(() => _genderFilter = _genderFilter == 'female' ? 'all' : 'female'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'ولاد ($maleCount)',
+                                        icon: Icons.male_rounded,
+                                        isSelected: _genderFilter == 'male',
+                                        activeColor: const Color(0xFF1D4ED8),
+                                        onTap: () => setState(() => _genderFilter = _genderFilter == 'male' ? 'all' : 'male'),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  // Level 2: Specialty inside selected Gender
+                                  _buildFilterRow(
+                                    title: '2) التخصص:',
+                                    chips: [
+                                      _buildSmartChip(
+                                        label: 'الكل (${afterGender.length})',
+                                        isSelected: _specialtyFilter == 'all',
+                                        activeColor: AppTheme.primary,
+                                        onTap: () => setState(() => _specialtyFilter = 'all'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'تمريض خاص ($privNurseCount)',
+                                        icon: Icons.medical_services_outlined,
+                                        isSelected: _specialtyFilter == 'priv_nurse',
+                                        activeColor: const Color(0xFF0F766E),
+                                        onTap: () => setState(() => _specialtyFilter = _specialtyFilter == 'priv_nurse' ? 'all' : 'priv_nurse'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'تمريض حكومي ($govNurseCount)',
+                                        icon: Icons.local_hospital_outlined,
+                                        isSelected: _specialtyFilter == 'gov_nurse',
+                                        activeColor: const Color(0xFF0369A1),
+                                        onTap: () => setState(() => _specialtyFilter = _specialtyFilter == 'gov_nurse' ? 'all' : 'gov_nurse'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'جليس / جليسة ($sitterCount)',
+                                        icon: Icons.elderly_rounded,
+                                        isSelected: _specialtyFilter == 'sitter',
+                                        activeColor: const Color(0xFF7C3AED),
+                                        onTap: () => setState(() => _specialtyFilter = _specialtyFilter == 'sitter' ? 'all' : 'sitter'),
+                                      ),
+                                      if (otherSpecCount > 0)
+                                        _buildSmartChip(
+                                          label: 'أخرى ($otherSpecCount)',
+                                          icon: Icons.cleaning_services_outlined,
+                                          isSelected: _specialtyFilter == 'other',
+                                          activeColor: const Color(0xFF475569),
+                                          onTap: () => setState(() => _specialtyFilter = _specialtyFilter == 'other' ? 'all' : 'other'),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  // Level 3: Shift System inside selected Gender + Specialty
+                                  _buildFilterRow(
+                                    title: '3) الشفت:',
+                                    chips: [
+                                      _buildSmartChip(
+                                        label: 'الكل (${afterSpecialty.length})',
+                                        isSelected: _shiftFilter == 'all',
+                                        activeColor: AppTheme.primary,
+                                        onTap: () => setState(() => _shiftFilter = 'all'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'شفت 12 ساعة ($shift12Count)',
+                                        icon: Icons.schedule_rounded,
+                                        isSelected: _shiftFilter == '12h',
+                                        activeColor: const Color(0xFF0284C7),
+                                        onTap: () => setState(() => _shiftFilter = _shiftFilter == '12h' ? 'all' : '12h'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'إقامة 24 ساعة ($shift24Count)',
+                                        icon: Icons.hotel_rounded,
+                                        isSelected: _shiftFilter == '24h',
+                                        activeColor: const Color(0xFF4338CA),
+                                        onTap: () => setState(() => _shiftFilter = _shiftFilter == '24h' ? 'all' : '24h'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'زيارات سريعة ($quickVisitsCount)',
+                                        icon: Icons.bolt_rounded,
+                                        isSelected: _shiftFilter == 'quick_visits',
+                                        activeColor: const Color(0xFFEA580C),
+                                        onTap: () => setState(() => _shiftFilter = _shiftFilter == 'quick_visits' ? 'all' : 'quick_visits'),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  // Level 4: Smoking + Recommendation + Availability + Work Tags
+                                  _buildFilterRow(
+                                    title: '4) التدخين والترشيح:',
+                                    chips: [
+                                      _buildSmartChip(
+                                        label: 'غير مدخن ($nonSmokerCount)',
+                                        icon: Icons.smoke_free_rounded,
+                                        isSelected: _smokerFilter == 'non_smoker',
+                                        activeColor: const Color(0xFF047857),
+                                        onTap: () => setState(() => _smokerFilter = _smokerFilter == 'non_smoker' ? 'all' : 'non_smoker'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'مدخن ($smokerCount)',
+                                        icon: Icons.smoking_rooms_rounded,
+                                        isSelected: _smokerFilter == 'smoker',
+                                        activeColor: const Color(0xFFB91C1C),
+                                        onTap: () => setState(() => _smokerFilter = _smokerFilter == 'smoker' ? 'all' : 'smoker'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'مرشح ($recommendedCount)',
+                                        icon: Icons.star_rounded,
+                                        isSelected: _recommendFilter == 'recommended',
+                                        activeColor: const Color(0xFFD97706),
+                                        onTap: () => setState(() => _recommendFilter = _recommendFilter == 'recommended' ? 'all' : 'recommended'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'غير مرشح ($notRecommendedCount)',
+                                        icon: Icons.star_border_rounded,
+                                        isSelected: _recommendFilter == 'not_recommended',
+                                        activeColor: const Color(0xFF475569),
+                                        onTap: () => setState(() => _recommendFilter = _recommendFilter == 'not_recommended' ? 'all' : 'not_recommended'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'متاحين ($availInSliceCount)',
+                                        icon: Icons.event_available_rounded,
+                                        isSelected: _availabilityFilter == 'available',
+                                        activeColor: Colors.blue.shade700,
+                                        onTap: () => setState(() => _availabilityFilter = _availabilityFilter == 'available' ? 'all' : 'available'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'يعملون الآن ($workingInSliceCount)',
+                                        icon: Icons.check_circle_rounded,
+                                        isSelected: _availabilityFilter == 'working',
+                                        activeColor: Colors.green.shade700,
+                                        onTap: () => setState(() => _availabilityFilter = _availabilityFilter == 'working' ? 'all' : 'working'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'روستر ($rosterCount)',
+                                        icon: Icons.event_repeat_rounded,
+                                        isSelected: _workTagFilter == 'roster',
+                                        activeColor: const Color(0xFF4F46E5),
+                                        onTap: () => setState(() => _workTagFilter = _workTagFilter == 'roster' ? 'all' : 'roster'),
+                                      ),
+                                      _buildSmartChip(
+                                        label: 'سد إجازة ($reliefCount)',
+                                        icon: Icons.swap_horiz_rounded,
+                                        isSelected: _workTagFilter == 'relief',
+                                        activeColor: const Color(0xFFB45309),
+                                        onTap: () => setState(() => _workTagFilter = _workTagFilter == 'relief' ? 'all' : 'relief'),
+                                      ),
+                                      if (selfRegCount > 0)
+                                        _buildSmartChip(
+                                          label: 'تسجيل ذاتي ($selfRegCount)',
+                                          icon: Icons.how_to_reg_rounded,
+                                          isSelected: _workTagFilter == 'self_reg',
+                                          activeColor: const Color(0xFF0F766E),
+                                          onTap: () => setState(() => _workTagFilter = _workTagFilter == 'self_reg' ? 'all' : 'self_reg'),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          // Results Summary + WhatsApp Candidate Dispatch Action Bar
+                          if (_sectionMode == 'active_pool') ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFA7F3D0)),
+                              ),
+                              child: Wrap(
+                                spacing: 10,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.filter_list_rounded, size: 18, color: Color(0xFF065F46)),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          _buildActiveFilterSummary().isNotEmpty
+                                              ? 'نتائج التصفية: ${filtered.length} كادر (${_buildActiveFilterSummary()})'
+                                              : 'إجمالي الكوادر المعروضة: ${filtered.length} كادر',
+                                          style: const TextStyle(
+                                            fontFamily: 'Cairo',
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFF065F46),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      if (_hasAnySubFilter)
+                                        OutlinedButton.icon(
+                                          onPressed: _resetAllSubFilters,
+                                          icon: const Icon(Icons.refresh_rounded, size: 15),
+                                          label: const Text('مسح الفلاتر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: const Color(0xFF475569),
+                                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            minimumSize: const Size(0, 34),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                          ),
+                                        ),
+                                      if (canDispatchWhatsApp && filtered.isNotEmpty)
+                                        ElevatedButton.icon(
+                                          onPressed: () {
+                                            String? initShift;
+                                            if (_shiftFilter == '12h') initShift = 'شفت 12 ساعة';
+                                            if (_shiftFilter == '24h') initShift = 'إقامة 24 ساعة';
+                                            if (_shiftFilter == 'quick_visits') initShift = 'زيارة سريعة';
+                                            showDialog(
+                                              context: context,
+                                              builder: (_) => WhatsAppCaseDispatchDialog(
+                                                candidates: filtered,
+                                                initialShiftLabel: initShift,
+                                                filterSummary: _buildActiveFilterSummary(),
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.chat_rounded, size: 16),
+                                          label: Text(
+                                            'إرسال حالة جديدة على واتساب (${filtered.length})',
+                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900),
+                                          ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFF16A34A),
+                                            foregroundColor: Colors.white,
+                                            elevation: 0,
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                            minimumSize: const Size(0, 36),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -666,6 +1051,57 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                           ? '⭐ مرشح • ${caregiver.recommendationNote}'
                                                           : '⭐ مرشح وموثوق',
                                                       style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF92400E)),
+                                                    ),
+                                                  ),
+                                                if (!caregiver.isBlockedOffice)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: caregiver.isMale ? const Color(0xFFEFF6FF) : const Color(0xFFFDF2F8),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(
+                                                        color: caregiver.isMale ? const Color(0xFF93C5FD) : const Color(0xFFF9A8D4),
+                                                      ),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          caregiver.isMale ? Icons.male_rounded : Icons.female_rounded,
+                                                          size: 12,
+                                                          color: caregiver.isMale ? const Color(0xFF1D4ED8) : const Color(0xFFBE185D),
+                                                        ),
+                                                        const SizedBox(width: 2),
+                                                        Text(
+                                                          caregiver.isMale ? 'ولاد' : 'بنات',
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.w900,
+                                                            fontFamily: 'Cairo',
+                                                            color: caregiver.isMale ? const Color(0xFF1D4ED8) : const Color(0xFFBE185D),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                if (caregiver.effectiveAcceptsQuickVisits && !caregiver.isBlocked)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFFF7ED),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFFDBA74)),
+                                                    ),
+                                                    child: const Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.bolt_rounded, size: 12, color: Color(0xFFC2410C)),
+                                                        SizedBox(width: 2),
+                                                        Text(
+                                                          'زيارات سريعة',
+                                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFFC2410C)),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 if (caregiver.isSmoker && !caregiver.isBlocked)
@@ -1640,33 +2076,72 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label, String value, {IconData? icon, Color? activeColor}) {
-    final isSelected = _selectedFilter == value;
-    final color = activeColor ?? AppTheme.primary;
+  Widget _buildFilterRow({required String title, required List<Widget> chips}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 8),
+          child: SizedBox(
+            width: 112,
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF334155),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: chips,
+          ),
+        ),
+      ],
+    );
+  }
 
-    return FilterChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontFamily: 'Cairo',
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
-          color: isSelected ? Colors.white : Colors.grey.shade800,
+  Widget _buildSmartChip({
+    required String label,
+    IconData? icon,
+    required bool isSelected,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? activeColor : const Color(0xFFCBD5E1)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: isSelected ? Colors.white : activeColor),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontFamily: 'Cairo',
+                fontWeight: FontWeight.bold,
+                color: isSelected ? Colors.white : const Color(0xFF1E293B),
+              ),
+            ),
+          ],
         ),
       ),
-      avatar: icon != null
-          ? Icon(
-              icon,
-              size: 16,
-              color: isSelected ? Colors.white : color,
-            )
-          : null,
-      selected: isSelected,
-      onSelected: (_) => setState(() => _selectedFilter = value),
-      selectedColor: color,
-      backgroundColor: Colors.grey.shade100,
-      side: BorderSide(color: isSelected ? color : Colors.grey.shade300),
-      showCheckmark: false,
     );
   }
 

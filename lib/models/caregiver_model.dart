@@ -8,11 +8,13 @@ class CaregiverModel {
   final String educationLevel; // مستوى التعليم
   final String workSystem; // نظام الشغل (شفتات / إقامة / سد إجازة / روستر)
   final int? age; // السن
+  final String gender; // النوع: 'female' (بنات) | 'male' (ولاد) | '' (تلقائي)
   final String address; // العنوان التفصيلي / سكن البطاقة
   final String residenceArea; // مكان السكن / المنطقة / المحافظة
   final double? weight; // الوزن بالكيلوجرام
   final double? height; // الطول بالسنتيمتر
   final String shiftPreference; // 'hours12' | 'hours24' | 'both'
+  final bool acceptsQuickVisits; // يقبل زيارات سريعة (كانيولا / حقن / غيار / متابعة سريعة)
   final double dailyPrice; // سعره / اليومية الافتراضية
   final double rating; // التقييم من 1 إلى 5
   final bool isRecommended; // مرشح وموثوق من الإدارة ⭐
@@ -57,11 +59,13 @@ class CaregiverModel {
     this.educationLevel = '',
     this.workSystem = '',
     this.age,
+    this.gender = '',
     this.address = '',
     this.residenceArea = '',
     this.weight,
     this.height,
     this.shiftPreference = 'both',
+    this.acceptsQuickVisits = false,
     this.dailyPrice = 0.0,
     this.rating = 5.0,
     this.isRecommended = false,
@@ -164,6 +168,101 @@ class CaregiverModel {
   /// السن الفعلي (من حقل السن المباشر أو محسوباً تلقائياً من الرقم القومي المصري 14 رقم)
   int? get effectiveAge => age ?? extractAgeFromNationalId(nationalId);
 
+  /// استخراج النوع تلقائياً من الرقم الـ 13 في الرقم القومي المصري (فردي = ذكر / زوجي = أنثى)
+  static String? extractGenderFromNationalId(String rawNid) {
+    final digits = _toWesternDigits(rawNid).replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length != 14) return null;
+    final d13 = int.tryParse(digits[12]);
+    if (d13 == null) return null;
+    return d13.isOdd ? 'male' : 'female';
+  }
+
+  /// النوع الفعلي: 'female' (بنات) أو 'male' (ولاد)
+  String get effectiveGender {
+    final g = gender.trim().toLowerCase();
+    if (g == 'male' || g == 'm' || g == 'ذكر' || g == 'ولاد') return 'male';
+    if (g == 'female' || g == 'f' || g == 'أنثى' || g == 'انثى' || g == 'بنات') return 'female';
+    final fromNid = extractGenderFromNationalId(nationalId);
+    if (fromNid != null) return fromNid;
+    final rawNotes = notes ?? '';
+    if (rawNotes.contains('النوع: ولاد') || rawNotes.contains('النوع: ذكر')) return 'male';
+    if (rawNotes.contains('النوع: بنات') || rawNotes.contains('النوع: أنثى')) return 'female';
+    final q = qualification;
+    if (q.contains('جليسه') || q.contains('جليسة') || q.contains('طالبه') || q.contains('طالبة') || q.contains('طباخه') || q.contains('طباخة')) {
+      return 'female';
+    }
+    if ((q.contains('جليس') && !q.contains('جليسه') && !q.contains('جليسة')) ||
+        (q.contains('طالب') && !q.contains('طالبه') && !q.contains('طالبة')) ||
+        q.contains('مشرف')) {
+      return 'male';
+    }
+    return 'female';
+  }
+
+  bool get isMale => effectiveGender == 'male';
+  bool get isFemale => !isMale;
+
+  /// هل يقبل زيارات سريعة (كانيولا / حقن / غيار / زيارات قصيرة)
+  bool get effectiveAcceptsQuickVisits {
+    if (acceptsQuickVisits) return true;
+    final blob = '$workSystem $qualification ${notes ?? ''}';
+    return blob.contains('زيار') ||
+        blob.contains('سريع') ||
+        blob.contains('كانيول') ||
+        blob.contains('حقن') ||
+        blob.contains('غيار') ||
+        blob.contains('جروح');
+  }
+
+  /// يدعم شفت 12 ساعة
+  bool get supports12h =>
+      shiftPreference == 'hours12' ||
+      shiftPreference == 'both' ||
+      workSystem.contains('شفت') ||
+      workSystem.contains('12');
+
+  /// يدعم إقامة 24 ساعة
+  bool get supports24h =>
+      shiftPreference == 'hours24' ||
+      shiftPreference == 'both' ||
+      workSystem.contains('اقام') ||
+      workSystem.contains('إقام') ||
+      workSystem.contains('24');
+
+  /// تصنيف التخصص الموحّد: 'gov_nurse' | 'priv_nurse' | 'sitter' | 'other'
+  String get specialtyCategory {
+    final q = qualification.trim().toLowerCase();
+    if (q.contains('حكوم') ||
+        q.contains('ت ح') ||
+        q.contains('ت-ح') ||
+        q.contains('تمريض ح') ||
+        q.contains('مزاول') ||
+        q.contains('امتياز') ||
+        q.contains('بكالوريوس') ||
+        q.contains('بكالريوس') ||
+        q.contains('كليه تمريض') ||
+        q.contains('كلية تمريض') ||
+        q.contains('icu')) {
+      return 'gov_nurse';
+    }
+    if (q.contains('خاص') ||
+        q.contains('تمريض خ') ||
+        q.contains('ت خ') ||
+        q.contains('ت-خ') ||
+        q.contains('تمريض منزلي') ||
+        q.contains('تمريض عام') ||
+        q.contains('تمريض ع') ||
+        q.contains('مساعد') ||
+        q.contains('مشرف تمريض') ||
+        q == 'تمريض') {
+      return 'priv_nurse';
+    }
+    if (q.contains('جليس') || q.contains('مرافق') || q.startsWith('ج-') || q.startsWith('ج ')) {
+      return 'sitter';
+    }
+    return 'other';
+  }
+
   /// استخراج السن تلقائياً من الرقم القومي المصري المكون من 14 رقم
   static int? extractAgeFromNationalId(String rawNid) {
     final digits = _toWesternDigits(rawNid).replaceAll(RegExp(r'[^0-9]'), '');
@@ -222,11 +321,13 @@ class CaregiverModel {
     String? workSystem,
     int? age,
     bool clearAge = false,
+    String? gender,
     String? address,
     String? residenceArea,
     double? weight,
     double? height,
     String? shiftPreference,
+    bool? acceptsQuickVisits,
     double? dailyPrice,
     double? rating,
     bool? isRecommended,
@@ -289,11 +390,13 @@ class CaregiverModel {
       educationLevel: educationLevel ?? this.educationLevel,
       workSystem: workSystem ?? this.workSystem,
       age: clearAge ? null : (age ?? this.age),
+      gender: gender ?? this.gender,
       address: address ?? this.address,
       residenceArea: residenceArea ?? this.residenceArea,
       weight: weight ?? this.weight,
       height: height ?? this.height,
       shiftPreference: shiftPreference ?? this.shiftPreference,
+      acceptsQuickVisits: acceptsQuickVisits ?? this.acceptsQuickVisits,
       dailyPrice: dailyPrice ?? this.dailyPrice,
       rating: rating ?? this.rating,
       isRecommended: isRecommended ?? this.isRecommended,
@@ -348,11 +451,13 @@ class CaregiverModel {
       if (educationLevel.isNotEmpty) 'educationLevel': educationLevel,
       if (workSystem.isNotEmpty) 'workSystem': workSystem,
       if (age != null) 'age': age,
+      if (gender.isNotEmpty) 'gender': gender,
       'address': address,
       'residenceArea': residenceArea,
       'weight': weight,
       'height': height,
       'shiftPreference': shiftPreference,
+      if (acceptsQuickVisits) 'acceptsQuickVisits': acceptsQuickVisits,
       'dailyPrice': dailyPrice,
       'rating': rating,
       if (isRecommended) 'isRecommended': isRecommended,
@@ -420,6 +525,21 @@ class CaregiverModel {
         map['isRecommended'] == true || rawNotes.contains('⭐ مرشح') || rawNotes.contains('مرشح وموثوق');
     final bool recoveredSmoker =
         map['isSmoker'] == true || rawNotes.contains('مدخن') || rawNotes.contains('مدخخن');
+    String recoveredGender = (map['gender'] ?? '').toString().trim().toLowerCase();
+    if (recoveredGender.isEmpty) {
+      if (rawNotes.contains('النوع: ولاد') || rawNotes.contains('النوع: ذكر')) {
+        recoveredGender = 'male';
+      } else if (rawNotes.contains('النوع: بنات') || rawNotes.contains('النوع: أنثى')) {
+        recoveredGender = 'female';
+      } else {
+        recoveredGender = extractGenderFromNationalId(rawNid) ?? '';
+      }
+    }
+    final bool recoveredQuickVisits =
+        map['acceptsQuickVisits'] == true ||
+        rawNotes.contains('زيارات سريعة') ||
+        rawNotes.contains('زيار') ||
+        (map['workSystem'] ?? '').toString().contains('زيار');
     String recoveredWorkSystem = (map['workSystem'] ?? '').toString().trim();
     if (recoveredWorkSystem.isEmpty) {
       final m = RegExp(r'نظام:\s*([^|]+)').firstMatch(rawNotes);
@@ -447,11 +567,13 @@ class CaregiverModel {
       educationLevel: recoveredEducation,
       workSystem: recoveredWorkSystem,
       age: recoveredAge,
+      gender: recoveredGender,
       address: map['address'] ?? '',
       residenceArea: map['residenceArea'] ?? '',
       weight: (map['weight'] as num?)?.toDouble(),
       height: (map['height'] as num?)?.toDouble(),
       shiftPreference: map['shiftPreference'] ?? 'both',
+      acceptsQuickVisits: recoveredQuickVisits,
       dailyPrice: (map['dailyPrice'] as num?)?.toDouble() ?? 0.0,
       rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
       isRecommended: recoveredRecommended,
