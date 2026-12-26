@@ -55,8 +55,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
         if (c.isBlockedOffice) return false;
       }
 
-      // Filter by status / recommendation / specialty / shift
+      // Filter by status / recommendation / smoker / specialty / shift
       if (_selectedFilter == 'recommended' && (!c.isRecommended || c.isBlocked)) return false;
+      if (_selectedFilter == 'not_recommended' && (c.isRecommended || c.isBlocked)) return false;
+      if (_selectedFilter == 'smoker' && (!c.isSmoker || c.isBlocked)) return false;
+      if (_selectedFilter == 'non_smoker' && (c.isSmoker || c.isBlocked)) return false;
       if (_selectedFilter == 'working' && !isWorking) return false;
       if (_selectedFilter == 'available' && (isWorking || c.isBlocked)) return false;
       if (_selectedFilter == 'blocked' && !c.isBlocked) return false;
@@ -107,6 +110,9 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     final nonOfficeCaregivers = caregivers.where((c) => !c.isBlockedOffice).toList();
     final totalCount = nonOfficeCaregivers.length;
     final recommendedCount = nonOfficeCaregivers.where((c) => c.isRecommended && !c.isBlocked).length;
+    final notRecommendedCount = nonOfficeCaregivers.where((c) => !c.isRecommended && !c.isBlocked).length;
+    final smokerCount = nonOfficeCaregivers.where((c) => c.isSmoker && !c.isBlocked).length;
+    final nonSmokerCount = nonOfficeCaregivers.where((c) => !c.isSmoker && !c.isBlocked).length;
     final workingCount = nonOfficeCaregivers.where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null).length;
     final blockedCount = nonOfficeCaregivers.where((c) => c.isBlocked).length;
     final blockedOfficesCount = caregivers.where((c) => c.isBlockedOffice).length;
@@ -462,7 +468,13 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               children: [
                                 _buildFilterChip('الكل ($totalCount)', 'all'),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('⭐ مرشحون ($recommendedCount)', 'recommended', icon: Icons.star_rounded, activeColor: const Color(0xFFD97706)),
+                                _buildFilterChip('⭐ مرشح ($recommendedCount)', 'recommended', icon: Icons.star_rounded, activeColor: const Color(0xFFD97706)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('غير مرشح ($notRecommendedCount)', 'not_recommended', icon: Icons.star_border_rounded, activeColor: const Color(0xFF475569)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('🚬 مدخن ($smokerCount)', 'smoker', icon: Icons.smoking_rooms_rounded, activeColor: const Color(0xFFB91C1C)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('🚭 غير مدخن ($nonSmokerCount)', 'non_smoker', icon: Icons.smoke_free_rounded, activeColor: const Color(0xFF047857)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
                                 const SizedBox(width: 6),
@@ -652,6 +664,19 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                           ? '⭐ مرشح • ${caregiver.recommendationNote}'
                                                           : '⭐ مرشح وموثوق',
                                                       style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF92400E)),
+                                                    ),
+                                                  ),
+                                                if (caregiver.isSmoker && !caregiver.isBlocked)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFEE2E2),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFF87171)),
+                                                    ),
+                                                    child: const Text(
+                                                      '🚬 مدخن',
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF991B1B)),
                                                     ),
                                                   ),
                                                 if (caregiver.effectiveAge != null)

@@ -17,6 +17,7 @@ class CaregiverModel {
   final double rating; // التقييم من 1 إلى 5
   final bool isRecommended; // مرشح وموثوق من الإدارة ⭐
   final String? recommendationNote; // تفاصيل الترشيح والتقييم
+  final bool isSmoker; // مدخن / مدخنة 🚬
   final bool isBlocked; // حظره بسبب مشاكل (البلوك العام)
   final bool isBlockedOffice; // مكتب محظور (ورقة مكتب في البلوك)
   final String? blockReason; // نوع المشكلة / التهمة / سبب الحظر
@@ -65,6 +66,7 @@ class CaregiverModel {
     this.rating = 5.0,
     this.isRecommended = false,
     this.recommendationNote,
+    this.isSmoker = false,
     this.isBlocked = false,
     this.isBlockedOffice = false,
     this.blockReason,
@@ -229,6 +231,7 @@ class CaregiverModel {
     double? rating,
     bool? isRecommended,
     String? recommendationNote,
+    bool? isSmoker,
     bool? isBlocked,
     bool? isBlockedOffice,
     String? blockReason,
@@ -295,6 +298,7 @@ class CaregiverModel {
       rating: rating ?? this.rating,
       isRecommended: isRecommended ?? this.isRecommended,
       recommendationNote: recommendationNote ?? this.recommendationNote,
+      isSmoker: isSmoker ?? this.isSmoker,
       isBlocked: isBlocked ?? this.isBlocked,
       isBlockedOffice: isBlockedOffice ?? this.isBlockedOffice,
       blockReason: blockReason ?? this.blockReason,
@@ -353,6 +357,7 @@ class CaregiverModel {
       'rating': rating,
       if (isRecommended) 'isRecommended': isRecommended,
       if (recommendationNote != null && recommendationNote!.isNotEmpty) 'recommendationNote': recommendationNote,
+      if (isSmoker) 'isSmoker': isSmoker,
       'isBlocked': isBlocked,
       if (isBlockedOffice) 'isBlockedOffice': isBlockedOffice,
       'blockReason': blockReason,
@@ -413,6 +418,8 @@ class CaregiverModel {
         map['isBlockedOffice'] == true || rawCode.toUpperCase().startsWith('BO-');
     final bool recoveredRecommended =
         map['isRecommended'] == true || rawNotes.contains('⭐ مرشح') || rawNotes.contains('مرشح وموثوق');
+    final bool recoveredSmoker =
+        map['isSmoker'] == true || rawNotes.contains('مدخن') || rawNotes.contains('مدخخن');
     String recoveredWorkSystem = (map['workSystem'] ?? '').toString().trim();
     if (recoveredWorkSystem.isEmpty) {
       final m = RegExp(r'نظام:\s*([^|]+)').firstMatch(rawNotes);
@@ -449,6 +456,7 @@ class CaregiverModel {
       rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
       isRecommended: recoveredRecommended,
       recommendationNote: map['recommendationNote']?.toString(),
+      isSmoker: recoveredSmoker,
       isBlocked: map['isBlocked'] ?? false,
       isBlockedOffice: recoveredBlockedOffice,
       blockReason: map['blockReason'],

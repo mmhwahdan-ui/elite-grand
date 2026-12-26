@@ -49,6 +49,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
   bool _isBlocked = false;
   bool _isBlockedOffice = false;
   bool _isRecommended = false;
+  bool _isSmoker = false;
   bool _hasWorkedWithUs = false;
   bool _isCurrentlyWorking = false;
   bool _enableLoginAccount = false;
@@ -108,6 +109,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       _isBlocked = c.isBlocked;
       _isBlockedOffice = c.isBlockedOffice;
       _isRecommended = c.isRecommended;
+      _isSmoker = c.isSmoker;
       _hasWorkedWithUs = c.hasWorkedWithUs || provider.getCaregiverPastClients(c.name).isNotEmpty;
       _isCurrentlyWorking = c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null;
       _pastClients = List<String>.from(provider.getCaregiverPastClients(c.name));
@@ -307,6 +309,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             rating: _rating,
             isRecommended: _isRecommended,
             recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : existingCg.recommendationNote,
+            isSmoker: _isSmoker,
             isBlocked: _isBlocked,
             isBlockedOffice: _isBlockedOffice,
             blockReason: blockReason,
@@ -350,6 +353,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             rating: _rating,
             isRecommended: _isRecommended,
             recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : null,
+            isSmoker: _isSmoker,
             isBlocked: _isBlocked,
             isBlockedOffice: _isBlockedOffice,
             blockReason: blockReason,
@@ -393,6 +397,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
           rating: _rating,
           isRecommended: _isRecommended,
           recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : null,
+          isSmoker: _isSmoker,
           isBlocked: _isBlocked,
           isBlockedOffice: _isBlockedOffice,
           blockReason: blockReason,
@@ -715,6 +720,15 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                   ),
                                 ),
                               ),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              title: const Text('🚬 مدخن / مدخنة', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900)),
+                              subtitle: const Text('لتسهيل الفلترة والبحث عن غير المدخنين للحالات الحساسة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                              value: _isSmoker,
+                              activeThumbColor: const Color(0xFFDC2626),
+                              onChanged: (v) => setState(() => _isSmoker = v),
+                            ),
                           ],
                         ),
                       ),
