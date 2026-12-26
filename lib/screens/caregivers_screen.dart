@@ -48,35 +48,66 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
       final currentCase = provider.getCaregiverCurrentCase(c.name);
       final isWorking = c.isCurrentlyWorking || currentCase != null;
 
-      // Filter by status/shift
+      // Separate Blocked Offices tab from Caregivers list so counts & lists stay crystal clean
+      if (_selectedFilter == 'blocked_offices') {
+        if (!c.isBlockedOffice) return false;
+      } else {
+        if (c.isBlockedOffice) return false;
+      }
+
+      // Filter by status / recommendation / specialty / shift
+      if (_selectedFilter == 'recommended' && (!c.isRecommended || c.isBlocked)) return false;
       if (_selectedFilter == 'working' && !isWorking) return false;
       if (_selectedFilter == 'available' && (isWorking || c.isBlocked)) return false;
       if (_selectedFilter == 'blocked' && !c.isBlocked) return false;
       if (_selectedFilter == 'self_reg' && c.createdBy != 'self_registration') return false;
-      if (_selectedFilter == '12h' && c.shiftPreference != 'hours12' && c.shiftPreference != 'both') return false;
-      if (_selectedFilter == '24h' && c.shiftPreference != 'hours24' && c.shiftPreference != 'both') return false;
+      if (_selectedFilter == '12h' && (c.isBlocked || (c.shiftPreference != 'hours12' && c.shiftPreference != 'both'))) return false;
+      if (_selectedFilter == '24h' && (c.isBlocked || (c.shiftPreference != 'hours24' && c.shiftPreference != 'both'))) return false;
+      if (_selectedFilter == 'gov_nurse') {
+        final q = c.qualification;
+        if (c.isBlocked || !(q.contains('حكوم') || q.contains('ت ح') || q.contains('ت-ح') || q.contains('تمريض ح') || q.contains('مزاول') || q.contains('امتياز'))) return false;
+      }
+      if (_selectedFilter == 'priv_nurse') {
+        final q = c.qualification;
+        if (c.isBlocked || !(q.contains('خاص') || q.contains('ت خ') || q.contains('ت-خ') || q.contains('تمريض خ'))) return false;
+      }
+      if (_selectedFilter == 'sitter') {
+        final q = c.qualification;
+        if (c.isBlocked || !(q.contains('جليس') || q.startsWith('ج ') || q.startsWith('ج-'))) return false;
+      }
+      if (_selectedFilter == 'relief') {
+        final ws = '${c.workSystem} ${c.notes ?? ''}';
+        if (c.isBlocked || !(ws.contains('سد') || ws.contains('اجاز') || ws.contains('إجاز') || ws.contains('دروب'))) return false;
+      }
 
-      // Search query
+      // Search query (matches name, code, phone, NID, area, qualification, workSystem, education, blockReason, notes)
       if (searchQuery.isNotEmpty) {
+        final normQueryPhone = CaregiverModel.normalizeEgyptianPhone(searchQuery);
         final matchName = c.name.toLowerCase().contains(searchQuery);
         final matchCode = c.code.toLowerCase().contains(searchQuery);
-        final matchPhone = c.phone.contains(searchQuery);
+        final matchPhone = c.phone.contains(searchQuery) ||
+            (normQueryPhone.length >= 6 && c.phone.contains(normQueryPhone));
         final matchNationalId = c.nationalId.contains(searchQuery);
-        final matchArea = c.residenceArea.toLowerCase().contains(searchQuery);
-        final matchQual = c.qualification.toLowerCase().contains(searchQuery);
+        final matchArea = c.residenceArea.toLowerCase().contains(searchQuery) || c.address.toLowerCase().contains(searchQuery);
+        final matchQual = c.qualification.toLowerCase().contains(searchQuery) || c.workSystem.toLowerCase().contains(searchQuery) || c.educationLevel.toLowerCase().contains(searchQuery);
+        final matchBlock = (c.blockReason ?? '').toLowerCase().contains(searchQuery);
+        final matchNotes = (c.notes ?? '').toLowerCase().contains(searchQuery) || (c.recommendationNote ?? '').toLowerCase().contains(searchQuery);
         final matchCase = (currentCase ?? '').toLowerCase().contains(searchQuery);
-        return matchName || matchCode || matchPhone || matchNationalId || matchArea || matchQual || matchCase;
+        return matchName || matchCode || matchPhone || matchNationalId || matchArea || matchQual || matchBlock || matchNotes || matchCase;
       }
 
       return true;
     }).toList();
 
     // Stats
-    final totalCount = caregivers.length;
-    final workingCount = caregivers.where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null).length;
-    final blockedCount = caregivers.where((c) => c.isBlocked).length;
-    final availableCount = caregivers.where((c) => !c.isBlocked && !c.isCurrentlyWorking && provider.getCaregiverCurrentCase(c.name) == null).length;
-    final selfRegCount = caregivers.where((c) => c.createdBy == 'self_registration').length;
+    final nonOfficeCaregivers = caregivers.where((c) => !c.isBlockedOffice).toList();
+    final totalCount = nonOfficeCaregivers.length;
+    final recommendedCount = nonOfficeCaregivers.where((c) => c.isRecommended && !c.isBlocked).length;
+    final workingCount = nonOfficeCaregivers.where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null).length;
+    final blockedCount = nonOfficeCaregivers.where((c) => c.isBlocked).length;
+    final blockedOfficesCount = caregivers.where((c) => c.isBlockedOffice).length;
+    final availableCount = nonOfficeCaregivers.where((c) => !c.isBlocked && !c.isCurrentlyWorking && provider.getCaregiverCurrentCase(c.name) == null).length;
+    final selfRegCount = nonOfficeCaregivers.where((c) => c.createdBy == 'self_registration').length;
 
     final isMobile = MediaQuery.of(context).size.width < 700;
 
@@ -424,17 +455,29 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                               children: [
                                 _buildFilterChip('الكل ($totalCount)', 'all'),
                                 const SizedBox(width: 6),
+                                _buildFilterChip('⭐ مرشحون ($recommendedCount)', 'recommended', icon: Icons.star_rounded, activeColor: const Color(0xFFD97706)),
+                                const SizedBox(width: 6),
                                 _buildFilterChip('يعملون الآن ($workingCount)', 'working', icon: Icons.check_circle, activeColor: Colors.green),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('متاحين ($availableCount)', 'available', icon: Icons.event_available, activeColor: Colors.blue),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('تسجيل ذاتي ($selfRegCount)', 'self_reg', icon: Icons.how_to_reg_rounded, activeColor: const Color(0xFF0F766E)),
+                                _buildFilterChip('🚫 البلوك العام ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
                                 const SizedBox(width: 6),
-                                _buildFilterChip('محظورين ($blockedCount)', 'blocked', icon: Icons.block, activeColor: Colors.red),
+                                _buildFilterChip('🏢 مكاتب محظورة ($blockedOfficesCount)', 'blocked_offices', icon: Icons.domain_disabled_rounded, activeColor: const Color(0xFF991B1B)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('تمريض حكومي', 'gov_nurse', icon: Icons.local_hospital_outlined, activeColor: const Color(0xFF0369A1)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('تمريض خاص', 'priv_nurse', icon: Icons.medical_services_outlined, activeColor: const Color(0xFF0F766E)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('جليسة مسنين', 'sitter', icon: Icons.elderly_rounded, activeColor: const Color(0xFF7C3AED)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('سد إجازة', 'relief', icon: Icons.swap_horiz_rounded, activeColor: const Color(0xFFB45309)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('ورديات 12 ساعة', '12h', icon: Icons.schedule),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('إقامة 24 ساعة', '24h', icon: Icons.hotel),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('تسجيل ذاتي ($selfRegCount)', 'self_reg', icon: Icons.how_to_reg_rounded, activeColor: const Color(0xFF0F766E)),
                               ],
                             ),
                           ),
@@ -587,6 +630,60 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                     ),
                                                   ),
                                                 ),
+                                                if (caregiver.isRecommended && !caregiver.isBlocked)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFEF3C7),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFF59E0B)),
+                                                    ),
+                                                    child: Text(
+                                                      caregiver.recommendationNote != null && caregiver.recommendationNote!.isNotEmpty
+                                                          ? '⭐ مرشح • ${caregiver.recommendationNote}'
+                                                          : '⭐ مرشح وموثوق',
+                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF92400E)),
+                                                    ),
+                                                  ),
+                                                if (caregiver.effectiveAge != null)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFF3E8FF),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFD8B4FE)),
+                                                    ),
+                                                    child: Text(
+                                                      '${caregiver.effectiveAge} سنة',
+                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF6B21A8)),
+                                                    ),
+                                                  ),
+                                                if (caregiver.workSystem.isNotEmpty)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFECFEFF),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFA5F3FC)),
+                                                    ),
+                                                    child: Text(
+                                                      caregiver.workSystem,
+                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF0E7490)),
+                                                    ),
+                                                  ),
+                                                if (caregiver.isBlockedOffice)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFEE2E2),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFEF4444)),
+                                                    ),
+                                                    child: const Text(
+                                                      '🏢 مكتب محظور',
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF991B1B)),
+                                                    ),
+                                                  ),
                                                 if (caregiver.isOnline)
                                                   Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),

@@ -4701,11 +4701,44 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// قائمة بأسماء كافة الممرضين والممرضات المسجلين في النظام
+  /// البحث عن تطابق في القائمة السوداء (البلوك العام أو المكاتب المحظورة) برقم الهاتف أو الرقم القومي
+  CaregiverModel? findBlockedCaregiverOrOffice({
+    String? phone,
+    String? nationalId,
+    String? excludeId,
+  }) {
+    final cleanPhone = phone != null ? CaregiverModel.normalizeEgyptianPhone(phone) : '';
+    final cleanNid = nationalId != null ? _toWesternDigits(nationalId).replaceAll(RegExp(r'[^0-9]'), '') : '';
+    if (cleanPhone.length < 9 && cleanNid.length < 10) return null;
+
+    for (final c in _caregivers) {
+      if (!c.isBlocked) continue;
+      if (excludeId != null && c.id == excludeId) continue;
+
+      if (cleanNid.length >= 10) {
+        final cNid = _toWesternDigits(c.nationalId).replaceAll(RegExp(r'[^0-9]'), '');
+        if (cNid.isNotEmpty && cNid == cleanNid) return c;
+      }
+      if (cleanPhone.length >= 9) {
+        final cPhone = CaregiverModel.normalizeEgyptianPhone(c.phone);
+        if (cPhone.isNotEmpty && cPhone == cleanPhone) return c;
+        // Also check secondary phone stored in notes
+        final notesDigits = _toWesternDigits(c.notes ?? '').replaceAll(RegExp(r'[^0-9]'), ' ');
+        if (notesDigits.contains(cleanPhone) ||
+            (cleanPhone.startsWith('0') && notesDigits.contains(cleanPhone.substring(1)))) {
+          return c;
+        }
+      }
+    }
+    return null;
+  }
+
   List<String> get allNurseNames {
     _ensureCacheDayFresh();
     if (_cachedAllNurseNames != null) return _cachedAllNurseNames!;
     final set = <String>{};
     for (var c in _caregivers) {
+      if (c.isBlockedOffice || c.isBlocked) continue;
       final n = c.name.trim();
       if (n.isNotEmpty) set.add(n);
     }
@@ -6739,7 +6772,10 @@ class AppProvider extends ChangeNotifier {
   String generateNextCaregiverCode() {
     int maxNum = 0;
     for (var c in _caregivers) {
-      final digits = _toWesternDigits(c.code).replaceAll(RegExp(r'[^0-9]'), '');
+      if (c.isBlockedOffice) continue;
+      final upper = _toWesternDigits(c.code).toUpperCase();
+      if (!upper.startsWith('CG')) continue;
+      final digits = upper.replaceAll(RegExp(r'[^0-9]'), '');
       final n = int.tryParse(digits);
       if (n != null && n > maxNum) {
         maxNum = n;

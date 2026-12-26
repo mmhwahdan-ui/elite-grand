@@ -28,6 +28,10 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
   late TextEditingController _nationalIdController;
   late TextEditingController _phoneController;
   late TextEditingController _qualificationController;
+  late TextEditingController _educationLevelController;
+  late TextEditingController _workSystemController;
+  late TextEditingController _ageController;
+  late TextEditingController _recommendationNoteController;
   late TextEditingController _addressController;
   late TextEditingController _residenceAreaController;
   late TextEditingController _weightController;
@@ -43,6 +47,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
   String _shiftPreference = 'both'; // 'hours12', 'hours24', 'both'
   double _rating = 5.0;
   bool _isBlocked = false;
+  bool _isBlockedOffice = false;
+  bool _isRecommended = false;
   bool _hasWorkedWithUs = false;
   bool _isCurrentlyWorking = false;
   bool _enableLoginAccount = false;
@@ -64,6 +70,12 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
     _nationalIdController = TextEditingController(text: c?.nationalId ?? '');
     _phoneController = TextEditingController(text: c?.phone ?? '');
     _qualificationController = TextEditingController(text: c?.qualification ?? 'بكالوريوس تمريض');
+    _educationLevelController = TextEditingController(text: c?.educationLevel ?? '');
+    _workSystemController = TextEditingController(text: c?.workSystem ?? '');
+    _ageController = TextEditingController(
+      text: c?.effectiveAge != null ? '${c!.effectiveAge}' : '',
+    );
+    _recommendationNoteController = TextEditingController(text: c?.recommendationNote ?? '');
     _addressController = TextEditingController(text: c?.address ?? '');
     _residenceAreaController = TextEditingController(text: c?.residenceArea ?? '');
     _weightController = TextEditingController(text: c?.weight != null ? c!.weight!.toStringAsFixed(0) : '');
@@ -94,6 +106,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       _shiftPreference = c.shiftPreference;
       _rating = c.rating;
       _isBlocked = c.isBlocked;
+      _isBlockedOffice = c.isBlockedOffice;
+      _isRecommended = c.isRecommended;
       _hasWorkedWithUs = c.hasWorkedWithUs || provider.getCaregiverPastClients(c.name).isNotEmpty;
       _isCurrentlyWorking = c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null;
       _pastClients = List<String>.from(provider.getCaregiverPastClients(c.name));
@@ -110,6 +124,10 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
     _nationalIdController.dispose();
     _phoneController.dispose();
     _qualificationController.dispose();
+    _educationLevelController.dispose();
+    _workSystemController.dispose();
+    _ageController.dispose();
+    _recommendationNoteController.dispose();
     _addressController.dispose();
     _residenceAreaController.dispose();
     _weightController.dispose();
@@ -178,8 +196,13 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
         }
       }
       final nationalId = _nationalIdController.text.trim();
-      final phone = _phoneController.text.trim();
+      final phone = CaregiverModel.normalizeEgyptianPhone(_phoneController.text.trim());
       final qualification = _qualificationController.text.trim();
+      final educationLevel = _educationLevelController.text.trim();
+      final workSystem = _workSystemController.text.trim();
+      final age = int.tryParse(_ageController.text.trim()) ??
+          CaregiverModel.extractAgeFromNationalId(nationalId);
+      final recommendationNote = _recommendationNoteController.text.trim();
       final address = _addressController.text.trim();
       final residenceArea = _residenceAreaController.text.trim();
       final weight = double.tryParse(_weightController.text.trim());
@@ -188,6 +211,79 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       final blockReason = _isBlocked ? _blockReasonController.text.trim() : null;
       final currentClientName = _isCurrentlyWorking ? _currentClientController.text.trim() : null;
       final notes = _notesController.text.trim();
+
+      // 🚨 إنذار الحماية التلقائي ضد البلوك العام والمكاتب المحظورة بالرقم القومي أو الموبايل
+      if (!_isBlocked) {
+        final blockedHit = provider.findBlockedCaregiverOrOffice(
+          phone: phone,
+          nationalId: nationalId,
+          excludeId: widget.caregiver?.id,
+        );
+        if (blockedHit != null && mounted) {
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (c) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                title: Row(
+                  children: [
+                    const Icon(Icons.gpp_bad_rounded, color: Color(0xFFDC2626), size: 28),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        blockedHit.isBlockedOffice
+                            ? '🚨 تحذير: الرقم مسجل في «المكاتب المحظورة»!'
+                            : '🚨 تحذير: هذا الشخص موجود في «البلوك العام»!',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                      ),
+                    ),
+                  ],
+                ),
+                content: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('الاسم في البلوك: ${blockedHit.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF7F1D1D))),
+                      if (blockedHit.phone.isNotEmpty)
+                        Text('الهاتف: ${blockedHit.phone}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                      if (blockedHit.nationalId.isNotEmpty)
+                        Text('الرقم القومي: ${blockedHit.nationalId}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Text(
+                        'سبب الحظر / التهمة: ${blockedHit.blockReason ?? "محظور في القائمة السوداء"}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFDC2626)),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+                    onPressed: () => Navigator.pop(c, false),
+                    child: const Text('إلغاء الحفظ (حماية المكتب)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('تجاهل والمتابعة على مسؤوليتي', style: TextStyle(fontFamily: 'Cairo', color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (proceed != true) {
+            if (mounted) setState(() => _isSaving = false);
+            return;
+          }
+        }
+      }
 
       if (widget.caregiver == null) {
         // Check if caregiver with same name already exists (e.g. was auto-created during service start)
@@ -199,6 +295,9 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             nationalId: nationalId,
             phone: phone,
             qualification: qualification,
+            educationLevel: educationLevel,
+            workSystem: workSystem,
+            age: age,
             address: address,
             residenceArea: residenceArea,
             weight: weight,
@@ -206,7 +305,10 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             shiftPreference: _shiftPreference,
             dailyPrice: dailyPrice,
             rating: _rating,
+            isRecommended: _isRecommended,
+            recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : existingCg.recommendationNote,
             isBlocked: _isBlocked,
+            isBlockedOffice: _isBlockedOffice,
             blockReason: blockReason,
             hasWorkedWithUs: _hasWorkedWithUs || _pastClients.isNotEmpty || existingCg.hasWorkedWithUs,
             pastClients: _pastClients.isNotEmpty ? _pastClients : existingCg.pastClients,
@@ -236,6 +338,9 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             nationalId: nationalId,
             phone: phone,
             qualification: qualification,
+            educationLevel: educationLevel,
+            workSystem: workSystem,
+            age: age,
             address: address,
             residenceArea: residenceArea,
             weight: weight,
@@ -243,7 +348,10 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             shiftPreference: _shiftPreference,
             dailyPrice: dailyPrice,
             rating: _rating,
+            isRecommended: _isRecommended,
+            recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : null,
             isBlocked: _isBlocked,
+            isBlockedOffice: _isBlockedOffice,
             blockReason: blockReason,
             hasWorkedWithUs: _hasWorkedWithUs || _pastClients.isNotEmpty,
             pastClients: _pastClients,
@@ -273,6 +381,9 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
           nationalId: nationalId,
           phone: phone,
           qualification: qualification,
+          educationLevel: educationLevel,
+          workSystem: workSystem,
+          age: age,
           address: address,
           residenceArea: residenceArea,
           weight: weight,
@@ -280,7 +391,10 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
           shiftPreference: _shiftPreference,
           dailyPrice: dailyPrice,
           rating: _rating,
+          isRecommended: _isRecommended,
+          recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : null,
           isBlocked: _isBlocked,
+          isBlockedOffice: _isBlockedOffice,
           blockReason: blockReason,
           hasWorkedWithUs: _hasWorkedWithUs || _pastClients.isNotEmpty,
           pastClients: _pastClients,
@@ -452,32 +566,156 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                       ),
                       const SizedBox(height: 14),
 
-                      // 2. National ID & Phone
+                      // 2. National ID & Phone (with live Auto-Age & Blacklist Check!)
+                      Builder(
+                        builder: (ctx) {
+                          final liveProvider = ctx.read<AppProvider>();
+                          final liveBlock = !_isBlocked
+                              ? liveProvider.findBlockedCaregiverOrOffice(
+                                  phone: _phoneController.text,
+                                  nationalId: _nationalIdController.text,
+                                  excludeId: widget.caregiver?.id,
+                                )
+                              : null;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              responsivePair(
+                                TextFormField(
+                                  controller: _nationalIdController,
+                                  keyboardType: TextInputType.number,
+                                  maxLength: 14,
+                                  onChanged: (v) {
+                                    final autoAge = CaregiverModel.extractAgeFromNationalId(v);
+                                    if (autoAge != null && _ageController.text.trim().isEmpty) {
+                                      _ageController.text = '$autoAge';
+                                    }
+                                    setState(() {});
+                                  },
+                                  decoration: InputDecoration(
+                                    labelText: 'الرقم القومي (14 رقم — يحسب السن تلقائياً)',
+                                    prefixIcon: const Icon(Icons.credit_card, color: Colors.teal),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                    filled: true,
+                                    fillColor: Colors.grey.shade50,
+                                    counterText: '',
+                                  ),
+                                ),
+                                TextFormField(
+                                  controller: _phoneController,
+                                  keyboardType: TextInputType.phone,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: InputDecoration(
+                                    labelText: 'رقم التليفون للتواصل *',
+                                    prefixIcon: const Icon(Icons.phone, color: Colors.green),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                    filled: true,
+                                    fillColor: Colors.grey.shade50,
+                                  ),
+                                  validator: (val) => val == null || val.trim().isEmpty ? 'رقم التليفون مطلوب' : null,
+                                ),
+                              ),
+                              if (liveBlock != null) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF2F2),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.gpp_bad_rounded, color: Color(0xFFDC2626), size: 22),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          '🚨 إنذار بلوك فوري: الرقم يطابق "${liveBlock.name}" (${liveBlock.blockReason ?? "محظور"})',
+                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 2b. Age, Education & Work System
                       responsivePair(
                         TextFormField(
-                          controller: _nationalIdController,
+                          controller: _ageController,
                           keyboardType: TextInputType.number,
-                          maxLength: 14,
                           decoration: InputDecoration(
-                            labelText: 'الرقم القومي (14 رقم)',
-                            prefixIcon: const Icon(Icons.credit_card, color: Colors.teal),
+                            labelText: 'السن (سنة)',
+                            prefixIcon: const Icon(Icons.cake_outlined, color: Colors.deepPurple),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                             filled: true,
                             fillColor: Colors.grey.shade50,
-                            counterText: '',
+                            helperText: 'يُحسب تلقائياً من الرقم القومي',
                           ),
                         ),
                         TextFormField(
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
+                          controller: _educationLevelController,
                           decoration: InputDecoration(
-                            labelText: 'رقم التليفون للتواصل *',
-                            prefixIcon: const Icon(Icons.phone, color: Colors.green),
+                            labelText: 'مستوى التعليم',
+                            prefixIcon: const Icon(Icons.menu_book_rounded, color: Colors.indigo),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                             filled: true,
                             fillColor: Colors.grey.shade50,
+                            helperText: 'مثال: متعلمة / دبلوم / كلية تمريض',
                           ),
-                          validator: (val) => val == null || val.trim().isEmpty ? 'رقم التليفون مطلوب' : null,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _workSystemController,
+                        decoration: InputDecoration(
+                          labelText: 'نظام الشغل المفضل (شفتات / إقامة / سد إجازة / روستر)',
+                          prefixIcon: const Icon(Icons.work_outline_rounded, color: Colors.teal),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          filled: true,
+                          fillColor: Colors.grey.shade50,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _isRecommended ? const Color(0xFFFFFBEB) : Colors.grey.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _isRecommended ? const Color(0xFFF59E0B) : Colors.grey.shade300),
+                        ),
+                        child: Column(
+                          children: [
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              title: const Text('⭐ مرشح وموثوق من الإدارة', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900)),
+                              subtitle: const Text('يظهر في تبويب المرشحين الموثوقين بسرعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                              value: _isRecommended,
+                              activeThumbColor: const Color(0xFFD97706),
+                              onChanged: (v) => setState(() => _isRecommended = v),
+                            ),
+                            if (_isRecommended)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: TextFormField(
+                                  controller: _recommendationNoteController,
+                                  decoration: InputDecoration(
+                                    labelText: 'سبب الترشيح / تقييم الإدارة',
+                                    hintText: 'مثال: كويسة - مش خاينة - بتشيل دروبات',
+                                    isDense: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),

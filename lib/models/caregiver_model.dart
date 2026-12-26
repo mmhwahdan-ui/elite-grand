@@ -4,16 +4,22 @@ class CaregiverModel {
   final String name; // الاسم
   final String nationalId; // الرقم القومي (14 رقم)
   final String phone; // رقم التليفون
-  final String qualification; // المؤهل
-  final String address; // العنوان التفصيلي
+  final String qualification; // المؤهل / التخصص
+  final String educationLevel; // مستوى التعليم
+  final String workSystem; // نظام الشغل (شفتات / إقامة / سد إجازة / روستر)
+  final int? age; // السن
+  final String address; // العنوان التفصيلي / سكن البطاقة
   final String residenceArea; // مكان السكن / المنطقة / المحافظة
   final double? weight; // الوزن بالكيلوجرام
   final double? height; // الطول بالسنتيمتر
   final String shiftPreference; // 'hours12' | 'hours24' | 'both'
   final double dailyPrice; // سعره / اليومية الافتراضية
   final double rating; // التقييم من 1 إلى 5
-  final bool isBlocked; // حظره بسبب مشاكل
-  final String? blockReason; // نوع المشكلة / سبب الحظر
+  final bool isRecommended; // مرشح وموثوق من الإدارة ⭐
+  final String? recommendationNote; // تفاصيل الترشيح والتقييم
+  final bool isBlocked; // حظره بسبب مشاكل (البلوك العام)
+  final bool isBlockedOffice; // مكتب محظور (ورقة مكتب في البلوك)
+  final String? blockReason; // نوع المشكلة / التهمة / سبب الحظر
   final bool hasWorkedWithUs; // إذا كان قد اشتغل مع شركتنا من قبل
   final List<String> pastClients; // أسماء العملاء الذين اشتغل معهم
   final bool isCurrentlyWorking; // شغال معانا الآن
@@ -47,6 +53,9 @@ class CaregiverModel {
     this.nationalId = '',
     this.phone = '',
     this.qualification = '',
+    this.educationLevel = '',
+    this.workSystem = '',
+    this.age,
     this.address = '',
     this.residenceArea = '',
     this.weight,
@@ -54,7 +63,10 @@ class CaregiverModel {
     this.shiftPreference = 'both',
     this.dailyPrice = 0.0,
     this.rating = 5.0,
+    this.isRecommended = false,
+    this.recommendationNote,
     this.isBlocked = false,
+    this.isBlockedOffice = false,
     this.blockReason,
     this.hasWorkedWithUs = false,
     this.pastClients = const [],
@@ -147,6 +159,56 @@ class CaregiverModel {
     return null;
   }
 
+  /// السن الفعلي (من حقل السن المباشر أو محسوباً تلقائياً من الرقم القومي المصري 14 رقم)
+  int? get effectiveAge => age ?? extractAgeFromNationalId(nationalId);
+
+  /// استخراج السن تلقائياً من الرقم القومي المصري المكون من 14 رقم
+  static int? extractAgeFromNationalId(String rawNid) {
+    final digits = _toWesternDigits(rawNid).replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length != 14) return null;
+    final centuryDigit = int.tryParse(digits[0]);
+    final yy = int.tryParse(digits.substring(1, 3));
+    final mm = int.tryParse(digits.substring(3, 5));
+    final dd = int.tryParse(digits.substring(5, 7));
+    if (centuryDigit == null || yy == null || mm == null || dd == null) return null;
+    if (centuryDigit != 2 && centuryDigit != 3) return null;
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    final birthYear = (centuryDigit == 2 ? 1900 : 2000) + yy;
+    final now = DateTime.now();
+    int computed = now.year - birthYear;
+    if (now.month < mm || (now.month == mm && now.day < dd)) {
+      computed--;
+    }
+    if (computed < 14 || computed > 90) return null;
+    return computed;
+  }
+
+  /// توحيد رقم الموبايل المصري (تحويل الأرقام العربية، إزالة المسافات، وإضافة الصفر الناقص في البداية)
+  static String normalizeEgyptianPhone(String raw) {
+    var d = _toWesternDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.isEmpty) return '';
+    if (d.startsWith('0020') && d.length >= 14) {
+      d = d.substring(3);
+    } else if (d.startsWith('20') && d.length == 12) {
+      d = '0${d.substring(2)}';
+    }
+    if (d.length == 10 &&
+        (d.startsWith('10') || d.startsWith('11') || d.startsWith('12') || d.startsWith('15'))) {
+      d = '0$d';
+    }
+    return d;
+  }
+
+  static String _toWesternDigits(String input) {
+    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    const persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+    var out = input;
+    for (int i = 0; i < 10; i++) {
+      out = out.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+    }
+    return out;
+  }
+
   CaregiverModel copyWith({
     String? id,
     String? code,
@@ -154,6 +216,10 @@ class CaregiverModel {
     String? nationalId,
     String? phone,
     String? qualification,
+    String? educationLevel,
+    String? workSystem,
+    int? age,
+    bool clearAge = false,
     String? address,
     String? residenceArea,
     double? weight,
@@ -161,7 +227,10 @@ class CaregiverModel {
     String? shiftPreference,
     double? dailyPrice,
     double? rating,
+    bool? isRecommended,
+    String? recommendationNote,
     bool? isBlocked,
+    bool? isBlockedOffice,
     String? blockReason,
     bool? hasWorkedWithUs,
     List<String>? pastClients,
@@ -214,6 +283,9 @@ class CaregiverModel {
       nationalId: nationalId ?? this.nationalId,
       phone: phone ?? this.phone,
       qualification: qualification ?? this.qualification,
+      educationLevel: educationLevel ?? this.educationLevel,
+      workSystem: workSystem ?? this.workSystem,
+      age: clearAge ? null : (age ?? this.age),
       address: address ?? this.address,
       residenceArea: residenceArea ?? this.residenceArea,
       weight: weight ?? this.weight,
@@ -221,7 +293,10 @@ class CaregiverModel {
       shiftPreference: shiftPreference ?? this.shiftPreference,
       dailyPrice: dailyPrice ?? this.dailyPrice,
       rating: rating ?? this.rating,
+      isRecommended: isRecommended ?? this.isRecommended,
+      recommendationNote: recommendationNote ?? this.recommendationNote,
       isBlocked: isBlocked ?? this.isBlocked,
+      isBlockedOffice: isBlockedOffice ?? this.isBlockedOffice,
       blockReason: blockReason ?? this.blockReason,
       hasWorkedWithUs: hasWorkedWithUs ?? this.hasWorkedWithUs,
       pastClients: pastClients ?? this.pastClients,
@@ -266,6 +341,9 @@ class CaregiverModel {
       'nationalId': nationalId,
       'phone': phone,
       'qualification': qualification,
+      if (educationLevel.isNotEmpty) 'educationLevel': educationLevel,
+      if (workSystem.isNotEmpty) 'workSystem': workSystem,
+      if (age != null) 'age': age,
       'address': address,
       'residenceArea': residenceArea,
       'weight': weight,
@@ -273,7 +351,10 @@ class CaregiverModel {
       'shiftPreference': shiftPreference,
       'dailyPrice': dailyPrice,
       'rating': rating,
+      if (isRecommended) 'isRecommended': isRecommended,
+      if (recommendationNote != null && recommendationNote!.isNotEmpty) 'recommendationNote': recommendationNote,
       'isBlocked': isBlocked,
+      if (isBlockedOffice) 'isBlockedOffice': isBlockedOffice,
       'blockReason': blockReason,
       'hasWorkedWithUs': hasWorkedWithUs,
       'pastClients': pastClients,
@@ -328,6 +409,9 @@ class CaregiverModel {
       nationalId: map['nationalId'] ?? '',
       phone: phoneClean(map['phone']),
       qualification: map['qualification'] ?? '',
+      educationLevel: map['educationLevel'] ?? '',
+      workSystem: map['workSystem'] ?? '',
+      age: (map['age'] as num?)?.toInt(),
       address: map['address'] ?? '',
       residenceArea: map['residenceArea'] ?? '',
       weight: (map['weight'] as num?)?.toDouble(),
@@ -335,7 +419,10 @@ class CaregiverModel {
       shiftPreference: map['shiftPreference'] ?? 'both',
       dailyPrice: (map['dailyPrice'] as num?)?.toDouble() ?? 0.0,
       rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
+      isRecommended: map['isRecommended'] == true,
+      recommendationNote: map['recommendationNote']?.toString(),
       isBlocked: map['isBlocked'] ?? false,
+      isBlockedOffice: map['isBlockedOffice'] == true,
       blockReason: map['blockReason'],
       hasWorkedWithUs: map['hasWorkedWithUs'] ?? false,
       pastClients: (map['pastClients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
@@ -367,6 +454,8 @@ class CaregiverModel {
 
   static String phoneClean(dynamic val) {
     if (val == null) return '';
-    return val.toString();
+    final s = val.toString().trim();
+    if (s.isEmpty) return '';
+    return normalizeEgyptianPhone(s);
   }
 }
