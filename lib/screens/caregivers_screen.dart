@@ -79,6 +79,10 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
         final ws = '${c.workSystem} ${c.notes ?? ''}';
         if (c.isBlocked || !(ws.contains('سد') || ws.contains('اجاز') || ws.contains('إجاز') || ws.contains('دروب'))) return false;
       }
+      if (_selectedFilter == 'roster') {
+        final ws = '${c.workSystem} ${c.qualification} ${c.notes ?? ''}';
+        if (c.isBlocked || !ws.contains('روستر')) return false;
+      }
 
       // Search query (matches name, code, phone, NID, area, qualification, workSystem, education, blockReason, notes)
       if (searchQuery.isNotEmpty) {
@@ -106,6 +110,9 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     final workingCount = nonOfficeCaregivers.where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null).length;
     final blockedCount = nonOfficeCaregivers.where((c) => c.isBlocked).length;
     final blockedOfficesCount = caregivers.where((c) => c.isBlockedOffice).length;
+    final rosterCount = nonOfficeCaregivers
+        .where((c) => !c.isBlocked && '${c.workSystem} ${c.qualification} ${c.notes ?? ''}'.contains('روستر'))
+        .length;
     final availableCount = nonOfficeCaregivers.where((c) => !c.isBlocked && !c.isCurrentlyWorking && provider.getCaregiverCurrentCase(c.name) == null).length;
     final selfRegCount = nonOfficeCaregivers.where((c) => c.createdBy == 'self_registration').length;
 
@@ -470,6 +477,8 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                 _buildFilterChip('تمريض خاص', 'priv_nurse', icon: Icons.medical_services_outlined, activeColor: const Color(0xFF0F766E)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('جليسة مسنين', 'sitter', icon: Icons.elderly_rounded, activeColor: const Color(0xFF7C3AED)),
+                                const SizedBox(width: 6),
+                                _buildFilterChip('روستر ($rosterCount)', 'roster', icon: Icons.event_repeat_rounded, activeColor: const Color(0xFF4F46E5)),
                                 const SizedBox(width: 6),
                                 _buildFilterChip('سد إجازة', 'relief', icon: Icons.swap_horiz_rounded, activeColor: const Color(0xFFB45309)),
                                 const SizedBox(width: 6),

@@ -402,16 +402,44 @@ class CaregiverModel {
     final safeLoginLng = (rawLoginLng != null && rawLoginLng != 0.0 && rawLoginLng.abs() > 0.001) ? rawLoginLng : null;
     final hasLoginLoc = safeLoginLat != null && safeLoginLng != null;
 
+    final rawCode = (map['code'] ?? '').toString().trim();
+    final rawNotes = map['notes']?.toString() ?? '';
+    final rawNid = (map['nationalId'] ?? '').toString();
+    final rawQual = (map['qualification'] ?? '').toString();
+
+    // Resilient fallbacks so even if an older app version syncs back without new JSON keys,
+    // recommended / roster / blocked-office / age tags are NEVER lost!
+    final bool recoveredBlockedOffice =
+        map['isBlockedOffice'] == true || rawCode.toUpperCase().startsWith('BO-');
+    final bool recoveredRecommended =
+        map['isRecommended'] == true || rawNotes.contains('⭐ مرشح') || rawNotes.contains('مرشح وموثوق');
+    String recoveredWorkSystem = (map['workSystem'] ?? '').toString().trim();
+    if (recoveredWorkSystem.isEmpty) {
+      final m = RegExp(r'نظام:\s*([^|]+)').firstMatch(rawNotes);
+      if (m != null) recoveredWorkSystem = m.group(1)!.trim();
+    }
+    String recoveredEducation = (map['educationLevel'] ?? '').toString().trim();
+    if (recoveredEducation.isEmpty) {
+      final m = RegExp(r'التعليم:\s*([^|]+)').firstMatch(rawNotes);
+      if (m != null) recoveredEducation = m.group(1)!.trim();
+    }
+    int? recoveredAge = (map['age'] as num?)?.toInt();
+    if (recoveredAge == null) {
+      final m = RegExp(r'السن:\s*(\d{2})').firstMatch(rawNotes);
+      if (m != null) recoveredAge = int.tryParse(m.group(1)!);
+    }
+    recoveredAge ??= extractAgeFromNationalId(rawNid);
+
     return CaregiverModel(
       id: map['id'] ?? '',
-      code: map['code'] ?? '',
+      code: rawCode,
       name: map['name'] ?? '',
-      nationalId: map['nationalId'] ?? '',
+      nationalId: rawNid,
       phone: phoneClean(map['phone']),
-      qualification: map['qualification'] ?? '',
-      educationLevel: map['educationLevel'] ?? '',
-      workSystem: map['workSystem'] ?? '',
-      age: (map['age'] as num?)?.toInt(),
+      qualification: rawQual,
+      educationLevel: recoveredEducation,
+      workSystem: recoveredWorkSystem,
+      age: recoveredAge,
       address: map['address'] ?? '',
       residenceArea: map['residenceArea'] ?? '',
       weight: (map['weight'] as num?)?.toDouble(),
@@ -419,10 +447,10 @@ class CaregiverModel {
       shiftPreference: map['shiftPreference'] ?? 'both',
       dailyPrice: (map['dailyPrice'] as num?)?.toDouble() ?? 0.0,
       rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
-      isRecommended: map['isRecommended'] == true,
+      isRecommended: recoveredRecommended,
       recommendationNote: map['recommendationNote']?.toString(),
       isBlocked: map['isBlocked'] ?? false,
-      isBlockedOffice: map['isBlockedOffice'] == true,
+      isBlockedOffice: recoveredBlockedOffice,
       blockReason: map['blockReason'],
       hasWorkedWithUs: map['hasWorkedWithUs'] ?? false,
       pastClients: (map['pastClients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
