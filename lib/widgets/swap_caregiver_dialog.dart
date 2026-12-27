@@ -30,6 +30,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
   final TextEditingController _searchCtrl = TextEditingController();
   late TextEditingController _newNurseNameCtrl;
   late TextEditingController _newNursePhoneCtrl;
+  late TextEditingController _newNurseNidCtrl;
   late TextEditingController _newNurseQualCtrl;
   late TextEditingController _newNursePriceCtrl;
   late TextEditingController _newClientPriceCtrl;
@@ -54,6 +55,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _effectiveDate = DateTime(now.year, now.month, now.day);
     _newNurseNameCtrl = TextEditingController();
     _newNursePhoneCtrl = TextEditingController();
+    _newNurseNidCtrl = TextEditingController();
     _newNurseQualCtrl = TextEditingController();
     _newNursePriceCtrl = TextEditingController(
       text: widget.client.nurseDailyPrice > 0 ? widget.client.nurseDailyPrice.toStringAsFixed(0) : '',
@@ -69,6 +71,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _searchCtrl.dispose();
     _newNurseNameCtrl.dispose();
     _newNursePhoneCtrl.dispose();
+    _newNurseNidCtrl.dispose();
     _newNurseQualCtrl.dispose();
     _newNursePriceCtrl.dispose();
     _newClientPriceCtrl.dispose();
@@ -102,9 +105,13 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     final oldOpening = (oldCg != null && oldCg.openingBalance > 0) ? oldCg.openingBalance : 0.0;
     final netDueOldNurseAtSwap = (oldNurseElapsedEarned + oldOpening) - oldNurseTotalReceived;
 
-    // Live searchable pool of non-blocked caregivers
+    // Live searchable pool of non-blocked caregivers (supports Name, National ID, Phone, Code, Area, Specialty)
     final query = _searchCtrl.text.trim().toLowerCase();
-    final normQueryPhone = CaregiverModel.normalizeEgyptianPhone(query);
+    final normQueryDigits = CaregiverModel.normalizeEgyptianPhone(query);
+    final rawDigitsQuery = query
+        .replaceAll('٠', '0').replaceAll('١', '1').replaceAll('٢', '2').replaceAll('٣', '3').replaceAll('٤', '4')
+        .replaceAll('٥', '5').replaceAll('٦', '6').replaceAll('٧', '7').replaceAll('٨', '8').replaceAll('٩', '9')
+        .replaceAll(RegExp(r'[^0-9]'), '');
     final candidateCaregivers = provider.caregivers.where((c) {
       if (c.isBlocked || c.isBlockedOffice) return false;
       if (provider.isNurseNameMatch(c.name, oldNurse)) return false;
@@ -112,7 +119,9 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
       return c.name.toLowerCase().contains(query) ||
           c.code.toLowerCase().contains(query) ||
           c.phone.contains(query) ||
-          (normQueryPhone.length >= 4 && c.phone.contains(normQueryPhone)) ||
+          (normQueryDigits.length >= 4 && c.phone.contains(normQueryDigits)) ||
+          (rawDigitsQuery.length >= 4 && c.nationalId.contains(rawDigitsQuery)) ||
+          c.nationalId.contains(query) ||
           c.qualification.toLowerCase().contains(query) ||
           c.residenceArea.toLowerCase().contains(query);
     }).toList();
@@ -124,11 +133,13 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
       return a.name.compareTo(b.name);
     });
 
-    // Real-time Blacklist / Blocked Office check on entered phone or name
+    // Real-time Blacklist / Blocked Office check on entered phone, National ID, search box, or name
     final typedPhone = _newNursePhoneCtrl.text.trim();
-    CaregiverModel? blacklistHit = typedPhone.length >= 9
-        ? provider.findBlockedCaregiverOrOffice(phone: typedPhone)
-        : null;
+    final typedNid = _newNurseNidCtrl.text.trim();
+    CaregiverModel? blacklistHit = provider.findBlockedCaregiverOrOffice(
+      phone: typedPhone.length >= 9 ? typedPhone : (rawDigitsQuery.length >= 10 && rawDigitsQuery.length <= 12 ? rawDigitsQuery : null),
+      nationalId: typedNid.length >= 10 ? typedNid : (rawDigitsQuery.length >= 10 ? rawDigitsQuery : null),
+    );
     if (blacklistHit == null && _newNurseNameCtrl.text.trim().length >= 3) {
       final qName = _newNurseNameCtrl.text.trim().toLowerCase();
       for (final c in provider.caregivers) {
@@ -299,7 +310,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                         onChanged: (_) => setState(() {}),
                         style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
                         decoration: InputDecoration(
-                          hintText: 'ابحث في سجل الكوادر بالاسم، الكود، الموبايل، أو المنطقة...',
+                          hintText: 'ابحث بالاسم، الرقم القومي، الموبايل، الكود، أو المنطقة...',
                           prefixIcon: const Icon(Icons.search_rounded, size: 20),
                           suffixIcon: _searchCtrl.text.isNotEmpty
                               ? IconButton(
@@ -342,6 +353,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                                         _selectedCaregiver = cg;
                                         _newNurseNameCtrl.text = cg.name;
                                         _newNursePhoneCtrl.text = cg.phone;
+                                        _newNurseNidCtrl.text = cg.nationalId;
                                         _newNurseQualCtrl.text = cg.qualification;
                                         if (cg.dailyPrice > 0) {
                                           _newNursePriceCtrl.text = cg.dailyPrice.toStringAsFixed(0);
@@ -385,7 +397,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                                                   ],
                                                 ),
                                                 Text(
-                                                  '${cg.qualification.isNotEmpty ? cg.qualification : 'تمريض'}${cg.phone.isNotEmpty ? ' • ${cg.phone}' : ''}${cg.residenceArea.isNotEmpty ? ' • ${cg.residenceArea}' : ''}',
+                                                  '${cg.qualification.isNotEmpty ? cg.qualification : 'تمريض'}${cg.phone.isNotEmpty ? ' • ${cg.phone}' : ''}${cg.nationalId.isNotEmpty ? ' • قومي: ${cg.nationalId}' : ''}${cg.residenceArea.isNotEmpty ? ' • ${cg.residenceArea}' : ''}',
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.blueGrey),
@@ -478,17 +490,30 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
-                              controller: _newNurseQualCtrl,
+                              controller: _newNurseNidCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
                               style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
                               decoration: InputDecoration(
-                                labelText: 'التخصص (تمريض خاص/حكومي/جليسة)',
-                                prefixIcon: const Icon(Icons.medical_services_outlined, size: 18),
+                                labelText: 'الرقم القومي (14 رقم — فحص البلوك)',
+                                prefixIcon: const Icon(Icons.badge_outlined, size: 18),
                                 isDense: true,
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _newNurseQualCtrl,
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
+                        decoration: InputDecoration(
+                          labelText: 'التخصص (تمريض خاص / حكومي / جليسة)',
+                          prefixIcon: const Icon(Icons.medical_services_outlined, size: 18),
+                          isDense: true,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
                       ),
                       if (isManualNew)
                         CheckboxListTile(
@@ -796,6 +821,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
         newNurseDailyPrice: newNursePrice,
         newClientDailyPrice: newClientPrice,
         newNursePhone: _newNursePhoneCtrl.text.trim(),
+        newNurseNationalId: _newNurseNidCtrl.text.trim(),
         newNurseQualification: _newNurseQualCtrl.text.trim(),
         createCaregiverIfMissing: _createCaregiverIfMissing,
         reason: _reasonCtrl.text.trim(),

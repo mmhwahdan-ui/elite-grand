@@ -5047,6 +5047,7 @@ class AppProvider extends ChangeNotifier {
     double? newNurseDailyPrice,
     double? newClientDailyPrice,
     String? newNursePhone,
+    String? newNurseNationalId,
     String? newNurseQualification,
     bool createCaregiverIfMissing = false,
     String reason = 'تبديل مقدم الخدمة',
@@ -5063,11 +5064,13 @@ class AppProvider extends ChangeNotifier {
     CaregiverModel? existingNewCg = findCaregiverByName(trimmedNewName);
     if (existingNewCg == null && createCaregiverIfMissing) {
       final cleanPhone = newNursePhone != null ? CaregiverModel.normalizeEgyptianPhone(newNursePhone) : '';
+      final cleanNid = newNurseNationalId != null ? _toWesternDigits(newNurseNationalId).replaceAll(RegExp(r'[^0-9]'), '') : '';
       final nextCode = generateNextCaregiverCode();
       final created = CaregiverModel(
         id: 'cg_${DateTime.now().millisecondsSinceEpoch}',
         code: nextCode,
         name: trimmedNewName,
+        nationalId: cleanNid,
         phone: cleanPhone,
         qualification: (newNurseQualification ?? '').trim(),
         dailyPrice: newNurseDailyPrice ?? client.nurseDailyPrice,
