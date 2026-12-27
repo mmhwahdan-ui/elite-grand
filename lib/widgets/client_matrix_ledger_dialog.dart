@@ -9,6 +9,7 @@ import '../screens/client_detail_screen.dart';
 import 'caregiver_matrix_ledger_dialog.dart';
 import 'client_status_dates_dialog.dart';
 import 'delete_service_day_dialog.dart';
+import 'swap_caregiver_dialog.dart';
 
 /// جدول حسابات الحالة النشطة التفاعلي:
 /// - العمود الأول على اليمين: اسم مقدم الخدمة (مع إمكانية تعديله وتعديل حساباته)
@@ -253,6 +254,20 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
 
                     const SizedBox(width: 6),
                     if (canEdit && viewingArchived == null) ...[
+                      ElevatedButton.icon(
+                        onPressed: () => showDialog(
+                          context: context,
+                          builder: (_) => SwapCaregiverDialog(client: client),
+                        ),
+                        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                        label: const Text('تبديل التمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFD97706),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                        ),
+                      ),
                       ElevatedButton.icon(
                         onPressed: () => _showAddOrEditDateDialog(context, provider, client, DateTime.now(), null),
                         icon: const Icon(Icons.add_circle_outline_rounded, size: 15),

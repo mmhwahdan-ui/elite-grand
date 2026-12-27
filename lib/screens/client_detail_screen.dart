@@ -97,10 +97,10 @@ class ClientDetailScreen extends StatelessWidget {
                   );
                 },
               ),
-            if (provider.isManager || provider.isAccountant || provider.canEditAnyData)
+            if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canDistributeShifts)
               IconButton(
-                icon: const Icon(Icons.swap_horiz_rounded),
-                tooltip: 'تبديل مقدم الخدمة / الممرض',
+                icon: const Icon(Icons.swap_horiz_rounded, color: Colors.amberAccent),
+                tooltip: 'تبديل التمريض وسعر الحالة',
                 onPressed: () {
                   showDialog(
                     context: context,
@@ -390,6 +390,28 @@ class ClientDetailScreen extends StatelessWidget {
                                         ),
                                       );
                                     },
+                                  ),
+                                if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canDistributeShifts)
+                                  ElevatedButton.icon(
+                                    onPressed: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (_) => SwapCaregiverDialog(client: client),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                                    label: const Text(
+                                      'تبديل التمريض',
+                                      style: TextStyle(fontSize: 11.5, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFD97706),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      minimumSize: const Size(0, 30),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
                                   ),
                               ],
                             ),

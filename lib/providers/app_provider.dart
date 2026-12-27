@@ -5045,62 +5045,138 @@ class AppProvider extends ChangeNotifier {
     required String newNurseName,
     required DateTime effectiveDate,
     double? newNurseDailyPrice,
-    String reason = 'تبديل مقدم الخدمة في وسط الأسبوع',
+    double? newClientDailyPrice,
+    String? newNursePhone,
+    String? newNurseQualification,
+    bool createCaregiverIfMissing = false,
+    String reason = 'تبديل مقدم الخدمة',
   }) async {
     final clientIndex = _clients.indexWhere((c) => c.id == clientId);
     if (clientIndex == -1) return 0;
     final client = _clients[clientIndex];
 
     final effectiveNorm = DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
-    final cleanNewNurse = getCanonicalNurseName(newNurseName.trim());
+    final trimmedNewName = newNurseName.trim();
+    if (trimmedNewName.isEmpty) return 0;
 
-    // 0. تثبيت الأيام المنقضية قبل تاريخ التبديل على اسم وأجر الممرض القديم لمنع ضياعها أو تكرارها
-    _freezeUnloggedDaysBeforeDate(client, effectiveNorm, oldNurseName, client.nurseDailyPrice);
+    // 0. إنشاء ملف كادر جديد تلقائياً إذا طلب المستخدم وكان غير مكود
+    CaregiverModel? existingNewCg = findCaregiverByName(trimmedNewName);
+    if (existingNewCg == null && createCaregiverIfMissing) {
+      final cleanPhone = newNursePhone != null ? CaregiverModel.normalizeEgyptianPhone(newNursePhone) : '';
+      final nextCode = generateNextCaregiverCode();
+      final created = CaregiverModel(
+        id: 'cg_${DateTime.now().millisecondsSinceEpoch}',
+        code: nextCode,
+        name: trimmedNewName,
+        phone: cleanPhone,
+        qualification: (newNurseQualification ?? '').trim(),
+        dailyPrice: newNurseDailyPrice ?? client.nurseDailyPrice,
+        hasWorkedWithUs: true,
+        pastClients: [client.name],
+        isCurrentlyWorking: true,
+        currentClientName: client.name,
+        workStartDate: effectiveNorm,
+        createdBy: _currentUser?.username ?? 'wahdan',
+      );
+      _caregivers.add(created);
+      existingNewCg = created;
+      _invalidateDerivedCaches();
+    }
 
+    final cleanNewNurse = existingNewCg != null ? existingNewCg.name : getCanonicalNurseName(trimmedNewName);
+    final effectiveNewNursePrice = newNurseDailyPrice ?? client.nurseDailyPrice;
+    final effectiveNewClientPrice = newClientDailyPrice ?? client.dailyPrice;
+    final bool clientPriceChanged = newClientDailyPrice != null && (newClientDailyPrice - client.dailyPrice).abs() > 0.01;
+    final cleanOldNurse = oldNurseName.trim().isEmpty ? 'غير محدد' : oldNurseName.trim();
+
+    // 1. تثبيت الأيام المنقضية قبل تاريخ التبديل على اسم وأجر الممرض القديم وسعر العميل القديم لمنع أي تغيير رجعي
+    _freezeUnloggedDaysBeforeDate(client, effectiveNorm, cleanOldNurse, client.nurseDailyPrice);
+
+    // 2. تحديث أي ورديات مسجلة من تاريخ التبديل فصاعداً (تحديث الممرض + أجر الممرض + سعر العميل إن تغير)
     int modifiedDaysCount = 0;
-
+    final dateFmt = DateFormat('yyyy/MM/dd');
+    final bool oldWasUnassigned = cleanOldNurse == 'غير محدد' || cleanOldNurse == 'متغير';
     for (int i = 0; i < _serviceDays.length; i++) {
       final day = _serviceDays[i];
       if (day.clientId == clientId && day.shiftType != 'day_off') {
         final dNorm = DateTime(day.date.year, day.date.month, day.date.day);
-        if (!dNorm.isBefore(effectiveNorm) && isNurseNameMatch(day.nurseName, oldNurseName)) {
+        if (!dNorm.isBefore(effectiveNorm) &&
+            (oldWasUnassigned || day.nurseName.trim().isEmpty || isNurseNameMatch(day.nurseName, cleanOldNurse))) {
+          final noteExtra = 'تبديل تمريض ${dateFmt.format(effectiveDate)}: من $cleanOldNurse إلى $cleanNewNurse'
+              '${clientPriceChanged ? ' (سعر العميل: ${effectiveNewClientPrice.toStringAsFixed(0)} ج)' : ''}'
+              '${reason.trim().isNotEmpty ? ' ($reason)' : ''}';
           _serviceDays[i] = day.copyWith(
             nurseName: cleanNewNurse,
-            nursePrice: newNurseDailyPrice ?? day.nursePrice,
-            notes: (day.notes.isNotEmpty ? day.notes + ' | ' : '') + 'تم التبديل من $oldNurseName إلى $cleanNewNurse بتاريخ ${DateFormat('yyyy/MM/dd').format(effectiveDate)} ($reason)',
+            nursePrice: effectiveNewNursePrice,
+            clientPrice: clientPriceChanged ? effectiveNewClientPrice : day.clientPrice,
+            notes: day.notes.isNotEmpty ? '${day.notes} | $noteExtra' : noteExtra,
           );
           modifiedDaysCount++;
         }
       }
     }
 
-    // Update active nurse on client if swap is effective today or past
+    // 3. تحديث بيانات عقد الحالة اعتباراً من التبديل (يشمل الماضي واليوم والغد لأن اليوم مُجمّد بالفعل بالأعلى)
     final today = DateTime.now();
     final todayNorm = DateTime(today.year, today.month, today.day);
-    if (!effectiveNorm.isAfter(todayNorm)) {
+    final priceNote = clientPriceChanged
+        ? ' | سعر العميل: من ${client.dailyPrice.toStringAsFixed(0)} إلى ${effectiveNewClientPrice.toStringAsFixed(0)} ج'
+        : ' | سعر العميل ثابت (${client.dailyPrice.toStringAsFixed(0)} ج)';
+    final swapAudit = '[تبديل تمريض ${dateFmt.format(effectiveDate)}: من ($cleanOldNurse) إلى ($cleanNewNurse) بأجر تمريض ${effectiveNewNursePrice.toStringAsFixed(0)} ج$priceNote'
+        '${reason.trim().isNotEmpty ? ' - $reason' : ''}]';
+
+    if (!effectiveNorm.isAfter(todayNorm.add(const Duration(days: 1)))) {
       _clients[clientIndex] = client.copyWith(
         nurseAssigned: cleanNewNurse,
-        nurseDailyPrice: newNurseDailyPrice ?? client.nurseDailyPrice,
+        nurseDailyPrice: effectiveNewNursePrice,
+        dailyPrice: clientPriceChanged ? effectiveNewClientPrice : client.dailyPrice,
+        notes: client.notes.isEmpty ? swapAudit : '${client.notes}\n$swapAudit',
+        updatedAt: DateTime.now(),
+      );
+    } else {
+      _clients[clientIndex] = client.copyWith(
+        notes: client.notes.isEmpty ? swapAudit : '${client.notes}\n$swapAudit',
         updatedAt: DateTime.now(),
       );
     }
 
-    // Update Caregivers directory status
-    final oldCg = findCaregiverByName(oldNurseName);
+    // 4. تحديث حالة الممرض القديم والجديد في سجل الكوادر تلقائياً
+    final oldCg = findCaregiverByName(cleanOldNurse);
     if (oldCg != null) {
       final oldCgIdx = _caregivers.indexWhere((c) => c.id == oldCg.id);
       if (oldCgIdx != -1) {
-        _caregivers[oldCgIdx] = oldCg.copyWith(isCurrentlyWorking: false, clearCurrentClient: true, updatedAt: DateTime.now());
+        final otherActive = _clients.where((c) =>
+            c.id != clientId &&
+            (c.status == 'active' || c.status == 'ready_to_start') &&
+            isNurseNameMatch(c.nurseAssigned, oldCg.name)).toList();
+        final updatedPast = List<String>.from(oldCg.pastClients);
+        if (!updatedPast.contains(client.name)) updatedPast.add(client.name);
+        _caregivers[oldCgIdx] = oldCg.copyWith(
+          hasWorkedWithUs: true,
+          pastClients: updatedPast,
+          isCurrentlyWorking: otherActive.isNotEmpty,
+          currentClientName: otherActive.isNotEmpty ? otherActive.first.name : null,
+          clearCurrentClient: otherActive.isEmpty,
+          workStopDate: otherActive.isEmpty ? effectiveNorm : oldCg.workStopDate,
+          updatedAt: DateTime.now(),
+        );
       }
     }
 
-    final newCg = findCaregiverByName(newNurseName);
+    final newCg = existingNewCg ?? findCaregiverByName(cleanNewNurse);
     if (newCg != null) {
       final newCgIdx = _caregivers.indexWhere((c) => c.id == newCg.id);
       if (newCgIdx != -1) {
+        final updatedPast = List<String>.from(newCg.pastClients);
+        if (!updatedPast.contains(client.name)) updatedPast.add(client.name);
         _caregivers[newCgIdx] = newCg.copyWith(
+          hasWorkedWithUs: true,
+          pastClients: updatedPast,
           isCurrentlyWorking: true,
           currentClientName: client.name,
+          workStartDate: effectiveNorm,
+          clearWorkStopDate: true,
+          dailyPrice: newCg.dailyPrice <= 0 ? effectiveNewNursePrice : newCg.dailyPrice,
           updatedAt: DateTime.now(),
         );
       }
@@ -5112,14 +5188,17 @@ class AppProvider extends ChangeNotifier {
     await storageService.saveCaregivers(_caregivers);
 
     await _logAction(
-      title: 'تبديل مقدم الخدمة للحالة',
-      description: 'تم تبديل مقدم الخدمة للعميل: ${client.name} من: $oldNurseName إلى: $newNurseName بدءاً من تاريخ ${DateFormat('yyyy/MM/dd').format(effectiveDate)} لعدد $modifiedDaysCount ورديات ($reason)',
+      title: 'تبديل التمريض للحالة',
+      description: 'تم تبديل التمريض لحالة ${client.name} من ($cleanOldNurse) إلى ($cleanNewNurse) بسعر تمريض ${effectiveNewNursePrice.toStringAsFixed(0)} ج$priceNote اعتباراً من ${dateFmt.format(effectiveDate)}',
       actionType: 'swap_caregiver',
       metadata: {
         'clientId': clientId,
         'clientName': client.name,
-        'oldNurse': oldNurseName,
-        'newNurse': newNurseName,
+        'oldNurse': cleanOldNurse,
+        'newNurse': cleanNewNurse,
+        'newNurseDailyPrice': effectiveNewNursePrice,
+        'newClientDailyPrice': effectiveNewClientPrice,
+        'clientPriceChanged': clientPriceChanged,
         'effectiveDate': effectiveDate.toIso8601String(),
         'modifiedDaysCount': modifiedDaysCount,
       },
