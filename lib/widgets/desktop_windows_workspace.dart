@@ -17,6 +17,7 @@ import '../screens/shift_distribution_screen.dart';
 import '../screens/team_chat_screen.dart';
 import '../screens/users_permissions_screen.dart';
 import '../theme/app_theme.dart';
+import '../services/sound_service.dart';
 import 'add_edit_client_dialog.dart';
 import 'caregiver_matrix_ledger_dialog.dart';
 import 'client_matrix_ledger_dialog.dart';
@@ -408,41 +409,56 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Top Quick Actions Row
-                  Row(
+                  // Top Quick Actions Row (wraps cleanly on smaller 1366px laptops so no button is ever clipped!)
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(Icons.desktop_windows_rounded, color: Color(0xFF0A2540), size: 22),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'كروت النتائج الحية — اضغط أي كارت أو شباك لفتحه بملء الشاشة بالكامل:',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.desktop_windows_rounded, color: Color(0xFF0A2540), size: 22),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'كروت النتائج الحية — اضغط أي كارت أو شباك لفتحه بملء الشاشة بالكامل:',
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                            ),
+                          ),
+                        ],
                       ),
-                      const Spacer(),
-                      ElevatedButton.icon(
-                        onPressed: () => showDialog(context: context, builder: (_) => const QuickExcelTransactionDialog()),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00A87E),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: const Icon(Icons.bolt_rounded, size: 16),
-                        label: const Text('تسجيل حركة سريعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800)),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await provider.forcePullOverwriteLocalFromCloud();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('تم تحديث البيانات من السحابة بنجاح ✓', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                                backgroundColor: Color(0xFF059669),
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.cloud_download_rounded, size: 16),
-                        label: const Text('سحب السحابة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: () => showDialog(context: context, builder: (_) => const QuickExcelTransactionDialog()),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF00A87E),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            icon: const Icon(Icons.bolt_rounded, size: 16),
+                            label: const Text('تسجيل حركة سريعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              await provider.forcePullOverwriteLocalFromCloud();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('تم تحديث البيانات من السحابة بنجاح ✓', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                    backgroundColor: Color(0xFF059669),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.cloud_download_rounded, size: 16),
+                            label: const Text('سحب السحابة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1297,11 +1313,46 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                     style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: alerts.isEmpty ? const Color(0xFF065F46) : const Color(0xFF991B1B)),
                   ),
                 ),
-                ElevatedButton.icon(
-                  onPressed: () => showDialog(context: context, builder: (_) => const LeakageRadarDialog()),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: const Text('فتح لوحة الرادار والخريطة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        SoundService.playNotificationSound('leakage_alarm');
+                        SoundService.showOsNotification(
+                          title: '🔊 اختبار صوت إنذار رادار التسريب - إيليت جراند',
+                          body: 'هذا صوت إنذار التسريب الفعلي — يعمل بقوة على هذا الجهاز!',
+                          tag: 'eg-test-siren-${DateTime.now().millisecondsSinceEpoch}',
+                          soundType: 'leakage_alarm',
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFB91C1C),
+                        side: const BorderSide(color: Color(0xFFDC2626)),
+                      ),
+                      icon: const Icon(Icons.volume_up_rounded, size: 16),
+                      label: const Text('اختبار صوت الإنذار', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                    ),
+                    if (alerts.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await provider.clearAllLeakageAlerts();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF047857),
+                          side: const BorderSide(color: Color(0xFF10B981)),
+                        ),
+                        icon: const Icon(Icons.done_all_rounded, size: 16),
+                        label: const Text('إغلاق الكل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                      ),
+                    ElevatedButton.icon(
+                      onPressed: () => showDialog(context: context, builder: (_) => const LeakageRadarDialog()),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: const Text('فتح لوحة الرادار والخريطة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1318,17 +1369,41 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   )
                 : ListView.separated(
                     itemCount: alerts.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, idx) {
                       final a = alerts[idx];
                       return Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFCA5A5))),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Text('${a.nurseName} ← ${a.clientName}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF991B1B))),
-                            Text('المسافة: ${a.distanceMeters.toStringAsFixed(0)} متر • ${DateFormat('yyyy/MM/dd HH:mm').format(a.detectedAt)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7F1D1D))),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${a.nurseName} ← ${a.clientName}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF991B1B))),
+                                  Text('المسافة: ${a.distanceMeters.toStringAsFixed(0)} متر • ${DateFormat('yyyy/MM/dd HH:mm').format(a.detectedAt)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7F1D1D))),
+                                  if (a.notes.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(a.notes, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Color(0xFF475569), fontWeight: FontWeight.bold)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton.icon(
+                              onPressed: () => provider.dismissLeakageAlert(a.id),
+                              icon: const Icon(Icons.check_rounded, size: 15),
+                              label: const Text('إغلاق الإنذار', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF047857),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
                           ],
                         ),
                       );

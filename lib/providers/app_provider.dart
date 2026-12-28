@@ -1536,7 +1536,21 @@ class AppProvider extends ChangeNotifier {
     await storageService.saveCaregivers(_caregivers);
     }
 
-    SoundService.playNotificationSound('admin_message');
+    SoundService.playNotificationSound('leakage_alarm');
+    SoundService.showOsNotification(
+      title: '🚨 إنذار تسريب حالة (محاكاة رادار) - إيليت جراند',
+      body: 'رصد ${caregiver.name} بالقرب من الحالة ${client.name} على مسافة ${simulatedDistanceMeters.toStringAsFixed(0)} متر!',
+      tag: 'eg-leakage-$alertId',
+      soundType: 'leakage_alarm',
+    );
+    SoundService.setAppBadge(_unreadNotificationCount + activeLeakageAlertsCount);
+    await _logAction(
+      title: '🚨 إنذار رادار تسريب (اختبار محاكاة)',
+      description: 'رصد ${caregiver.name} على مسافة ${simulatedDistanceMeters.toStringAsFixed(0)} متر من حالة ${client.name}',
+      actionType: 'leakage_alert',
+      metadata: {'clientId': client.id, 'nurseName': caregiver.name, 'alertId': alertId},
+    );
+    await _persistAndSync();
     notifyListeners();
     return alert;
   }
@@ -1549,6 +1563,8 @@ class AppProvider extends ChangeNotifier {
         notes: notes ?? 'تمت المراجعة والتحقق من الإدارة',
       );
       await storageService.saveLeakageAlerts(_leakageAlerts);
+      SoundService.setAppBadge(_unreadNotificationCount + activeLeakageAlertsCount);
+      await _persistAndSync();
       notifyListeners();
     }
   }
@@ -1582,9 +1598,15 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> clearAllLeakageAlerts() async {
-    _leakageAlerts.clear();
-    _knownLeakageAlertIds.clear();
+    for (int i = 0; i < _leakageAlerts.length; i++) {
+      _leakageAlerts[i] = _leakageAlerts[i].copyWith(
+        isDismissed: true,
+        notes: 'تم مسح وإغلاق جميع الإنذارات بواسطة الإدارة',
+      );
+    }
     await storageService.saveLeakageAlerts(_leakageAlerts);
+    SoundService.setAppBadge(_unreadNotificationCount);
+    await _persistAndSync();
     notifyListeners();
   }
 
