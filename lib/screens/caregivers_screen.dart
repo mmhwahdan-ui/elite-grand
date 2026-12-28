@@ -14,6 +14,7 @@ import '../widgets/draggable_floating_button.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
 import '../services/pdf_print_service.dart';
+import '../services/export_service.dart';
 import '../services/sms_service.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'nurse_portal_screen.dart';
@@ -532,6 +533,50 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                 ),
                               ),
                               const SizedBox(width: 6),
+                              // Export Organized Caregivers Excel (.xlsx) for ALL Admin/Management users (Wahdan, Shimaa, Zezo)
+                              if (provider.isAdmin || provider.isManager || provider.isFollowup || provider.isAccountant) ...[
+                                InkWell(
+                                  onTap: () => _showExcelExportDialog(
+                                    context,
+                                    provider,
+                                    filtered: filtered,
+                                    hasFilter: _hasAnySubFilter || _sectionMode != 'active_pool',
+                                    filterLabel: _sectionMode == 'blocked'
+                                        ? 'البلوك العام'
+                                        : (_sectionMode == 'blocked_offices'
+                                            ? 'المكاتب المحظورة'
+                                            : _buildActiveFilterSummary()),
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFECFDF5),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFF10B981)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.table_view_rounded, size: 18, color: Color(0xFF047857)),
+                                        if (!isMobile) ...[
+                                          const SizedBox(width: 4),
+                                          const Text(
+                                            'تصدير Excel',
+                                            style: TextStyle(
+                                              fontFamily: 'Cairo',
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w900,
+                                              color: Color(0xFF065F46),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
                               // Print / Save Full Caregivers Directory PDF
                               InkWell(
                                 onTap: () => PdfPrintService.printCaregiversDirectoryPdf(provider),
@@ -2101,6 +2146,106 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showExcelExportDialog(
+    BuildContext context,
+    AppProvider provider, {
+    required List<CaregiverModel> filtered,
+    required bool hasFilter,
+    required String filterLabel,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Row(
+            children: [
+              Icon(Icons.table_view_rounded, color: Color(0xFF047857), size: 24),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'تنزيل شيت إكسيل لكوادر التمريض',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 15.5, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'يتضمن الشيت كل بيانات الكادر، الملاحظات الكاملة، وهل اشتغل مع الشركة قبل كده وعدد الورديات والحالات السابقة والرصيد الصافي.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  ExportService.exportCaregiversToExcel(provider);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('تم تنزيل شيت الإكسيل الكامل المنظم (6 أوراق عمل) بنجاح ✓', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      backgroundColor: Color(0xFF047857),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.download_rounded, size: 19),
+                label: const Text(
+                  'تنزيل السجل الكامل المنظم (6 أوراق عمل)',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF047857),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              if (hasFilter && filtered.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    ExportService.exportCaregiversToExcel(
+                      provider,
+                      filteredOnly: filtered,
+                      filterLabel: filterLabel,
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('تم تنزيل شيت نتيجة التصفية الحالية (${filtered.length} كادر) بنجاح ✓', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        backgroundColor: const Color(0xFF0284C7),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.filter_alt_outlined, size: 18),
+                  label: Text(
+                    'تنزيل نتيجة التصفية الحالية فقط (${filtered.length} كادر)',
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0369A1),
+                    side: const BorderSide(color: Color(0xFF0284C7)),
+                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+            ),
+          ],
         ),
       ),
     );

@@ -7,6 +7,7 @@ import '../screens/nurse_accounts_screen.dart';
 import '../screens/shift_distribution_screen.dart';
 import '../screens/weekly_monthly_settlement_screen.dart';
 import '../services/pdf_print_service.dart';
+import '../services/export_service.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
 import 'add_edit_caregiver_dialog.dart';
@@ -439,6 +440,16 @@ class _QuickAccessHubDialogState extends State<QuickAccessHubDialog> with Single
                 'جدول منسق وجاهز للطباعة أو الحفظ PDF لجميع الكوادر (${provider.caregivers.length} كادر): الكود، الاسم، التليفون، الرقم القومي، المنطقة والعنوان، اليومية، الحالة، وبيانات الدخول.',
             buttonLabel: 'طباعة / حفظ سجل الكوادر PDF 📋',
             onTap: () => PdfPrintService.printCaregiversDirectoryPdf(provider),
+          ),
+          const SizedBox(height: 10),
+          _buildPdfCard(
+            icon: Icons.table_view_rounded,
+            color: const Color(0xFF047857),
+            title: 'شيت إكسيل كوادر التمريض المنظم (Excel .xlsx) 📊',
+            description:
+                'ملف إكسيل حقيقي منظم من 6 أوراق عمل (ملخص • جميع الكوادر • المرشحون • غير المرشحين • البلوك • المكاتب) بكامل البيانات والملاحظات وسجل الشغل السابق والرصيد.',
+            buttonLabel: 'تنزيل شيت إكسيل كوادر التمريض (.xlsx) ⬇️',
+            onTap: () => ExportService.exportCaregiversToExcel(provider),
           ),
           const SizedBox(height: 10),
           _buildPdfCard(

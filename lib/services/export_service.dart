@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import '../models/caregiver_model.dart';
 import '../models/client_model.dart';
 import '../models/expense_model.dart';
 import '../models/payment_model.dart';
@@ -1004,5 +1005,380 @@ class ExportService {
       final bytes = utf8.encode(jsonStr);
       saveAndDownloadBytes(bytes, fileName, 'application/json');
     } catch (_) {}
+  }
+
+  /// تصدير سجل كوادر التمريض المنظم إلى ملف إكسيل (.xlsx) حقيقي متعدد الأوراق لمستخدمي الإدارة
+  /// يتضمن كافة بيانات مقدم الخدمة، الملاحظات الكاملة، وهل اشتغل مع الشركة قبل كده مع الحالات السابقة والورديات والرصيد
+  static void exportCaregiversToExcel(
+    AppProvider provider, {
+    List<CaregiverModel>? filteredOnly,
+    String? filterLabel,
+  }) {
+    final excel = Excel.createExcel();
+    final now = DateTime.now();
+    final dateFileStr = DateFormat('yyyy-MM-dd').format(now);
+    final dateTimeDisplay = DateFormat('yyyy/MM/dd HH:mm').format(now);
+
+    final rowAltStyle = CellStyle(
+      backgroundColorHex: ExcelColor.fromHexString('#F8FAFC'),
+      horizontalAlign: HorizontalAlign.Right,
+      verticalAlign: VerticalAlign.Center,
+    );
+    final rowNormalStyle = CellStyle(
+      horizontalAlign: HorizontalAlign.Right,
+      verticalAlign: VerticalAlign.Center,
+    );
+    final recHeaderStyle = CellStyle(
+      bold: true,
+      fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+      backgroundColorHex: ExcelColor.fromHexString('#B45309'),
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+    );
+    final notRecHeaderStyle = CellStyle(
+      bold: true,
+      fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+      backgroundColorHex: ExcelColor.fromHexString('#C2410C'),
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+    );
+    final blockHeaderStyle = CellStyle(
+      bold: true,
+      fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+      backgroundColorHex: ExcelColor.fromHexString('#991B1B'),
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+    );
+    final greenHeaderStyle = CellStyle(
+      bold: true,
+      fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+      backgroundColorHex: ExcelColor.fromHexString('#047857'),
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+    );
+
+    String specialtyArabic(String cat) {
+      switch (cat) {
+        case 'gov_nurse':
+          return 'تمريض حكومي';
+        case 'priv_nurse':
+          return 'تمريض خاص';
+        case 'sitter':
+          return 'جليس / جليسة';
+        default:
+          return 'أخرى';
+      }
+    }
+
+    const List<String> fullHeaders = [
+      'الكود',
+      'الاسم بالكامل',
+      'النوع',
+      'التخصص',
+      'الفئة',
+      'نظام الشفت',
+      'زيارات سريعة',
+      'نظام الشغل',
+      'السن',
+      'الرقم القومي',
+      'رقم الموبايل',
+      'منطقة السكن',
+      'العنوان التفصيلي',
+      'المستوى التعليمي',
+      'الوزن / الطول',
+      'اليومية الافتراضية (ج.م)',
+      'التقييم (من 5)',
+      'التصنيف الإداري',
+      'سبب التصنيف / التقييم',
+      'التدخين',
+      'اشتغل معانا قبل كده؟',
+      'عدد الورديات المنفذة معنا',
+      'الحالات السابقة معنا',
+      'الوضع الحالي',
+      'استقبال الفرص الجديدة',
+      'الرصيد الصافي (ج.م)',
+      'حساب الدخول بالنظام',
+      'تاريخ التسجيل / التحديث',
+      'الملاحظات الكاملة',
+    ];
+
+    const List<double> fullWidths = [
+      11, 28, 9, 20, 15, 22, 13, 22, 8, 19, 16, 18, 28, 18, 15, 16, 11, 18, 24, 12, 18, 16, 26, 24, 24, 18, 18, 18, 36,
+    ];
+
+    List<CellValue> buildFullRow(CaregiverModel c) {
+      final currentCase = provider.getCaregiverCurrentCase(c.name);
+      final isWorking = !c.isBlocked && (c.isCurrentlyWorking || currentCase != null);
+      final pastSet = <String>{
+        ...c.pastClients.where((e) => e.trim().isNotEmpty),
+        ...provider.getCaregiverPastClients(c.name).where((e) => e.trim().isNotEmpty),
+      };
+      if (currentCase != null && currentCase.trim().isNotEmpty) pastSet.add(currentCase.trim());
+      if (c.currentClientName != null && c.currentClientName!.trim().isNotEmpty) {
+        pastSet.add(c.currentClientName!.trim());
+      }
+      final shiftsCount = provider.getNurseShifts(c.name).length;
+      final workedWithUs = c.hasWorkedWithUs || pastSet.isNotEmpty || shiftsCount > 0 || isWorking;
+
+      final String classification;
+      final String classReason;
+      if (c.isBlocked) {
+        classification = 'محظور (البلوك العام)';
+        classReason = (c.blockReason ?? '').trim();
+      } else if (c.isNotRecommended) {
+        classification = 'غير مرشح';
+        classReason = (c.notRecommendedReason ?? '').trim();
+      } else if (c.isRecommended) {
+        classification = 'مرشح وموثوق';
+        classReason = (c.recommendationNote ?? '').trim();
+      } else {
+        classification = 'مقدم خدمة جديد';
+        classReason = '';
+      }
+
+      final String currentStatus;
+      if (c.isBlocked) {
+        currentStatus = 'محظور';
+      } else if (isWorking) {
+        final cName = currentCase ?? c.currentClientName ?? '';
+        currentStatus = cName.isNotEmpty ? 'يعمل الآن مع: $cName' : 'يعمل الآن';
+      } else {
+        currentStatus = 'متاح للتشغيل';
+      }
+
+      final offersBlocked = provider.isCaregiverBlockedFromOffers(c);
+      final offersText = offersBlocked ? 'محجوب (${provider.getCaregiverOffersBlockReason(c)})' : 'مفتوح';
+
+      final rem = provider.getNurseElapsedRemainingBalance(c.name);
+      final balanceText = rem > 0.5
+          ? 'له ${rem.toStringAsFixed(0)} ج'
+          : (rem < -0.5 ? 'عليه ${rem.abs().toStringAsFixed(0)} ج' : 'خالص (0 ج)');
+
+      final bodySpecs = [
+        if (c.weight != null && c.weight! > 0) '${c.weight!.toStringAsFixed(0)} كجم',
+        if (c.height != null && c.height! > 0) '${c.height!.toStringAsFixed(0)} سم',
+      ].join(' / ');
+
+      final loginStr = c.hasLoginAccount
+          ? 'مفعل (${c.loginUsername ?? c.code})'
+          : 'لا يوجد';
+
+      return [
+        TextCellValue(c.code),
+        TextCellValue(c.name),
+        TextCellValue(c.isMale ? 'ولاد' : 'بنات'),
+        TextCellValue(c.qualification),
+        TextCellValue(specialtyArabic(c.specialtyCategory)),
+        TextCellValue(c.shiftPreferenceArabic),
+        TextCellValue(c.effectiveAcceptsQuickVisits ? 'نعم' : 'لا'),
+        TextCellValue(c.workSystem),
+        c.effectiveAge != null ? IntCellValue(c.effectiveAge!) : TextCellValue(''),
+        // الرقم القومي والموبايل كنص صريح دائماً لحماية الصفر الأول ومنع التحويل العلمي
+        TextCellValue(c.nationalId),
+        TextCellValue(c.phone),
+        TextCellValue(c.residenceArea),
+        TextCellValue(c.address),
+        TextCellValue(c.educationLevel),
+        TextCellValue(bodySpecs),
+        _cell(c.dailyPrice),
+        _cell(c.rating),
+        TextCellValue(classification),
+        TextCellValue(classReason),
+        TextCellValue(c.isSmoker ? 'مدخن' : 'غير مدخن'),
+        TextCellValue(workedWithUs ? 'نعم' : 'لا'),
+        IntCellValue(shiftsCount),
+        TextCellValue(pastSet.join('، ')),
+        TextCellValue(currentStatus),
+        TextCellValue(offersText),
+        TextCellValue(balanceText),
+        TextCellValue(loginStr),
+        TextCellValue(_dateFormat.format(c.updatedAt)),
+        TextCellValue(c.notes ?? ''),
+      ];
+    }
+
+    void populateCaregiversSheet(
+      Sheet sheet,
+      String titleText,
+      List<CaregiverModel> rows,
+      CellStyle headerStyle,
+    ) {
+      sheet.isRTL = true;
+      sheet.appendRow([TextCellValue(titleText)]);
+      _styleRow(sheet, 0, fullHeaders.length, _titleStyle);
+      sheet.appendRow(fullHeaders.map((h) => TextCellValue(h)).toList());
+      _styleRow(sheet, 1, fullHeaders.length, headerStyle);
+      for (int i = 0; i < rows.length; i++) {
+        sheet.appendRow(buildFullRow(rows[i]));
+        _styleRow(sheet, i + 2, fullHeaders.length, i.isEven ? rowNormalStyle : rowAltStyle);
+      }
+      for (int col = 0; col < fullWidths.length; col++) {
+        sheet.setColumnWidth(col, fullWidths[col]);
+      }
+    }
+
+    // Mode A: Export ONLY current filtered slice
+    if (filteredOnly != null) {
+      final sheet = _createSheet(excel, 'نتيجة التصفية');
+      final title = 'سجل كوادر التمريض — إيليت هوم كير (${filterLabel != null && filterLabel.isNotEmpty ? filterLabel : 'نتيجة البحث'}) • العدد: ${filteredOnly.length} • بتاريخ $dateTimeDisplay';
+      populateCaregiversSheet(sheet, title, filteredOnly, greenHeaderStyle);
+      _saveExcel(excel, 'كوادر_مصفاة_إيليت_جراند_$dateFileStr.xlsx');
+      return;
+    }
+
+    // Mode B: Full 6-Sheet Executive Caregivers Directory
+    final allCgs = provider.caregivers;
+    final nonOffice = allCgs.where((c) => !c.isBlockedOffice).toList();
+    final activePool = nonOffice.where((c) => !c.isBlocked).toList()
+      ..sort((a, b) {
+        if (a.isRecommended != b.isRecommended) return a.isRecommended ? -1 : 1;
+        if (a.isNotRecommended != b.isNotRecommended) return a.isNotRecommended ? 1 : -1;
+        return a.code.compareTo(b.code);
+      });
+    final recommended = activePool.where((c) => c.isRecommended && !c.isNotRecommended).toList();
+    final newCaregivers = activePool.where((c) => !c.isRecommended && !c.isNotRecommended).toList();
+    final notRecommended = activePool.where((c) => c.isNotRecommended).toList();
+    final blockedList = nonOffice.where((c) => c.isBlocked).toList()
+      ..sort((a, b) => a.code.compareTo(b.code));
+    final blockedOffices = allCgs.where((c) => c.isBlockedOffice).toList()
+      ..sort((a, b) => a.code.compareTo(b.code));
+
+    final workingCount = activePool
+        .where((c) => c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null)
+        .length;
+    final workedBeforeCount = activePool.where((c) =>
+        c.hasWorkedWithUs ||
+        c.pastClients.isNotEmpty ||
+        provider.getCaregiverPastClients(c.name).isNotEmpty ||
+        provider.getNurseShifts(c.name).isNotEmpty ||
+        c.isCurrentlyWorking).length;
+
+    // Sheet 1: ملخص وإحصائيات
+    final summarySheet = _createSheet(excel, 'ملخص وإحصائيات');
+    summarySheet.appendRow([TextCellValue('ملخص قاعدة بيانات كوادر التمريض — إيليت هوم كير ($dateTimeDisplay)')]);
+    _styleRow(summarySheet, 0, 3, _titleStyle);
+    summarySheet.appendRow([TextCellValue('البند / التصنيف'), TextCellValue('العدد'), TextCellValue('تفاصيل')]);
+    _styleRow(summarySheet, 1, 3, _headerStyle);
+
+    final summaryRows = [
+      ['إجمالي الكوادر للتشغيل (غير محظورين)', activePool.length, 'متاحين + يعملون حالياً'],
+      ['بنات (إناث)', activePool.where((c) => c.isFemale).length, 'ضمن الكوادر للتشغيل'],
+      ['ولاد (ذكور)', activePool.where((c) => c.isMale).length, 'ضمن الكوادر للتشغيل'],
+      ['تمريض خاص', activePool.where((c) => c.specialtyCategory == 'priv_nurse').length, ''],
+      ['تمريض حكومي', activePool.where((c) => c.specialtyCategory == 'gov_nurse').length, ''],
+      ['جليس / جليسة مسنين', activePool.where((c) => c.specialtyCategory == 'sitter').length, ''],
+      ['تخصصات أخرى (نظافة / طبخ)', activePool.where((c) => c.specialtyCategory == 'other').length, ''],
+      ['يقبلون شفت 12 ساعة', activePool.where((c) => c.supports12h).length, ''],
+      ['يقبلون إقامة 24 ساعة', activePool.where((c) => c.supports24h).length, ''],
+      ['يقبلون زيارات سريعة', activePool.where((c) => c.effectiveAcceptsQuickVisits).length, ''],
+      ['مرشحون وموثوقون ⭐', recommended.length, 'ورقة مستقلة بالملف'],
+      ['مقدمو خدمة جدد', newCaregivers.length, 'لم يُصنفوا بعد كمرشح أو غير مرشح'],
+      ['غير مرشحين ⚠️', notRecommended.length, 'ورقة مستقلة بالأسباب'],
+      ['مدخنون', activePool.where((c) => c.isSmoker).length, ''],
+      ['غير مدخنين', activePool.where((c) => !c.isSmoker).length, ''],
+      ['اشتغلوا معانا قبل كده (نعم)', workedBeforeCount, 'لهم سجل حالات أو ورديات مع الشركة'],
+      ['لم يشتغلوا معانا بعد (لا)', activePool.length - workedBeforeCount, 'كوادر مسجلة جديدة'],
+      ['يعملون بحالات الآن', workingCount, 'محجوبون تلقائياً عن الفرص الجديدة'],
+      ['متاحون للتشغيل حالياً', activePool.length - workingCount, 'جاهزون للتسكين'],
+      ['البلوك العام (محظورون بمشاكل)', blockedList.length, 'ورقة مستقلة بالملف'],
+      ['المكاتب المحظورة', blockedOffices.length, 'ورقة مستقلة بالملف'],
+    ];
+    for (int i = 0; i < summaryRows.length; i++) {
+      summarySheet.appendRow(summaryRows[i].map(_cell).toList());
+      _styleRow(summarySheet, i + 2, 3, i.isEven ? rowNormalStyle : rowAltStyle);
+    }
+    summarySheet.setColumnWidth(0, 34);
+    summarySheet.setColumnWidth(1, 14);
+    summarySheet.setColumnWidth(2, 38);
+
+    // Sheet 2: جميع الكوادر
+    populateCaregiversSheet(
+      excel['جميع الكوادر'],
+      'جميع كوادر التمريض للتشغيل — العدد: ${activePool.length} • بتاريخ $dateTimeDisplay',
+      activePool,
+      _headerStyle,
+    );
+
+    // Sheet 3: المرشحون والموثوقون
+    populateCaregiversSheet(
+      excel['المرشحون والموثوقون'],
+      'قائمة المرشحين والموثوقين من الإدارة — العدد: ${recommended.length} • بتاريخ $dateTimeDisplay',
+      recommended,
+      recHeaderStyle,
+    );
+
+    // Sheet 4: غير المرشحين
+    populateCaregiversSheet(
+      excel['غير المرشحين'],
+      'قائمة الكوادر غير المرشحين وأسباب عدم الترشيح — العدد: ${notRecommended.length} • بتاريخ $dateTimeDisplay',
+      notRecommended,
+      notRecHeaderStyle,
+    );
+
+    // Sheet 5: البلوك العام
+    final blSheet = excel['البلوك العام'];
+    blSheet.isRTL = true;
+    const blHeaders = [
+      'الكود',
+      'الاسم',
+      'النوع',
+      'الرقم القومي',
+      'رقم الموبايل',
+      'سبب الحظر والمشكلة',
+      'اشتغل معانا قبل كده؟',
+      'الحالات السابقة معنا',
+      'الملاحظات الكاملة',
+    ];
+    blSheet.appendRow([TextCellValue('البلوك العام (القائمة السوداء للكوادر) — العدد: ${blockedList.length} • بتاريخ $dateTimeDisplay')]);
+    _styleRow(blSheet, 0, blHeaders.length, blockHeaderStyle);
+    blSheet.appendRow(blHeaders.map((h) => TextCellValue(h)).toList());
+    _styleRow(blSheet, 1, blHeaders.length, _subHeaderStyle);
+    for (int i = 0; i < blockedList.length; i++) {
+      final c = blockedList[i];
+      final pastList = <String>{...c.pastClients, ...provider.getCaregiverPastClients(c.name)}.where((e) => e.trim().isNotEmpty).toList();
+      final worked = c.hasWorkedWithUs || pastList.isNotEmpty || provider.getNurseShifts(c.name).isNotEmpty;
+      blSheet.appendRow([
+        TextCellValue(c.code),
+        TextCellValue(c.name),
+        TextCellValue(c.isMale ? 'ولاد' : 'بنات'),
+        TextCellValue(c.nationalId),
+        TextCellValue(c.phone),
+        TextCellValue(c.blockReason ?? ''),
+        TextCellValue(worked ? 'نعم' : 'لا'),
+        TextCellValue(pastList.join('، ')),
+        TextCellValue(c.notes ?? ''),
+      ]);
+      _styleRow(blSheet, i + 2, blHeaders.length, i.isEven ? rowNormalStyle : rowAltStyle);
+    }
+    const blWidths = [12.0, 28.0, 10.0, 19.0, 16.0, 36.0, 18.0, 24.0, 34.0];
+    for (int col = 0; col < blWidths.length; col++) {
+      blSheet.setColumnWidth(col, blWidths[col]);
+    }
+
+    // Sheet 6: المكاتب المحظورة
+    final boSheet = excel['المكاتب المحظورة'];
+    boSheet.isRTL = true;
+    const boHeaders = ['الكود', 'اسم المكتب / الجهة', 'رقم التليفون', 'سبب الحظر', 'الملاحظات'];
+    boSheet.appendRow([TextCellValue('المكاتب والأرقام المحظورة — العدد: ${blockedOffices.length} • بتاريخ $dateTimeDisplay')]);
+    _styleRow(boSheet, 0, boHeaders.length, blockHeaderStyle);
+    boSheet.appendRow(boHeaders.map((h) => TextCellValue(h)).toList());
+    _styleRow(boSheet, 1, boHeaders.length, _subHeaderStyle);
+    for (int i = 0; i < blockedOffices.length; i++) {
+      final c = blockedOffices[i];
+      boSheet.appendRow([
+        TextCellValue(c.code),
+        TextCellValue(c.name),
+        TextCellValue(c.phone),
+        TextCellValue(c.blockReason ?? ''),
+        TextCellValue(c.notes ?? ''),
+      ]);
+      _styleRow(boSheet, i + 2, boHeaders.length, i.isEven ? rowNormalStyle : rowAltStyle);
+    }
+    const boWidths = [12.0, 30.0, 18.0, 36.0, 32.0];
+    for (int col = 0; col < boWidths.length; col++) {
+      boSheet.setColumnWidth(col, boWidths[col]);
+    }
+
+    _saveExcel(excel, 'سجل_كوادر_التمريض_إيليت_جراند_$dateFileStr.xlsx');
   }
 }
