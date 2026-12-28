@@ -3565,6 +3565,83 @@ class AppProvider extends ChangeNotifier {
     return isCaregiverBlockedFromOffers(cg);
   }
 
+  /// تحديث تصنيف مقدم الخدمة بسرعة (مرشح / مقدم خدمة جديد / غير مرشح / محظور والعكس) مع الأسباب والملاحظات
+  /// متاح لـ أ/ شيماء و أ/ وهدان مباشرة من كارت مقدم الخدمة
+  Future<void> updateCaregiverClassification({
+    required String caregiverId,
+    required String status, // 'new_caregiver' | 'recommended' | 'not_recommended' | 'blocked'
+    String reason = '',
+    String? notes,
+  }) async {
+    if (!canManageCaregivers) return;
+    final idx = _caregivers.indexWhere((c) => c.id == caregiverId);
+    if (idx == -1) return;
+    final cg = _caregivers[idx];
+    final cleanReason = reason.trim();
+
+    // تنظيف الوسوم الاحتياطية القديمة في الملاحظات قبل إضافة الوسم الجديد
+    String baseNotes = (notes ?? cg.notes ?? '')
+        .replaceAll(RegExp(r'\s*\|\s*(⭐ مرشح|مرشح وموثوق|⚠️ غير مرشح|سبب عدم الترشيح:[^|]*)'), '')
+        .replaceAll(RegExp(r'^(⭐ مرشح|مرشح وموثوق|⚠️ غير مرشح|سبب عدم الترشيح:[^|]*)\s*\|\s*'), '')
+        .replaceAll(RegExp(r'^(⭐ مرشح|مرشح وموثوق|⚠️ غير مرشح|سبب عدم الترشيح:[^|]*)$'), '')
+        .trim();
+
+    bool isRec = false;
+    bool isNotRec = false;
+    bool isBlk = false;
+    String? recNote;
+    String? notRecReason;
+    String? blkReason;
+
+    if (status == 'recommended') {
+      isRec = true;
+      recNote = cleanReason.isNotEmpty ? cleanReason : null;
+      baseNotes = baseNotes.isEmpty ? '⭐ مرشح' : '$baseNotes | ⭐ مرشح';
+    } else if (status == 'not_recommended') {
+      isNotRec = true;
+      notRecReason = cleanReason.isNotEmpty ? cleanReason : null;
+      final tag = cleanReason.isNotEmpty ? '⚠️ غير مرشح | سبب عدم الترشيح: $cleanReason' : '⚠️ غير مرشح';
+      baseNotes = baseNotes.isEmpty ? tag : '$baseNotes | $tag';
+    } else if (status == 'blocked') {
+      isBlk = true;
+      blkReason = cleanReason.isNotEmpty ? cleanReason : 'تم الحظر بواسطة الإدارة';
+    } else {
+      // new_caregiver (عادي / فك الحظر / إلغاء الترشيح أو عدم الترشيح)
+      if (cleanReason.isNotEmpty && !baseNotes.contains(cleanReason)) {
+        baseNotes = baseNotes.isEmpty ? cleanReason : '$baseNotes | $cleanReason';
+      }
+    }
+
+    _caregivers[idx] = cg.copyWith(
+      isRecommended: isRec,
+      recommendationNote: recNote ?? '',
+      isNotRecommended: isNotRec,
+      notRecommendedReason: notRecReason,
+      clearNotRecommendedReason: !isNotRec,
+      isBlocked: isBlk,
+      blockReason: isBlk ? blkReason : '',
+      notes: baseNotes,
+      updatedAt: DateTime.now(),
+    );
+
+    _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
+    final labelAr = switch (status) {
+      'recommended' => 'مرشح وموثوق',
+      'not_recommended' => 'غير مرشح',
+      'blocked' => 'محظور (البلوك العام)',
+      _ => 'مقدم خدمة جديد',
+    };
+    await _logAction(
+      title: 'تغيير تصنيف مقدم خدمة',
+      description: 'قام ${_currentUser?.displayName ?? "الإدارة"} بتحويل «${cg.name}» إلى ($labelAr)${cleanReason.isNotEmpty ? ' — السبب: $cleanReason' : ''}',
+      actionType: 'caregiver_classification',
+      metadata: {'caregiverId': caregiverId, 'status': status, 'reason': cleanReason},
+    );
+    await _persistAndSync();
+    notifyListeners();
+  }
+
   /// فتح أو غلق الفرص الجديدة لكادر محدد (true=فتح، false=غلق، null=تلقائي)
   Future<void> setCaregiverOffersAccess(String caregiverId, bool? override) async {
     final idx = _caregivers.indexWhere((c) => c.id == caregiverId);

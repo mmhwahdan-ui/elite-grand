@@ -5,6 +5,7 @@ import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
+import '../widgets/caregiver_classification_dialog.dart';
 import '../widgets/caregiver_detail_dialog.dart';
 import '../widgets/nurse_account_dialog.dart';
 import '../widgets/management_instructions_dialog.dart';
@@ -1279,7 +1280,9 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                 context: context,
                                                 builder: (_) => NurseAccountDialog(caregiver: caregiver),
                                               );
-                                            } else if (val == 'edit') {
+                                            } else if (val == 'classify') {
+                    showCaregiverClassificationDialog(context, caregiver);
+                  } else if (val == 'edit') {
                                               showDialog(
                                                 context: context,
                                                 builder: (_) => AddEditCaregiverDialog(caregiver: caregiver),
@@ -1788,6 +1791,23 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                           elevation: 1,
                                         ),
                                       ),
+                                      if (canManage && !isZezo && !caregiver.isBlockedOffice)
+                                        ElevatedButton.icon(
+                                          onPressed: () => showCaregiverClassificationDialog(context, caregiver),
+                                          icon: const Icon(Icons.verified_user_outlined, size: 15),
+                                          label: const Text('تصنيف / حظر الكادر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: caregiver.isBlocked
+                                                ? const Color(0xFFB91C1C)
+                                                : (caregiver.isNotRecommended
+                                                    ? const Color(0xFFEA580C)
+                                                    : (caregiver.isRecommended ? const Color(0xFFD97706) : const Color(0xFF0284C7))),
+                                            foregroundColor: Colors.white,
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                            elevation: 1,
+                                          ),
+                                        ),
                                       if (caregiver.hasLocation)
                                         ElevatedButton.icon(
                                           onPressed: () => LocationService.openMapUrl(caregiver.locationMapsUrl!),
@@ -2022,6 +2042,8 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                     }
                   } else if (val == 'account') {
                     showDialog(context: context, builder: (_) => NurseAccountDialog(caregiver: caregiver));
+                  } else if (val == 'classify') {
+                    showCaregiverClassificationDialog(context, caregiver);
                   } else if (val == 'edit') {
                     showDialog(context: context, builder: (_) => AddEditCaregiverDialog(caregiver: caregiver));
                   } else if (val == 'block') {
@@ -2057,6 +2079,11 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       value: 'account',
                       child: Row(children: [const Icon(Icons.sms_outlined, size: 18, color: Colors.teal), const SizedBox(width: 8), Text(caregiver.hasLoginAccount ? 'حساب الدخول + SMS' : 'إنشاء حساب دخول + SMS', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.teal))]),
                     ),
+                    if (!caregiver.isBlockedOffice)
+                      const PopupMenuItem(
+                        value: 'classify',
+                        child: Row(children: [Icon(Icons.verified_user_outlined, size: 18, color: Color(0xFFD97706)), SizedBox(width: 8), Text('تغيير التصنيف (مرشح / غير مرشح / محظور)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFB45309)))]),
+                      ),
                     const PopupMenuItem(
                       value: 'edit',
                       child: Row(children: [Icon(Icons.edit_outlined, size: 18, color: Colors.blue), SizedBox(width: 8), Text('تعديل البيانات', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold))]),

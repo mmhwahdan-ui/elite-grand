@@ -6,6 +6,7 @@ import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import 'add_edit_caregiver_dialog.dart';
+import 'caregiver_classification_dialog.dart';
 import 'caregiver_status_dates_dialog.dart';
 import 'caregiver_matrix_ledger_dialog.dart';
 import 'nurse_account_dialog.dart';
@@ -776,6 +777,21 @@ class CaregiverDetailDialog extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                 ),
+                if (canEdit && !isZezo && !caregiver.isBlockedOffice)
+                  ElevatedButton.icon(
+                    onPressed: () => showCaregiverClassificationDialog(context, caregiver),
+                    icon: const Icon(Icons.verified_user_outlined, size: 15),
+                    label: const Text('تصنيف / حظر الكادر', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: caregiver.isBlocked
+                          ? const Color(0xFFB91C1C)
+                          : (caregiver.isNotRecommended
+                              ? const Color(0xFFEA580C)
+                              : (caregiver.isRecommended ? const Color(0xFFD97706) : const Color(0xFF0284C7))),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                  ),
                 if (canEdit && !isZezo)
                   ElevatedButton.icon(
                     onPressed: () {
