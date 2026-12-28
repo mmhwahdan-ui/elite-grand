@@ -46,8 +46,13 @@ class _WhatsAppCaseDispatchDialogState extends State<WhatsAppCaseDispatchDialog>
     if (widget.initialShiftLabel != null && widget.initialShiftLabel!.isNotEmpty) {
       _shiftLabel = widget.initialShiftLabel!;
     }
+    final provider = context.read<AppProvider>();
     _contactableCandidates = widget.candidates
-        .where((c) => !c.isBlocked && !c.isBlockedOffice && c.phone.trim().length >= 8)
+        .where((c) =>
+            !c.isBlocked &&
+            !c.isBlockedOffice &&
+            !provider.isCaregiverBlockedFromOffers(c) &&
+            c.phone.trim().length >= 8)
         .toList();
     // ترتيب المرشحين أولاً ثم المتاحين ثم الباقي
     _contactableCandidates.sort((a, b) {

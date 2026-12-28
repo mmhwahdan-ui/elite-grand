@@ -32,6 +32,8 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   final ScrollController _chatScrollCtrl = ScrollController();
   bool _dismissedNotifBanner = false;
   Timer? _locationTimer;
+  Timer? _shiftWatchTimer;
+  final Set<String> _warned12hShiftIds = {};
   bool _hasRecordedLoginPresence = false;
   late bool _hasGpsAccess;
   bool _isCheckingGps = false;
@@ -41,6 +43,9 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
     final provider = context.read<AppProvider>();
+    if (provider.isCurrentNurseBlockedFromOffers || provider.currentNurseActiveClient != null) {
+      _tabController.index = 2; // ابدأ مباشرة بشاشة «حالتي الحالية» لتسهيل الاستخدام على الممرض العامل بحالة نشطة
+    }
     _hasGpsAccess = widget.hasInitialGps || provider.isImpersonating;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,6 +65,43 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
         _pingNurseLocation();
       }
     });
+    // Live 1-minute timer for 12-hour shift warning & auto Leakage Radar trigger
+    _shiftWatchTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) {
+        setState(() {});
+        _check12HourShiftOverrun();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check12HourShiftOverrun());
+  }
+
+  void _check12HourShiftOverrun() {
+    if (!mounted) return;
+    final provider = context.read<AppProvider>();
+    final cg = provider.currentNurseCaregiver;
+    if (cg == null) return;
+    final openShifts = provider.serviceDays.where((d) =>
+        d.shiftType == 'hours12' &&
+        d.checkInAt != null &&
+        d.checkOutAt == null &&
+        provider.isNurseNameMatch(d.nurseName, cg.name)).toList();
+    final now = DateTime.now();
+    for (final s in openShifts) {
+      final elapsedMins = now.difference(s.checkInAt!).inMinutes;
+      if (elapsedMins >= 720 && !_warned12hShiftIds.contains(s.id)) {
+        _warned12hShiftIds.add(s.id);
+        SoundService.playNotificationSound('leakage_alarm');
+        SoundService.showOsNotification(
+          title: '⚠️ انتهت مدة ورديتك (12 ساعة) - إيليت جراند',
+          body: 'يرجى الضغط على «إنهاء الخدمة» وتسجيل الانصراف من حالة ${s.clientName} الآن فوراً.',
+          tag: 'eg-12h-end-${s.id}',
+          soundType: 'leakage_alarm',
+        );
+        if (!provider.isImpersonating) {
+          provider.reportShift12hOverrun(s);
+        }
+      }
+    }
   }
 
   Future<void> _verifyAndPingGps() async {
@@ -118,6 +160,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   @override
   void dispose() {
     _locationTimer?.cancel();
+    _shiftWatchTimer?.cancel();
     _tabController.dispose();
     _chatTextCtrl.dispose();
     _chatScrollCtrl.dispose();
@@ -1171,7 +1214,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             tabs: [
               Tab(
                 icon: Badge(
-                  isLabelVisible: provider.openCaseOffersCount > 0,
+                  isLabelVisible: !provider.isCurrentNurseBlockedFromOffers && provider.openCaseOffersCount > 0,
                   label: Text('${provider.openCaseOffersCount}'),
                   child: const Icon(Icons.campaign_outlined, size: 19),
                 ),
@@ -1380,6 +1423,10 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 ),
               ),
 
+            // Easy 1-Tap Quick Shift Card (Check-In / Live 12h Timer & Warning / 1-Tap Check-Out + Leakage Radar)
+            if (activeClient != null && caregiver != null)
+              _buildEasyQuickShiftBar(context, provider, activeClient, caregiver),
+
             // Top Nurse Financial Summary Cards (Strictly nurse's own finances!)
             _buildTopNurseKpis(
               dailyRate: dailyRate,
@@ -1512,8 +1559,174 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     );
   }
 
+  /// شريط الاستخدام السهل لمقدم الخدمة: تسجيل الحضور بضغطة، مؤقت الـ 12 ساعة والتحذير، وإنهاء الخدمة مع رادار التسريب
+  Widget _buildEasyQuickShiftBar(
+    BuildContext context,
+    AppProvider provider,
+    ClientModel activeClient,
+    CaregiverModel caregiver,
+  ) {
+    final openShifts = provider.serviceDays.where((d) =>
+        d.clientId == activeClient.id &&
+        d.shiftType != 'day_off' &&
+        d.checkInAt != null &&
+        d.checkOutAt == null &&
+        provider.isNurseNameMatch(d.nurseName, caregiver.name)).toList()
+      ..sort((a, b) => b.checkInAt!.compareTo(a.checkInAt!));
+    final openShift = openShifts.isNotEmpty ? openShifts.first : null;
+    final elapsed = openShift?.checkInAt != null ? DateTime.now().difference(openShift!.checkInAt!) : null;
+    final is12hEnded = openShift != null &&
+        openShift.shiftType == 'hours12' &&
+        elapsed != null &&
+        elapsed.inMinutes >= 720;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: is12hEnded
+            ? const Color(0xFFFEF2F2)
+            : (openShift != null ? const Color(0xFFECFDF5) : const Color(0xFFEFF6FF)),
+        border: Border(
+          bottom: BorderSide(
+            color: is12hEnded
+                ? const Color(0xFFEF4444)
+                : (openShift != null ? const Color(0xFF10B981) : const Color(0xFF93C5FD)),
+            width: is12hEnded ? 2.0 : 1.0,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (is12hEnded) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDC2626),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تحذير هام: انتهت مدة ورديتك (12 ساعة)! يرجى الضغط على «إنهاء الخدمة» وتسجيل الانصراف الآن فوراً.',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          Row(
+            children: [
+              Icon(
+                openShift != null ? Icons.timer_rounded : Icons.touch_app_rounded,
+                color: is12hEnded
+                    ? const Color(0xFFB91C1C)
+                    : (openShift != null ? const Color(0xFF047857) : const Color(0xFF1D4ED8)),
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      openShift != null
+                          ? 'وردية مفتوحة عند: ${activeClient.name}'
+                          : 'حالتك الحالية: ${activeClient.name}',
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                    ),
+                    Text(
+                      openShift != null && elapsed != null
+                          ? 'الوقت المنقضي: ${elapsed.inHours} ساعة و ${elapsed.inMinutes % 60} دقيقة${openShift.shiftType == 'hours12' ? ' (وردية 12 ساعة)' : ''}'
+                          : 'اضغط على الزر لتسجيل حضورك بسهولة وبضغطة واحدة',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: is12hEnded ? const Color(0xFFB91C1C) : Colors.blueGrey.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (openShift == null)
+                ElevatedButton.icon(
+                  onPressed: () => _showRecordShiftDialog(context, provider, activeClient, caregiver),
+                  icon: const Icon(Icons.login_rounded, size: 17),
+                  label: const Text('تسجيل الحضور الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                )
+              else
+                ElevatedButton.icon(
+                  onPressed: () => _showCheckOutDialog(context, provider, openShift),
+                  icon: const Icon(Icons.logout_rounded, size: 17),
+                  label: const Text('إنهاء الخدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: is12hEnded ? const Color(0xFFDC2626) : const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Tab 0: Available Cases & Opportunities Board (الحالات والفرص المتاحة للتمريض)
   Widget _buildAvailableCasesTab(BuildContext context, AppProvider provider, CaregiverModel? caregiver) {
+    if (provider.isCurrentNurseBlockedFromOffers) {
+      final reason = caregiver != null
+          ? provider.getCaregiverOffersBlockReason(caregiver)
+          : 'أنت تعمل حالياً على حالة نشطة';
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 460),
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7ED),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFFB923C), width: 1.5),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_clock_rounded, size: 52, color: Color(0xFFC2410C)),
+                const SizedBox(height: 12),
+                const Text(
+                  'الفرص الجديدة غير متاحة حالياً',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF9A3412)),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '$reason.\nتُفتح لك الفرص الجديدة تلقائياً فور إنهاء الخدمة مع الحالة الحالية وإبلاغ الإدارة.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF7C2D12), height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final openOffers = provider.openCaseOffers;
     final nurseUserId = provider.currentUser?.id ?? '';
     final caregiverId = caregiver?.id ?? '';

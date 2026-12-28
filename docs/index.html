@@ -135,6 +135,13 @@
           playTone(659.25, now + 0.11, 0.20, 0.85, 'triangle');
           playTone(783.99, now + 0.22, 0.25, 0.90, 'triangle');
           playTone(1046.50, now + 0.35, 0.60, 0.95, 'sine');
+        } else if (type === 'leakage_alarm') {
+          // Urgent High-Priority Siren for Leakage Radar & Post-Shift Alerts
+          playTone(987.77, now, 0.22, 1.0, 'sawtooth');
+          playTone(1318.51, now + 0.24, 0.22, 1.0, 'sawtooth');
+          playTone(987.77, now + 0.48, 0.22, 1.0, 'sawtooth');
+          playTone(1318.51, now + 0.72, 0.35, 1.0, 'sawtooth');
+          playTone(1567.98, now + 1.08, 0.50, 1.0, 'sine');
         } else if (type === 'admin_message') {
           // Loud Urgent Attention Alert for Admin message to Nurse (A5 -> E6)
           playTone(880.00, now, 0.25, 0.90, 'triangle');
@@ -235,13 +242,14 @@
       }
     };
 
-    window.syncEliteGrandSwContext = globalThis.syncEliteGrandSwContext = function(role, lastUpdated) {
+    window.syncEliteGrandSwContext = globalThis.syncEliteGrandSwContext = function(role, lastUpdated, offersBlocked) {
       try {
         if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({
             type: 'SYNC_SW_STATE',
             role: role || 'unknown',
             lastUpdated: lastUpdated || null,
+            offersBlocked: offersBlocked === true,
           });
         }
       } catch (_) {}

@@ -53,9 +53,9 @@ class SoundService {
   }
 
   /// إبلاغ الـ Service Worker بدور المستخدم وآخر تحديث لدعم الفحص في الخلفية
-  static void syncSwContext({required String role, String? lastUpdated}) {
+  static void syncSwContext({required String role, String? lastUpdated, bool offersBlocked = false}) {
     try {
-      sound_impl.syncSwContext(role, lastUpdated);
+      sound_impl.syncSwContext(role, lastUpdated, offersBlocked);
     } catch (_) {}
   }
 

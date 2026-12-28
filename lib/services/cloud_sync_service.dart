@@ -17,6 +17,7 @@ import '../models/caregiver_model.dart';
 import '../models/chat_message_model.dart';
 import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
+import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 
 enum SyncStatus {
@@ -45,6 +46,7 @@ class SyncResult {
   final List<CaseOfferModel>? caseOffers;
   final List<AppNotificationModel>? notifications;
   final List<ManagementInstructionModel>? managementInstructions;
+  final List<LeakageAlertModel>? leakageAlerts;
   final List<String>? deletedIds;
   final Map<String, double>? openingBalances;
   final EstablishmentDebtLedger? establishmentDebt;
@@ -67,6 +69,7 @@ class SyncResult {
     this.caseOffers,
     this.notifications,
     this.managementInstructions,
+    this.leakageAlerts,
     this.deletedIds,
     this.openingBalances,
     this.establishmentDebt,
@@ -296,6 +299,7 @@ class CloudSyncService {
     List<CaseOfferModel> caseOffers = const [],
     List<AppNotificationModel> notifications = const [],
     List<ManagementInstructionModel> managementInstructions = const [],
+    List<LeakageAlertModel> leakageAlerts = const [],
     List<String> deletedIds = const [],
     Map<String, double>? openingBalances,
     EstablishmentDebtLedger? establishmentDebt,
@@ -320,6 +324,7 @@ class CloudSyncService {
       List<CaseOfferModel> mergedCaseOffers = List.from(caseOffers);
       List<AppNotificationModel> mergedNotifications = List.from(notifications);
       List<ManagementInstructionModel> mergedInstructions = List.from(managementInstructions);
+      List<LeakageAlertModel> mergedLeakageAlerts = List.from(leakageAlerts);
       List<String> combinedDeletedIds = List.from(deletedIds);
 
       // Fetch remote first to prevent an old device with partial data from wiping cloud records.
@@ -541,6 +546,18 @@ class CloudSyncService {
             final sortedN = nMap.values.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
             mergedNotifications = sortedN.take(150).toList();
           }
+
+          if (remote['leakageAlerts'] is List) {
+            final remoteAlerts = (remote['leakageAlerts'] as List)
+                .map((e) => LeakageAlertModel.fromJson(Map<String, dynamic>.from(e)))
+                .toList();
+            final lMap = {for (var a in remoteAlerts) a.id: a};
+            for (var a in leakageAlerts) {
+              lMap[a.id] = a;
+            }
+            final sortedL = lMap.values.toList()..sort((a, b) => b.detectedAt.compareTo(a.detectedAt));
+            mergedLeakageAlerts = sortedL.take(80).toList();
+          }
         }
       } catch (_) {}
 
@@ -570,6 +587,7 @@ class CloudSyncService {
         'caseOffers': mergedCaseOffers.map((o) => o.toMap()).toList(),
         'notifications': mergedNotifications.take(150).map((n) => n.toMap()).toList(),
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
+        'leakageAlerts': mergedLeakageAlerts.take(80).map((a) => a.toJson()).toList(),
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
       };
 
@@ -773,6 +791,13 @@ class CloudSyncService {
               .toList();
         }
 
+        List<LeakageAlertModel>? remoteLeakageAlerts;
+        if (data['leakageAlerts'] is List) {
+          remoteLeakageAlerts = (data['leakageAlerts'] as List)
+              .map((a) => LeakageAlertModel.fromJson(Map<String, dynamic>.from(a)))
+              .toList();
+        }
+
         List<ManagementInstructionModel>? remoteInstructions;
         if (data['managementInstructions'] is List) {
           remoteInstructions = (data['managementInstructions'] as List)
@@ -810,6 +835,7 @@ class CloudSyncService {
           caseOffers: remoteCaseOffers,
           notifications: remoteNotifications,
           managementInstructions: remoteInstructions,
+          leakageAlerts: remoteLeakageAlerts,
           deletedIds: remoteDeletedIds,
           openingBalances: remoteOpeningBalances,
           establishmentDebt: remoteEstablishmentDebt,

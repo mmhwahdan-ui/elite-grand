@@ -27,6 +27,9 @@ class SwapCaregiverDialog extends StatefulWidget {
 
 class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
   late DateTime _effectiveDate;
+  late TimeOfDay _swapTime;
+  late DateTime _clientPriceEffectiveDate;
+  bool _clientPriceDateManuallyChanged = false;
   final TextEditingController _searchCtrl = TextEditingController();
   late TextEditingController _newNurseNameCtrl;
   late TextEditingController _newNursePhoneCtrl;
@@ -53,6 +56,8 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     super.initState();
     final now = DateTime.now();
     _effectiveDate = DateTime(now.year, now.month, now.day);
+    _swapTime = TimeOfDay.fromDateTime(now);
+    _clientPriceEffectiveDate = _effectiveDate;
     _newNurseNameCtrl = TextEditingController();
     _newNursePhoneCtrl = TextEditingController();
     _newNurseNidCtrl = TextEditingController();
@@ -77,6 +82,13 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _newClientPriceCtrl.dispose();
     _reasonCtrl.dispose();
     super.dispose();
+  }
+
+  String _formatSwapTime(TimeOfDay t) {
+    final hour12 = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+    final mm = t.minute.toString().padLeft(2, '0');
+    final period = t.period == DayPeriod.am ? 'ص' : 'م';
+    return '$hour12:$mm $period';
   }
 
   @override
@@ -271,9 +283,55 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                                     if (picked != null) {
                                       setState(() {
                                         _effectiveDate = DateTime(picked.year, picked.month, picked.day);
+                                        if (!_clientPriceDateManuallyChanged) {
+                                          _clientPriceEffectiveDate = _effectiveDate;
+                                        }
                                       });
                                     }
                                   },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            // Swap Time Picker + Quick Shift Handoff Times
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                const Icon(Icons.access_time_rounded, color: Color(0xFFB45309), size: 17),
+                                Text(
+                                  'توقيت تبديل الخدمة: ${_formatSwapTime(_swapTime)}',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF78350F)),
+                                ),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.schedule_rounded, size: 14),
+                                  label: const Text('تغيير التوقيت', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFFB45309),
+                                    side: const BorderSide(color: Color(0xFFD97706)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    minimumSize: const Size(0, 28),
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await showTimePicker(
+                                      context: context,
+                                      initialTime: _swapTime,
+                                    );
+                                    if (picked != null) {
+                                      setState(() => _swapTime = picked);
+                                    }
+                                  },
+                                ),
+                                ActionChip(
+                                  label: const Text('08:00 ص', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => setState(() => _swapTime = const TimeOfDay(hour: 8, minute: 0)),
+                                ),
+                                ActionChip(
+                                  label: const Text('08:00 م', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => setState(() => _swapTime = const TimeOfDay(hour: 20, minute: 0)),
                                 ),
                               ],
                             ),
@@ -595,30 +653,69 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                                   child: _buildPriceChoiceCard(
                                     selected: _changeClientPrice,
                                     title: 'تغيير سعر العميل',
-                                    subtitle: 'اعتباراً من ${dateFormat.format(_effectiveDate)}',
+                                    subtitle: 'تلقائياً من ${dateFormat.format(_clientPriceEffectiveDate)}',
                                     icon: Icons.edit_rounded,
                                     activeColor: const Color(0xFF0F766E),
-                                    onTap: () => setState(() => _changeClientPrice = true),
+                                    onTap: () => setState(() {
+                                      _changeClientPrice = true;
+                                      if (!_clientPriceDateManuallyChanged) {
+                                        _clientPriceEffectiveDate = _effectiveDate;
+                                      }
+                                    }),
                                   ),
                                 ),
                               ],
                             ),
                             if (_changeClientPrice) ...[
                               const SizedBox(height: 10),
-                              TextField(
-                                controller: _newClientPriceCtrl,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                onChanged: (_) => setState(() {}),
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F766E)),
-                                decoration: InputDecoration(
-                                  labelText: 'سعر العميل الجديد اعتباراً من ${dateFormat.format(_effectiveDate)} *',
-                                  suffixText: 'ج/يوم',
-                                  prefixIcon: const Icon(Icons.monetization_on_outlined, color: Color(0xFF0F766E)),
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  isDense: true,
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _newClientPriceCtrl,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                      onChanged: (_) => setState(() {}),
+                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F766E)),
+                                      decoration: InputDecoration(
+                                        labelText: 'سعر العميل الجديد *',
+                                        suffixText: 'ج/يوم',
+                                        prefixIcon: const Icon(Icons.monetization_on_outlined, color: Color(0xFF0F766E)),
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        isDense: true,
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton.icon(
+                                    icon: const Icon(Icons.event_rounded, size: 16),
+                                    label: Text(
+                                      'من ${dateFormat.format(_clientPriceEffectiveDate)}',
+                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFF0F766E),
+                                      side: const BorderSide(color: Color(0xFF0F766E)),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                    onPressed: () async {
+                                      final picked = await showDatePicker(
+                                        context: context,
+                                        initialDate: _clientPriceEffectiveDate,
+                                        firstDate: DateTime(2024),
+                                        lastDate: DateTime(2030),
+                                      );
+                                      if (picked != null) {
+                                        setState(() {
+                                          _clientPriceEffectiveDate = DateTime(picked.year, picked.month, picked.day);
+                                          _clientPriceDateManuallyChanged = true;
+                                        });
+                                      }
+                                    },
+                                  ),
+                                ],
                               ),
                             ],
                             const SizedBox(height: 10),
@@ -818,8 +915,10 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
         oldNurseName: effectiveOldNurseName,
         newNurseName: newNurse,
         effectiveDate: _effectiveDate,
+        swapTimeLabel: _formatSwapTime(_swapTime),
         newNurseDailyPrice: newNursePrice,
         newClientDailyPrice: newClientPrice,
+        clientPriceEffectiveDate: newClientPrice != null ? _clientPriceEffectiveDate : null,
         newNursePhone: _newNursePhoneCtrl.text.trim(),
         newNurseNationalId: _newNurseNidCtrl.text.trim(),
         newNurseQualification: _newNurseQualCtrl.text.trim(),

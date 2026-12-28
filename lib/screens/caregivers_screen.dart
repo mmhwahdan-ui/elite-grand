@@ -76,6 +76,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
     if (_smokerFilter == 'non_smoker') parts.add('غير مدخن');
     if (_smokerFilter == 'smoker') parts.add('مدخن');
     if (_recommendFilter == 'recommended') parts.add('مرشح');
+    if (_recommendFilter == 'new_caregiver') parts.add('مقدم خدمة جديد');
     if (_recommendFilter == 'not_recommended') parts.add('غير مرشح');
     if (_availabilityFilter == 'available') parts.add('متاحين');
     if (_availabilityFilter == 'working') parts.add('يعملون الآن');
@@ -173,8 +174,9 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
       return true;
     }).toList();
 
-    final recommendedCount = afterSmoker.where((c) => c.isRecommended).length;
-    final notRecommendedCount = afterSmoker.where((c) => !c.isRecommended).length;
+    final recommendedCount = afterSmoker.where((c) => c.isRecommended && !c.isNotRecommended).length;
+    final newCaregiverCount = afterSmoker.where((c) => !c.isRecommended && !c.isNotRecommended).length;
+    final notRecommendedCount = afterSmoker.where((c) => c.isNotRecommended).length;
     final availInSliceCount = afterSmoker
         .where((c) => !(c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null))
         .length;
@@ -198,8 +200,9 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
       filtered = afterSmoker.where((c) {
         final currentCase = provider.getCaregiverCurrentCase(c.name);
         final isWorking = c.isCurrentlyWorking || currentCase != null;
-        if (_recommendFilter == 'recommended' && !c.isRecommended) return false;
-        if (_recommendFilter == 'not_recommended' && c.isRecommended) return false;
+        if (_recommendFilter == 'recommended' && (!c.isRecommended || c.isNotRecommended)) return false;
+        if (_recommendFilter == 'new_caregiver' && (c.isRecommended || c.isNotRecommended)) return false;
+        if (_recommendFilter == 'not_recommended' && !c.isNotRecommended) return false;
         if (_availabilityFilter == 'available' && isWorking) return false;
         if (_availabilityFilter == 'working' && !isWorking) return false;
         if (_workTagFilter == 'roster') {
@@ -749,10 +752,17 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                         onTap: () => setState(() => _recommendFilter = _recommendFilter == 'recommended' ? 'all' : 'recommended'),
                                       ),
                                       _buildSmartChip(
+                                        label: 'مقدم خدمة جديد ($newCaregiverCount)',
+                                        icon: Icons.fiber_new_rounded,
+                                        isSelected: _recommendFilter == 'new_caregiver',
+                                        activeColor: const Color(0xFF0284C7),
+                                        onTap: () => setState(() => _recommendFilter = _recommendFilter == 'new_caregiver' ? 'all' : 'new_caregiver'),
+                                      ),
+                                      _buildSmartChip(
                                         label: 'غير مرشح ($notRecommendedCount)',
-                                        icon: Icons.star_border_rounded,
+                                        icon: Icons.thumb_down_alt_outlined,
                                         isSelected: _recommendFilter == 'not_recommended',
-                                        activeColor: const Color(0xFF475569),
+                                        activeColor: const Color(0xFFDC2626),
                                         onTap: () => setState(() => _recommendFilter = _recommendFilter == 'not_recommended' ? 'all' : 'not_recommended'),
                                       ),
                                       _buildSmartChip(
@@ -1038,7 +1048,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                     ),
                                                   ),
                                                 ),
-                                                if (caregiver.isRecommended && !caregiver.isBlocked)
+                                                if (caregiver.isRecommended && !caregiver.isNotRecommended && !caregiver.isBlocked)
                                                   Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                                     decoration: BoxDecoration(
@@ -1051,6 +1061,54 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                           ? '⭐ مرشح • ${caregiver.recommendationNote}'
                                                           : '⭐ مرشح وموثوق',
                                                       style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF92400E)),
+                                                    ),
+                                                  ),
+                                                if (caregiver.isNotRecommended && !caregiver.isBlocked)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFEF2F2),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFEF4444)),
+                                                    ),
+                                                    child: Text(
+                                                      caregiver.notRecommendedReason != null && caregiver.notRecommendedReason!.isNotEmpty
+                                                          ? '⚠️ غير مرشح • ${caregiver.notRecommendedReason}'
+                                                          : '⚠️ غير مرشح',
+                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFFB91C1C)),
+                                                    ),
+                                                  ),
+                                                if (!caregiver.isRecommended && !caregiver.isNotRecommended && !caregiver.isBlocked && !caregiver.isBlockedOffice)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFE0F2FE),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFF7DD3FC)),
+                                                    ),
+                                                    child: const Text(
+                                                      'مقدم خدمة جديد',
+                                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF0369A1)),
+                                                    ),
+                                                  ),
+                                                if (!caregiver.isBlocked && !caregiver.isBlockedOffice && provider.isCaregiverBlockedFromOffers(caregiver))
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFFF7ED),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFFB923C)),
+                                                    ),
+                                                    child: const Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.notifications_off_outlined, size: 11, color: Color(0xFFC2410C)),
+                                                        SizedBox(width: 2),
+                                                        Text(
+                                                          'محجوب من الفرص',
+                                                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFFC2410C)),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 if (!caregiver.isBlockedOffice)

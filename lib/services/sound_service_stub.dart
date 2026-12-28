@@ -12,6 +12,6 @@ void showOsNotification(String title, String body, String tag, String soundType)
   playNotificationAlert(soundType);
 }
 
-void syncSwContext(String role, String? lastUpdated) {}
+void syncSwContext(String role, String? lastUpdated, bool offersBlocked) {}
 
 void setAppBadge(int count) {}

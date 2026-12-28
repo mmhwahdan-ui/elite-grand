@@ -32,6 +32,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
   late TextEditingController _workSystemController;
   late TextEditingController _ageController;
   late TextEditingController _recommendationNoteController;
+  late TextEditingController _notRecommendedReasonController;
   late TextEditingController _addressController;
   late TextEditingController _residenceAreaController;
   late TextEditingController _weightController;
@@ -51,6 +52,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
   bool _isBlocked = false;
   bool _isBlockedOffice = false;
   bool _isRecommended = false;
+  bool _isNotRecommended = false;
+  bool? _offersAccessOverride;
   bool _isSmoker = false;
   bool _hasWorkedWithUs = false;
   bool _isCurrentlyWorking = false;
@@ -79,6 +82,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       text: c?.effectiveAge != null ? '${c!.effectiveAge}' : '',
     );
     _recommendationNoteController = TextEditingController(text: c?.recommendationNote ?? '');
+    _notRecommendedReasonController = TextEditingController(text: c?.notRecommendedReason ?? '');
     _addressController = TextEditingController(text: c?.address ?? '');
     _residenceAreaController = TextEditingController(text: c?.residenceArea ?? '');
     _weightController = TextEditingController(text: c?.weight != null ? c!.weight!.toStringAsFixed(0) : '');
@@ -113,6 +117,8 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       _isBlocked = c.isBlocked;
       _isBlockedOffice = c.isBlockedOffice;
       _isRecommended = c.isRecommended;
+      _isNotRecommended = c.isNotRecommended;
+      _offersAccessOverride = c.offersAccessOverride;
       _isSmoker = c.isSmoker;
       _hasWorkedWithUs = c.hasWorkedWithUs || provider.getCaregiverPastClients(c.name).isNotEmpty;
       _isCurrentlyWorking = c.isCurrentlyWorking || provider.getCaregiverCurrentCase(c.name) != null;
@@ -134,6 +140,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
     _workSystemController.dispose();
     _ageController.dispose();
     _recommendationNoteController.dispose();
+    _notRecommendedReasonController.dispose();
     _addressController.dispose();
     _residenceAreaController.dispose();
     _weightController.dispose();
@@ -209,6 +216,7 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
       final age = int.tryParse(_ageController.text.trim()) ??
           CaregiverModel.extractAgeFromNationalId(nationalId);
       final recommendationNote = _recommendationNoteController.text.trim();
+    final notRecommendedReason = _notRecommendedReasonController.text.trim();
       final address = _addressController.text.trim();
       final residenceArea = _residenceAreaController.text.trim();
       final weight = double.tryParse(_weightController.text.trim());
@@ -313,8 +321,13 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             acceptsQuickVisits: _acceptsQuickVisits,
             dailyPrice: dailyPrice,
             rating: _rating,
-            isRecommended: _isRecommended,
+            isRecommended: _isRecommended && !_isNotRecommended,
             recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : existingCg.recommendationNote,
+            isNotRecommended: _isNotRecommended,
+            notRecommendedReason: _isNotRecommended ? (notRecommendedReason.isNotEmpty ? notRecommendedReason : existingCg.notRecommendedReason) : null,
+            clearNotRecommendedReason: !_isNotRecommended,
+            offersAccessOverride: _offersAccessOverride,
+            clearOffersAccessOverride: _offersAccessOverride == null,
             isSmoker: _isSmoker,
             isBlocked: _isBlocked,
             isBlockedOffice: _isBlockedOffice,
@@ -359,8 +372,11 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
             acceptsQuickVisits: _acceptsQuickVisits,
             dailyPrice: dailyPrice,
             rating: _rating,
-            isRecommended: _isRecommended,
+            isRecommended: _isRecommended && !_isNotRecommended,
             recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : null,
+            isNotRecommended: _isNotRecommended,
+            notRecommendedReason: _isNotRecommended && notRecommendedReason.isNotEmpty ? notRecommendedReason : null,
+            offersAccessOverride: _offersAccessOverride,
             isSmoker: _isSmoker,
             isBlocked: _isBlocked,
             isBlockedOffice: _isBlockedOffice,
@@ -405,8 +421,13 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
           acceptsQuickVisits: _acceptsQuickVisits,
           dailyPrice: dailyPrice,
           rating: _rating,
-          isRecommended: _isRecommended,
+          isRecommended: _isRecommended && !_isNotRecommended,
           recommendationNote: recommendationNote.isNotEmpty ? recommendationNote : null,
+          isNotRecommended: _isNotRecommended,
+          notRecommendedReason: _isNotRecommended && notRecommendedReason.isNotEmpty ? notRecommendedReason : null,
+          clearNotRecommendedReason: !_isNotRecommended,
+          offersAccessOverride: _offersAccessOverride,
+          clearOffersAccessOverride: _offersAccessOverride == null,
           isSmoker: _isSmoker,
           isBlocked: _isBlocked,
           isBlockedOffice: _isBlockedOffice,
@@ -698,26 +719,65 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                       ),
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
-                          color: _isRecommended ? const Color(0xFFFFFBEB) : Colors.grey.shade50,
+                          color: _isNotRecommended
+                              ? const Color(0xFFFEF2F2)
+                              : (_isRecommended ? const Color(0xFFFFFBEB) : Colors.grey.shade50),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _isRecommended ? const Color(0xFFF59E0B) : Colors.grey.shade300),
+                          border: Border.all(
+                            color: _isNotRecommended
+                                ? const Color(0xFFEF4444)
+                                : (_isRecommended ? const Color(0xFFF59E0B) : Colors.grey.shade300),
+                          ),
                         ),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              title: const Text('⭐ مرشح وموثوق من الإدارة', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900)),
-                              subtitle: const Text('يظهر في تبويب المرشحين الموثوقين بسرعة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-                              value: _isRecommended,
-                              activeThumbColor: const Color(0xFFD97706),
-                              onChanged: (v) => setState(() => _isRecommended = v),
+                            const Text(
+                              'تصنيف التقييم والترشيح (متاح لـ أ/ شيماء والإدارة):',
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900),
                             ),
-                            if (_isRecommended)
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                ChoiceChip(
+                                  label: const Text('مقدم خدمة جديد', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                  selected: !_isRecommended && !_isNotRecommended,
+                                  selectedColor: const Color(0xFF0284C7),
+                                  labelStyle: TextStyle(color: (!_isRecommended && !_isNotRecommended) ? Colors.white : Colors.grey.shade800),
+                                  onSelected: (_) => setState(() {
+                                    _isRecommended = false;
+                                    _isNotRecommended = false;
+                                  }),
+                                ),
+                                ChoiceChip(
+                                  label: const Text('⭐ مرشح وموثوق', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                  selected: _isRecommended && !_isNotRecommended,
+                                  selectedColor: const Color(0xFFD97706),
+                                  labelStyle: TextStyle(color: (_isRecommended && !_isNotRecommended) ? Colors.white : Colors.grey.shade800),
+                                  onSelected: (_) => setState(() {
+                                    _isRecommended = true;
+                                    _isNotRecommended = false;
+                                  }),
+                                ),
+                                ChoiceChip(
+                                  label: const Text('⚠️ غير مرشح', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                  selected: _isNotRecommended,
+                                  selectedColor: const Color(0xFFDC2626),
+                                  labelStyle: TextStyle(color: _isNotRecommended ? Colors.white : Colors.grey.shade800),
+                                  onSelected: (_) => setState(() {
+                                    _isRecommended = false;
+                                    _isNotRecommended = true;
+                                  }),
+                                ),
+                              ],
+                            ),
+                            if (_isRecommended && !_isNotRecommended)
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.only(top: 8, bottom: 4),
                                 child: TextFormField(
                                   controller: _recommendationNoteController,
                                   decoration: InputDecoration(
@@ -730,6 +790,58 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                   ),
                                 ),
                               ),
+                            if (_isNotRecommended)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                                child: TextFormField(
+                                  controller: _notRecommendedReasonController,
+                                  decoration: InputDecoration(
+                                    labelText: 'سبب عدم الترشيح (إدخال أ/ شيماء أو الإدارة)',
+                                    hintText: 'مثال: غير ملتزم بالمواعيد / ملاحظة تعامل...',
+                                    isDense: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            const Divider(height: 12),
+                            Row(
+                              children: [
+                                const Text('الفرص الجديدة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      ChoiceChip(
+                                        label: const Text('تلقائي (محجوب بحالة نشطة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                        selected: _offersAccessOverride == null,
+                                        selectedColor: const Color(0xFF0F766E),
+                                        labelStyle: TextStyle(color: _offersAccessOverride == null ? Colors.white : Colors.grey.shade800),
+                                        onSelected: (_) => setState(() => _offersAccessOverride = null),
+                                      ),
+                                      ChoiceChip(
+                                        label: const Text('حظر من الفرص', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                        selected: _offersAccessOverride == false,
+                                        selectedColor: const Color(0xFFB91C1C),
+                                        labelStyle: TextStyle(color: _offersAccessOverride == false ? Colors.white : Colors.grey.shade800),
+                                        onSelected: (_) => setState(() => _offersAccessOverride = false),
+                                      ),
+                                      ChoiceChip(
+                                        label: const Text('فتح الفرص له', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                        selected: _offersAccessOverride == true,
+                                        selectedColor: const Color(0xFF15803D),
+                                        labelStyle: TextStyle(color: _offersAccessOverride == true ? Colors.white : Colors.grey.shade800),
+                                        onSelected: (_) => setState(() => _offersAccessOverride = true),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 8),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               dense: true,

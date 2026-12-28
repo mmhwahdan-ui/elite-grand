@@ -19,6 +19,9 @@ class CaregiverModel {
   final double rating; // التقييم من 1 إلى 5
   final bool isRecommended; // مرشح وموثوق من الإدارة ⭐
   final String? recommendationNote; // تفاصيل الترشيح والتقييم
+  final bool isNotRecommended; // غير مرشح صراحة من الإدارة ⚠️
+  final String? notRecommendedReason; // سبب عدم الترشيح
+  final bool? offersAccessOverride; // null=تلقائي (محظور أثناء الحالة النشطة)، false=حظر يدوي، true=فتح يدوي للفرص
   final bool isSmoker; // مدخن / مدخنة 🚬
   final bool isBlocked; // حظره بسبب مشاكل (البلوك العام)
   final bool isBlockedOffice; // مكتب محظور (ورقة مكتب في البلوك)
@@ -70,6 +73,9 @@ class CaregiverModel {
     this.rating = 5.0,
     this.isRecommended = false,
     this.recommendationNote,
+    this.isNotRecommended = false,
+    this.notRecommendedReason,
+    this.offersAccessOverride,
     this.isSmoker = false,
     this.isBlocked = false,
     this.isBlockedOffice = false,
@@ -332,6 +338,11 @@ class CaregiverModel {
     double? rating,
     bool? isRecommended,
     String? recommendationNote,
+    bool? isNotRecommended,
+    String? notRecommendedReason,
+    bool clearNotRecommendedReason = false,
+    bool? offersAccessOverride,
+    bool clearOffersAccessOverride = false,
     bool? isSmoker,
     bool? isBlocked,
     bool? isBlockedOffice,
@@ -401,6 +412,9 @@ class CaregiverModel {
       rating: rating ?? this.rating,
       isRecommended: isRecommended ?? this.isRecommended,
       recommendationNote: recommendationNote ?? this.recommendationNote,
+      isNotRecommended: isNotRecommended ?? this.isNotRecommended,
+      notRecommendedReason: clearNotRecommendedReason ? null : (notRecommendedReason ?? this.notRecommendedReason),
+      offersAccessOverride: clearOffersAccessOverride ? null : (offersAccessOverride ?? this.offersAccessOverride),
       isSmoker: isSmoker ?? this.isSmoker,
       isBlocked: isBlocked ?? this.isBlocked,
       isBlockedOffice: isBlockedOffice ?? this.isBlockedOffice,
@@ -462,6 +476,9 @@ class CaregiverModel {
       'rating': rating,
       if (isRecommended) 'isRecommended': isRecommended,
       if (recommendationNote != null && recommendationNote!.isNotEmpty) 'recommendationNote': recommendationNote,
+      if (isNotRecommended) 'isNotRecommended': isNotRecommended,
+      if (notRecommendedReason != null && notRecommendedReason!.isNotEmpty) 'notRecommendedReason': notRecommendedReason,
+      if (offersAccessOverride != null) 'offersAccessOverride': offersAccessOverride,
       if (isSmoker) 'isSmoker': isSmoker,
       'isBlocked': isBlocked,
       if (isBlockedOffice) 'isBlockedOffice': isBlockedOffice,
@@ -523,6 +540,21 @@ class CaregiverModel {
         map['isBlockedOffice'] == true || rawCode.toUpperCase().startsWith('BO-');
     final bool recoveredRecommended =
         map['isRecommended'] == true || rawNotes.contains('⭐ مرشح') || rawNotes.contains('مرشح وموثوق');
+    final bool recoveredNotRecommended =
+        map['isNotRecommended'] == true || rawNotes.contains('⚠️ غير مرشح');
+    String? recoveredNotRecReason = map['notRecommendedReason']?.toString();
+    if ((recoveredNotRecReason == null || recoveredNotRecReason.trim().isEmpty) && rawNotes.contains('سبب عدم الترشيح:')) {
+      final m = RegExp(r'سبب عدم الترشيح:\s*([^|]+)').firstMatch(rawNotes);
+      if (m != null) recoveredNotRecReason = m.group(1)!.trim();
+    }
+    bool? recoveredOffersOverride;
+    if (map['offersAccessOverride'] is bool) {
+      recoveredOffersOverride = map['offersAccessOverride'] as bool;
+    } else if (rawNotes.contains('حظر الفرص: يدوي')) {
+      recoveredOffersOverride = false;
+    } else if (rawNotes.contains('فتح الفرص: يدوي')) {
+      recoveredOffersOverride = true;
+    }
     final bool recoveredSmoker =
         map['isSmoker'] == true || rawNotes.contains('مدخن') || rawNotes.contains('مدخخن');
     String recoveredGender = (map['gender'] ?? '').toString().trim().toLowerCase();
@@ -576,8 +608,11 @@ class CaregiverModel {
       acceptsQuickVisits: recoveredQuickVisits,
       dailyPrice: (map['dailyPrice'] as num?)?.toDouble() ?? 0.0,
       rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
-      isRecommended: recoveredRecommended,
+      isRecommended: recoveredRecommended && !recoveredNotRecommended,
       recommendationNote: map['recommendationNote']?.toString(),
+      isNotRecommended: recoveredNotRecommended,
+      notRecommendedReason: recoveredNotRecReason,
+      offersAccessOverride: recoveredOffersOverride,
       isSmoker: recoveredSmoker,
       isBlocked: map['isBlocked'] ?? false,
       isBlockedOffice: recoveredBlockedOffice,

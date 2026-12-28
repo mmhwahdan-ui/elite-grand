@@ -13,7 +13,7 @@ external JSPromise<JSString>? _requestNotificationPermission();
 external void _showOsNotification(JSString title, JSString body, JSString tag, JSString soundType);
 
 @JS('syncEliteGrandSwContext')
-external void _syncSwContext(JSString role, JSString? lastUpdated);
+external void _syncSwContext(JSString role, JSString? lastUpdated, JSBoolean offersBlocked);
 
 @JS('setEliteGrandAppBadge')
 external void _setAppBadge(JSNumber count);
@@ -53,9 +53,9 @@ void showOsNotification(String title, String body, String tag, String soundType)
   }
 }
 
-void syncSwContext(String role, String? lastUpdated) {
+void syncSwContext(String role, String? lastUpdated, bool offersBlocked) {
   try {
-    _syncSwContext(role.toJS, lastUpdated?.toJS);
+    _syncSwContext(role.toJS, lastUpdated?.toJS, offersBlocked.toJS);
   } catch (_) {}
 }
 

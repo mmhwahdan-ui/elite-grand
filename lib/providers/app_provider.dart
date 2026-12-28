@@ -359,7 +359,11 @@ class AppProvider extends ChangeNotifier {
   // Permission checks
   bool get canAddClient => isManager || (_currentUser?.permissions.canAddClient ?? false);
   bool get canEditClient => isManager || (_currentUser?.permissions.canEditClient ?? false);
-  bool get canSetPrice => isManager || (_currentUser?.permissions.canSetPrice ?? false);
+  bool get canSetPrice =>
+      isManager ||
+      isFollowup ||
+      _currentUser?.username == 'shimaa' ||
+      (_currentUser?.permissions.canSetPrice ?? false);
   bool get canStartService => isManager || (_currentUser?.permissions.canStartService ?? false);
   bool get canEndService => isManager || (_currentUser?.permissions.canEndService ?? false);
   bool get canRecordPayment => isManager || (_currentUser?.permissions.canRecordPayment ?? false);
@@ -2030,6 +2034,7 @@ class AppProvider extends ChangeNotifier {
       caseOffers: _caseOffers,
       notifications: _notifications,
       managementInstructions: _managementInstructions,
+      leakageAlerts: _leakageAlerts,
       deletedIds: _deletedIds,
       openingBalances: _openingBalances,
       isFinancialReset: true,
@@ -3408,15 +3413,193 @@ class AppProvider extends ChangeNotifier {
         }
       }
       final gpsStr = checkOutLatitude != null ? ' [موقع جغرافي مثبت 📍]' : '';
+      final nowDt = checkOutAt ?? DateTime.now();
+      final elapsedHours = old.checkInAt != null
+          ? nowDt.difference(old.checkInAt!).inMinutes / 60.0
+          : (hoursCount ?? old.hoursCount ?? 0.0);
+      final exceeded12h = old.shiftType == 'hours12' && elapsedHours >= 12.0;
+
+      // تشغيل رادار تسريب الحالات فوراً عند إنهاء الخدمة (سواء بعد الـ 12 ساعة أو بصفة عامة) + إشعار قوي لطقم الإدارة
+      final matchedClient = _clients.where((c) => c.id == old.clientId).firstOrNull;
+      final matchedCg = findCaregiverByName(old.nurseName);
+      double distMeters = 0.0;
+      double cLat = checkOutLatitude ?? old.checkInLatitude ?? 30.0444;
+      double cLon = checkOutLongitude ?? old.checkInLongitude ?? 31.2357;
+      if (old.checkInLatitude != null &&
+          old.checkInLongitude != null &&
+          checkOutLatitude != null &&
+          checkOutLongitude != null) {
+        cLat = old.checkInLatitude!;
+        cLon = old.checkInLongitude!;
+        distMeters = LeakageAlertModel.calculateDistanceMeters(
+          cLat,
+          cLon,
+          checkOutLatitude,
+          checkOutLongitude,
+        );
+      }
+
+      if (matchedClient == null || !matchedClient.isLeakageMonitoringDisabled) {
+        final alertId = 'chkout_leak_${old.id}_${nowDt.millisecondsSinceEpoch}';
+        final reasonMsg = exceeded12h
+            ? 'إنهاء خدمة بعد تجاوز 12 ساعة (${elapsedHours.toStringAsFixed(1)} س) — رادار التسريب نشط ومراقبة ما بعد الانصراف مفعّلة'
+            : 'إنهاء خدمة بتاريخ ${DateFormat('yyyy/MM/dd').format(nowDt)} الساعة $effectiveEndTime — تم تشغيل رادار تسريب الحالات ومراقبة الموقع تلقائياً';
+        final checkoutAlert = LeakageAlertModel(
+          id: alertId,
+          clientId: old.clientId,
+          clientName: old.clientName,
+          clientAddress: matchedClient?.address ?? '',
+          clientTerminatedAt: nowDt,
+          nurseId: matchedCg?.id ?? old.nurseName,
+          nurseName: old.nurseName,
+          nursePhone: matchedCg?.phone ?? '',
+          clientLatitude: cLat,
+          clientLongitude: cLon,
+          nurseLatitude: checkOutLatitude ?? cLat,
+          nurseLongitude: checkOutLongitude ?? cLon,
+          distanceMeters: distMeters,
+          detectedAt: nowDt,
+          suspicionLevel: exceeded12h ? 'critical' : 'high',
+          notes: reasonMsg,
+        );
+        _leakageAlerts.insert(0, checkoutAlert);
+        _knownLeakageAlertIds.add(alertId);
+        await storageService.saveLeakageAlerts(_leakageAlerts);
+      }
+
       await _logAction(
-        title: 'إثبات انصراف وردية (GPS)',
-        description: 'الممرض: ${old.nurseName} قام بتسليم وانصراف الوردية للعميل: ${old.clientName} (وقت الإنهاء: $effectiveEndTime)$gpsStr',
-        actionType: 'service_days',
-        metadata: {'clientId': old.clientId, 'nurseName': old.nurseName},
+        title: exceeded12h
+            ? '🚨 رادار تسريب: إنهاء وردية بعد 12 ساعة'
+            : '🚨 رادار تسريب: إنهاء خدمة مقدم الخدمة',
+        description: 'الممرض: ${old.nurseName} أنهى الخدمة عند الحالة: ${old.clientName} (الساعة $effectiveEndTime${exceeded12h ? ' • بعد ${elapsedHours.toStringAsFixed(1)} ساعة' : ''})$gpsStr — رادار تسريب الحالات مفعّل الآن',
+        actionType: 'leakage_alert',
+        metadata: {
+          'clientId': old.clientId,
+          'clientName': old.clientName,
+          'nurseName': old.nurseName,
+          'exceeded12h': exceeded12h,
+        },
       );
       await _persistAndSync();
       notifyListeners();
     }
+  }
+
+  /// إطلاق إنذار رادار تسريب قوي للإدارة عند تجاوز وردية الـ 12 ساعة بدون تسجيل انصراف
+  Future<void> reportShift12hOverrun(ServiceDayModel shift) async {
+    final nowDt = DateTime.now();
+    final overrunTag = 'overrun12h_${shift.id}';
+    if (_leakageAlerts.any((a) => a.id == overrunTag)) return;
+
+    final matchedClient = _clients.where((c) => c.id == shift.clientId).firstOrNull;
+    if (matchedClient != null && matchedClient.isLeakageMonitoringDisabled) return;
+    final matchedCg = findCaregiverByName(shift.nurseName);
+    final elapsedHrs = shift.checkInAt != null
+        ? nowDt.difference(shift.checkInAt!).inMinutes / 60.0
+        : 12.0;
+
+    final alert = LeakageAlertModel(
+      id: overrunTag,
+      clientId: shift.clientId,
+      clientName: shift.clientName,
+      clientAddress: matchedClient?.address ?? '',
+      clientTerminatedAt: nowDt,
+      nurseId: matchedCg?.id ?? shift.nurseName,
+      nurseName: shift.nurseName,
+      nursePhone: matchedCg?.phone ?? '',
+      clientLatitude: shift.checkInLatitude ?? 30.0444,
+      clientLongitude: shift.checkInLongitude ?? 31.2357,
+      nurseLatitude: matchedCg?.lastLatitude ?? shift.checkInLatitude ?? 30.0444,
+      nurseLongitude: matchedCg?.lastLongitude ?? shift.checkInLongitude ?? 31.2357,
+      distanceMeters: 0.0,
+      detectedAt: nowDt,
+      suspicionLevel: 'critical',
+      notes: 'تحذير تجاوز وردية 12 ساعة (${elapsedHrs.toStringAsFixed(1)} س) بدون تسجيل انصراف — رادار التسريب نشط',
+    );
+    _leakageAlerts.insert(0, alert);
+    _knownLeakageAlertIds.add(overrunTag);
+    await storageService.saveLeakageAlerts(_leakageAlerts);
+
+    await _logAction(
+      title: '🚨 تحذير رادار تسريب: تجاوز وردية 12 ساعة',
+      description: 'الممرض ${shift.nurseName} عند الحالة ${shift.clientName} تجاوز مدة الـ 12 ساعة (${elapsedHrs.toStringAsFixed(1)} س) دون تسجيل إنهاء الخدمة!',
+      actionType: 'leakage_alert',
+      metadata: {'clientId': shift.clientId, 'nurseName': shift.nurseName, 'shiftId': shift.id},
+    );
+    await _persistAndSync();
+    notifyListeners();
+  }
+
+  /// هل الكادر محظور حالياً من رؤية واستلام الفرص الجديدة؟
+  /// - العاملون في حالات نشطة يُحجبون تلقائياً لمنع الطمع حتى تنتهي الخدمة نهائياً
+  /// - يمكن للإدارة فتح أو غلق الفرص يدوياً لأي كادر عبر offersAccessOverride
+  bool isCaregiverBlockedFromOffers(CaregiverModel cg) {
+    if (cg.isBlocked || cg.isBlockedOffice) return true;
+    if (cg.offersAccessOverride == false) return true;
+    if (cg.offersAccessOverride == true) return false;
+    return cg.isCurrentlyWorking || getCaregiverCurrentCase(cg.name) != null;
+  }
+
+  /// سبب حظر/فتح الفرص الجديدة للكادر
+  String getCaregiverOffersBlockReason(CaregiverModel cg) {
+    if (cg.isBlocked || cg.isBlockedOffice) return 'محظور في البلوك العام';
+    if (cg.offersAccessOverride == false) return 'حظر يدوي من الفرص الجديدة بواسطة الإدارة';
+    if (cg.offersAccessOverride == true) {
+      final activeCase = getCaregiverCurrentCase(cg.name) ?? cg.currentClientName;
+      return activeCase != null && activeCase.isNotEmpty
+          ? 'مفتوح له الفرص يدوياً من الإدارة (يعمل حالياً مع: $activeCase)'
+          : 'مفتوح له الفرص يدوياً من الإدارة';
+    }
+    final activeCase = getCaregiverCurrentCase(cg.name) ?? (cg.isCurrentlyWorking ? cg.currentClientName : null);
+    if (activeCase != null && activeCase.isNotEmpty) {
+      return 'حظر تلقائي — يعمل حالياً على حالة نشطة: $activeCase';
+    }
+    if (cg.isCurrentlyWorking) return 'حظر تلقائي — يعمل حالياً على حالة نشطة';
+    return 'متاح لاستلام الفرص الجديدة';
+  }
+
+  /// هل الممرض المسجل دخوله حالياً محجوب عن الفرص الجديدة؟
+  bool get isCurrentNurseBlockedFromOffers {
+    final cg = currentNurseCaregiver;
+    if (cg == null) return false;
+    return isCaregiverBlockedFromOffers(cg);
+  }
+
+  /// فتح أو غلق الفرص الجديدة لكادر محدد (true=فتح، false=غلق، null=تلقائي)
+  Future<void> setCaregiverOffersAccess(String caregiverId, bool? override) async {
+    final idx = _caregivers.indexWhere((c) => c.id == caregiverId);
+    if (idx == -1) return;
+    final cg = _caregivers[idx];
+    String cleanNotes = (cg.notes ?? '')
+        .replaceAll(RegExp(r'\s*\|\s*(حظر الفرص: يدوي|فتح الفرص: يدوي)'), '')
+        .replaceAll(RegExp(r'^(حظر الفرص: يدوي|فتح الفرص: يدوي)\s*\|\s*'), '')
+        .replaceAll(RegExp(r'^(حظر الفرص: يدوي|فتح الفرص: يدوي)$'), '')
+        .trim();
+    if (override == false) {
+      cleanNotes = cleanNotes.isEmpty ? 'حظر الفرص: يدوي' : '$cleanNotes | حظر الفرص: يدوي';
+    } else if (override == true) {
+      cleanNotes = cleanNotes.isEmpty ? 'فتح الفرص: يدوي' : '$cleanNotes | فتح الفرص: يدوي';
+    }
+    _caregivers[idx] = cg.copyWith(
+      offersAccessOverride: override,
+      clearOffersAccessOverride: override == null,
+      notes: cleanNotes,
+      updatedAt: DateTime.now(),
+    );
+    _invalidateDerivedCaches();
+    await storageService.saveCaregivers(_caregivers);
+    await _logAction(
+      title: override == false ? 'غلق الفرص الجديدة عن كادر' : 'فتح الفرص الجديدة لكادر',
+      description: override == false
+          ? 'تم حظر «${cg.name}» من استلام الفرص الجديدة'
+          : (override == true
+              ? 'تم فتح الفرص الجديدة للكادر «${cg.name}» بواسطة الإدارة'
+              : 'تم إعادة «${cg.name}» للوضع التلقائي للفرص الجديدة'),
+      actionType: 'caregiver_offers_access',
+      metadata: {'caregiverId': caregiverId, 'override': override},
+    );
+    await _persistAndSync();
+    notifyListeners();
   }
 
   /// تسجيل حزمة أيام خدمة دفعة واحدة (مثلاً 4 أيام أو 5 أيام في الأسبوع مع ممرض معين)
@@ -4150,6 +4333,7 @@ class AppProvider extends ChangeNotifier {
             caseOffers: _caseOffers,
             notifications: _notifications,
             managementInstructions: _managementInstructions,
+            leakageAlerts: _leakageAlerts,
             deletedIds: _deletedIds,
             openingBalances: _openingBalances,
             establishmentDebt: _establishmentDebt,
@@ -4301,8 +4485,8 @@ class AppProvider extends ChangeNotifier {
           _caseOffers = incomingOffers;
           await storageService.saveCaseOffers(_caseOffers);
 
-          // إشعار بصوت عالي لمقدمي الخدمة في حالة وجود فرصة جديدة
-          if (hasNewOpenOffer && latestNewOffer != null && _currentUser?.roleType == 'nurse') {
+          // إشعار بصوت عالي لمقدمي الخدمة في حالة وجود فرصة جديدة (يُحجب تلقائياً عن العاملين بحالات نشطة أو المحظورين من الفرص!)
+          if (hasNewOpenOffer && latestNewOffer != null && _currentUser?.roleType == 'nurse' && !isCurrentNurseBlockedFromOffers) {
             _triggerNewCaseOfferAlert(latestNewOffer);
           }
         }
@@ -4406,6 +4590,43 @@ class AppProvider extends ChangeNotifier {
             _triggerRemoteNotificationAlert(freshestNotification);
           }
         }
+        if (result.leakageAlerts != null && result.leakageAlerts!.isNotEmpty) {
+          final incomingAlerts = result.leakageAlerts!;
+          final List<LeakageAlertModel> freshAdminAlerts = [];
+          for (final a in incomingAlerts) {
+            if (!_knownLeakageAlertIds.contains(a.id)) {
+              _knownLeakageAlertIds.add(a.id);
+              if (!a.isDismissed) {
+                freshAdminAlerts.add(a);
+              }
+            }
+          }
+          final Map<String, LeakageAlertModel> alertMap = {
+            for (var a in _leakageAlerts) a.id: a,
+          };
+          for (var a in incomingAlerts) {
+            alertMap[a.id] = a;
+          }
+          _leakageAlerts = alertMap.values.toList()
+            ..sort((a, b) => b.detectedAt.compareTo(a.detectedAt));
+          if (_leakageAlerts.length > 80) {
+            _leakageAlerts = _leakageAlerts.sublist(0, 80);
+          }
+          await storageService.saveLeakageAlerts(_leakageAlerts);
+
+          final isAdminViewer = _currentUser != null && _currentUser!.roleType != 'nurse';
+          if (freshAdminAlerts.isNotEmpty && isAdminViewer) {
+            final top = freshAdminAlerts.first;
+            SoundService.playNotificationSound('leakage_alarm');
+            SoundService.showOsNotification(
+              title: '🚨 إنذار رادار تسريب حالة - إيليت جراند',
+              body: '${top.nurseName} • الحالة: ${top.clientName}${top.notes.isNotEmpty ? ' • ${top.notes}' : ''}',
+              tag: 'eg-leakage-${top.id}',
+              soundType: 'leakage_alarm',
+            );
+            SoundService.setAppBadge(_unreadNotificationCount + activeLeakageAlertsCount);
+          }
+        }
         _statusMessage = 'تمت المزامنة بنجاح';
         if (result.establishmentDebt != null) {
           final remoteDelSet = _deletedIds.toSet();
@@ -4421,6 +4642,7 @@ class AppProvider extends ChangeNotifier {
         SoundService.syncSwContext(
           role: isNurse ? 'nurse' : (_currentUser != null ? 'admin' : 'unknown'),
           lastUpdated: result.lastUpdated,
+          offersBlocked: isNurse && isCurrentNurseBlockedFromOffers,
         );
       } else {
         // NEVER push empty/partial local state when remote pull failed due to network error!
@@ -5044,8 +5266,10 @@ class AppProvider extends ChangeNotifier {
     required String oldNurseName,
     required String newNurseName,
     required DateTime effectiveDate,
+    String? swapTimeLabel,
     double? newNurseDailyPrice,
     double? newClientDailyPrice,
+    DateTime? clientPriceEffectiveDate,
     String? newNursePhone,
     String? newNurseNationalId,
     String? newNurseQualification,
@@ -5057,6 +5281,10 @@ class AppProvider extends ChangeNotifier {
     final client = _clients[clientIndex];
 
     final effectiveNorm = DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
+    final effectiveClientPriceNorm = clientPriceEffectiveDate != null
+        ? DateTime(clientPriceEffectiveDate.year, clientPriceEffectiveDate.month, clientPriceEffectiveDate.day)
+        : effectiveNorm;
+    final cleanSwapTime = (swapTimeLabel ?? '').trim();
     final trimmedNewName = newNurseName.trim();
     if (trimmedNewName.isEmpty) return 0;
 
@@ -5092,10 +5320,17 @@ class AppProvider extends ChangeNotifier {
     final bool clientPriceChanged = newClientDailyPrice != null && (newClientDailyPrice - client.dailyPrice).abs() > 0.01;
     final cleanOldNurse = oldNurseName.trim().isEmpty ? 'غير محدد' : oldNurseName.trim();
 
-    // 1. تثبيت الأيام المنقضية قبل تاريخ التبديل على اسم وأجر الممرض القديم وسعر العميل القديم لمنع أي تغيير رجعي
-    _freezeUnloggedDaysBeforeDate(client, effectiveNorm, cleanOldNurse, client.nurseDailyPrice);
+    // 1. تثبيت الأيام المنقضية قبل تاريخ التبديل (وقبل تاريخ سعر العميل إن كان أقدم) على الممرض القديم والأسعار القديمة
+    final earliestFreezeCutoff = (clientPriceChanged && effectiveClientPriceNorm.isBefore(effectiveNorm))
+        ? effectiveClientPriceNorm
+        : effectiveNorm;
+    _freezeUnloggedDaysBeforeDate(client, earliestFreezeCutoff, cleanOldNurse, client.nurseDailyPrice);
+    // إذا كان تاريخ سعر العميل بعد تاريخ التبديل، نثبت أيام الفترة الوسطى بسعر العميل القديم والممرض الجديد
+    if (clientPriceChanged && effectiveClientPriceNorm.isAfter(effectiveNorm)) {
+      _freezeUnloggedDaysBeforeDate(client, effectiveClientPriceNorm, cleanNewNurse, effectiveNewNursePrice);
+    }
 
-    // 2. تحديث أي ورديات مسجلة من تاريخ التبديل فصاعداً (تحديث الممرض + أجر الممرض + سعر العميل إن تغير)
+    // 2. تحديث الورديات المسجلة من تاريخ التبديل فصاعداً (الممرض + أجر الممرض + التوقيت) وتحديث سعر العميل من تاريخه المحدد
     int modifiedDaysCount = 0;
     final dateFmt = DateFormat('yyyy/MM/dd');
     final bool oldWasUnassigned = cleanOldNurse == 'غير محدد' || cleanOldNurse == 'متغير';
@@ -5103,15 +5338,19 @@ class AppProvider extends ChangeNotifier {
       final day = _serviceDays[i];
       if (day.clientId == clientId && day.shiftType != 'day_off') {
         final dNorm = DateTime(day.date.year, day.date.month, day.date.day);
-        if (!dNorm.isBefore(effectiveNorm) &&
-            (oldWasUnassigned || day.nurseName.trim().isEmpty || isNurseNameMatch(day.nurseName, cleanOldNurse))) {
-          final noteExtra = 'تبديل تمريض ${dateFmt.format(effectiveDate)}: من $cleanOldNurse إلى $cleanNewNurse'
-              '${clientPriceChanged ? ' (سعر العميل: ${effectiveNewClientPrice.toStringAsFixed(0)} ج)' : ''}'
+        final bool applyNurse = !dNorm.isBefore(effectiveNorm) &&
+            (oldWasUnassigned || day.nurseName.trim().isEmpty || isNurseNameMatch(day.nurseName, cleanOldNurse));
+        final bool applyClientPrice = clientPriceChanged && !dNorm.isBefore(effectiveClientPriceNorm);
+        if (applyNurse || applyClientPrice) {
+          final timeSuffix = cleanSwapTime.isNotEmpty ? ' الساعة $cleanSwapTime' : '';
+          final noteExtra = 'تبديل تمريض ${dateFmt.format(effectiveDate)}$timeSuffix: من $cleanOldNurse إلى $cleanNewNurse'
+              '${applyClientPrice ? ' (سعر العميل: ${effectiveNewClientPrice.toStringAsFixed(0)} ج من ${dateFmt.format(effectiveClientPriceNorm)})' : ''}'
               '${reason.trim().isNotEmpty ? ' ($reason)' : ''}';
           _serviceDays[i] = day.copyWith(
-            nurseName: cleanNewNurse,
-            nursePrice: effectiveNewNursePrice,
-            clientPrice: clientPriceChanged ? effectiveNewClientPrice : day.clientPrice,
+            nurseName: applyNurse ? cleanNewNurse : day.nurseName,
+            nursePrice: applyNurse ? effectiveNewNursePrice : day.nursePrice,
+            clientPrice: applyClientPrice ? effectiveNewClientPrice : day.clientPrice,
+            startTime: (applyNurse && cleanSwapTime.isNotEmpty && dNorm == effectiveNorm) ? cleanSwapTime : day.startTime,
             notes: day.notes.isNotEmpty ? '${day.notes} | $noteExtra' : noteExtra,
           );
           modifiedDaysCount++;
@@ -5119,29 +5358,25 @@ class AppProvider extends ChangeNotifier {
       }
     }
 
-    // 3. تحديث بيانات عقد الحالة اعتباراً من التبديل (يشمل الماضي واليوم والغد لأن اليوم مُجمّد بالفعل بالأعلى)
+    // 3. تحديث بيانات عقد الحالة اعتباراً من التبديل
     final today = DateTime.now();
     final todayNorm = DateTime(today.year, today.month, today.day);
+    final timeAudit = cleanSwapTime.isNotEmpty ? ' الساعة $cleanSwapTime' : '';
     final priceNote = clientPriceChanged
-        ? ' | سعر العميل: من ${client.dailyPrice.toStringAsFixed(0)} إلى ${effectiveNewClientPrice.toStringAsFixed(0)} ج'
+        ? ' | سعر العميل: من ${client.dailyPrice.toStringAsFixed(0)} إلى ${effectiveNewClientPrice.toStringAsFixed(0)} ج اعتباراً من ${dateFmt.format(effectiveClientPriceNorm)}'
         : ' | سعر العميل ثابت (${client.dailyPrice.toStringAsFixed(0)} ج)';
-    final swapAudit = '[تبديل تمريض ${dateFmt.format(effectiveDate)}: من ($cleanOldNurse) إلى ($cleanNewNurse) بأجر تمريض ${effectiveNewNursePrice.toStringAsFixed(0)} ج$priceNote'
+    final swapAudit = '[تبديل تمريض ${dateFmt.format(effectiveDate)}$timeAudit: من ($cleanOldNurse) إلى ($cleanNewNurse) بأجر تمريض ${effectiveNewNursePrice.toStringAsFixed(0)} ج$priceNote'
         '${reason.trim().isNotEmpty ? ' - $reason' : ''}]';
 
-    if (!effectiveNorm.isAfter(todayNorm.add(const Duration(days: 1)))) {
-      _clients[clientIndex] = client.copyWith(
-        nurseAssigned: cleanNewNurse,
-        nurseDailyPrice: effectiveNewNursePrice,
-        dailyPrice: clientPriceChanged ? effectiveNewClientPrice : client.dailyPrice,
-        notes: client.notes.isEmpty ? swapAudit : '${client.notes}\n$swapAudit',
-        updatedAt: DateTime.now(),
-      );
-    } else {
-      _clients[clientIndex] = client.copyWith(
-        notes: client.notes.isEmpty ? swapAudit : '${client.notes}\n$swapAudit',
-        updatedAt: DateTime.now(),
-      );
-    }
+    _clients[clientIndex] = client.copyWith(
+      nurseAssigned: !effectiveNorm.isAfter(todayNorm.add(const Duration(days: 1))) ? cleanNewNurse : client.nurseAssigned,
+      nurseDailyPrice: !effectiveNorm.isAfter(todayNorm.add(const Duration(days: 1))) ? effectiveNewNursePrice : client.nurseDailyPrice,
+      dailyPrice: (clientPriceChanged && !effectiveClientPriceNorm.isAfter(todayNorm.add(const Duration(days: 1))))
+          ? effectiveNewClientPrice
+          : client.dailyPrice,
+      notes: client.notes.isEmpty ? swapAudit : '${client.notes}\n$swapAudit',
+      updatedAt: DateTime.now(),
+    );
 
     // 4. تحديث حالة الممرض القديم والجديد في سجل الكوادر تلقائياً
     final oldCg = findCaregiverByName(cleanOldNurse);
@@ -7265,6 +7500,7 @@ class AppProvider extends ChangeNotifier {
           caseOffers: _caseOffers,
           notifications: _notifications,
           managementInstructions: _managementInstructions,
+          leakageAlerts: _leakageAlerts,
           deletedIds: _deletedIds,
           openingBalances: _openingBalances,
         );

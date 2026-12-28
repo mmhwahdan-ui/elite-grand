@@ -20,6 +20,7 @@ import 'shift_distribution_screen.dart';
 import '../services/pdf_print_service.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
 import '../widgets/delete_service_day_dialog.dart';
+import '../widgets/client_weekly_days_card.dart';
 
 class ClientDetailScreen extends StatelessWidget {
   final String clientId;
@@ -461,6 +462,10 @@ class ClientDetailScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
+
+              // Weekly Service Days Card (view & 1-click cancel/restore unexecuted mid-week days)
+              ClientWeeklyDaysCard(client: client),
               const SizedBox(height: 16),
 
               // 2. Financial & Accounting Ledger Card

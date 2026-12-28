@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../services/sms_launcher_stub.dart'
     if (dart.library.js_interop) '../services/sms_launcher_web.dart';
+import '../models/caregiver_model.dart';
 import '../models/case_offer_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
@@ -37,6 +38,187 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
     showDialog(
       context: context,
       builder: (_) => FinalizeCaseDialog(offer: offer),
+    );
+  }
+
+  void _showOffersBlockManagerDialog(BuildContext context) {
+    String searchQ = '';
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) {
+          final provider = context.watch<AppProvider>();
+          final allPool = provider.caregivers
+              .where((c) => !c.isBlocked && !c.isBlockedOffice)
+              .toList();
+          final blockedNow = allPool
+              .where((c) => provider.isCaregiverBlockedFromOffers(c))
+              .toList();
+          final q = searchQ.trim().toLowerCase();
+          final displayed = (q.isEmpty ? blockedNow : allPool.where((c) =>
+              c.name.toLowerCase().contains(q) ||
+              c.code.toLowerCase().contains(q) ||
+              c.phone.contains(q)).toList())
+            ..sort((a, b) {
+              final ab = provider.isCaregiverBlockedFromOffers(a);
+              final bb = provider.isCaregiverBlockedFromOffers(b);
+              if (ab != bb) return ab ? -1 : 1;
+              return a.name.compareTo(b.name);
+            });
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Dialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 660,
+                  maxHeight: MediaQuery.of(context).size.height * 0.85,
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF9A3412),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.notifications_off_rounded, color: Colors.white, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'المحظورون من الفرص الجديدة (${blockedNow.length} كادر)',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
+                                ),
+                                const Text(
+                                  'الكوادر العاملة في حالات نشطة تُحجب عن الفرص تلقائياً لمنع الطمع — يمكنك فتحها أو غلقها لأي كادر هنا',
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFFFFEDD5), fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: TextField(
+                        onChanged: (v) => setDlgState(() => searchQ = v),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث بأي اسم أو كود لفتح أو غلق الفرص الجديدة له...',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          isDense: true,
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: displayed.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'لا يوجد كوادر محظورون من الفرص الجديدة حالياً',
+                                style: TextStyle(fontFamily: 'Cairo', color: Colors.blueGrey, fontWeight: FontWeight.bold),
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                              itemCount: displayed.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 6),
+                              itemBuilder: (context, index) {
+                                final cg = displayed[index];
+                                final isBlocked = provider.isCaregiverBlockedFromOffers(cg);
+                                final reason = provider.getCaregiverOffersBlockReason(cg);
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: isBlocked ? const Color(0xFFFFF7ED) : const Color(0xFFF0FDF4),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isBlocked ? const Color(0xFFFB923C) : const Color(0xFF86EFAC),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isBlocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                        size: 20,
+                                        color: isBlocked ? const Color(0xFFC2410C) : const Color(0xFF15803D),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${cg.name} (${cg.code})',
+                                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900),
+                                            ),
+                                            Text(
+                                              reason,
+                                              style: TextStyle(
+                                                fontFamily: 'Cairo',
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: isBlocked ? const Color(0xFF9A3412) : const Color(0xFF166534),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          // Toggle: if currently blocked -> force unlock (true); if currently open -> force block (false)
+                                          await provider.setCaregiverOffersAccess(cg.id, isBlocked ? true : false);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: isBlocked ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                          minimumSize: const Size(0, 34),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                        child: Text(
+                                          isBlocked ? 'فتح الفرص' : 'غلق الفرص',
+                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -106,6 +288,9 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
     final openCount = allOffers.where((o) => o.isOpen).length;
     final assignedCount = allOffers.where((o) => o.isAssigned).length;
     final totalApplicants = allOffers.fold<int>(0, (sum, o) => sum + o.applicants.length);
+    final blockedFromOffersList = provider.caregivers
+        .where((c) => !c.isBlocked && !c.isBlockedOffice && provider.isCaregiverBlockedFromOffers(c))
+        .toList();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -170,6 +355,58 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                         ],
                       ),
                     ),
+
+                    // Blocked From New Offers Management Banner (Active-Case Caregivers + Manual Overrides)
+                    if (isManager || isShimaa || isZezo)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFFF7ED),
+                          border: Border(
+                            top: BorderSide(color: Color(0xFFFED7AA)),
+                            bottom: BorderSide(color: Color(0xFFFED7AA)),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.notifications_off_rounded, color: Color(0xFFC2410C), size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'المحظورون من الفرص الجديدة حالياً: ${blockedFromOffersList.length} كادر (العاملون بحالات نشطة محجوبون تلقائياً)',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF9A3412)),
+                                  ),
+                                  if (blockedFromOffersList.isNotEmpty)
+                                    Text(
+                                      blockedFromOffersList.map((c) => c.name.split(' ').take(2).join(' ')).join(' • '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFC2410C)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: () => _showOffersBlockManagerDialog(context),
+                              icon: const Icon(Icons.tune_rounded, size: 15),
+                              label: const Text('فتح / غلق الفرص', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFC2410C),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: const Size(0, 32),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
 
                     // Search and Status Filter Bar
                     Container(

@@ -1,4 +1,4 @@
-const APP_CACHE = 'elite-grand-app-v60';
+const APP_CACHE = 'elite-grand-app-v61';
 const IMMUTABLE_CACHE = 'elite-grand-static-v1';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
@@ -238,6 +238,7 @@ async function getSwFirebaseToken() {
 
 let swUserRole = 'unknown'; // 'nurse' | 'admin'
 let swLastCheckedTs = null;
+let swOffersBlocked = false;
 
 self.addEventListener('message', (event) => {
   const data = event.data;
@@ -245,6 +246,7 @@ self.addEventListener('message', (event) => {
   if (data.type === 'SYNC_SW_STATE') {
     if (data.role) swUserRole = data.role;
     if (data.lastUpdated) swLastCheckedTs = data.lastUpdated;
+    if (typeof data.offersBlocked === 'boolean') swOffersBlocked = data.offersBlocked;
   }
 });
 
@@ -294,34 +296,56 @@ async function checkFirebaseInBackground() {
     if (!data) return;
 
     if (swUserRole === 'nurse') {
-      const openOffers = (Array.isArray(data.caseOffers) ? data.caseOffers : []).filter((o) => o && o.status === 'open');
-      if (openOffers.length > 0) {
-        const latest = openOffers[0];
-        await self.registration.showNotification('📢 فرصة حالة تمريض جديدة - إيليت جراند', {
-          body: `${latest.title || 'حالة جديدة'} • ${latest.city || ''} ${latest.area || ''} (${latest.nurseDailyPrice || 0} ج/يوم)`,
+      // Do NOT notify active-case or blocked nurses about new case opportunities!
+      if (!swOffersBlocked) {
+        const openOffers = (Array.isArray(data.caseOffers) ? data.caseOffers : []).filter((o) => o && o.status === 'open');
+        if (openOffers.length > 0) {
+          const latest = openOffers[0];
+          await self.registration.showNotification('📢 فرصة حالة تمريض جديدة - إيليت جراند', {
+            body: `${latest.title || 'حالة جديدة'} • ${latest.city || ''} ${latest.area || ''} (${latest.nurseDailyPrice || 0} ج/يوم)`,
+            icon: 'icons/Icon-192.png',
+            badge: 'icons/Icon-192.png',
+            vibrate: [300, 120, 300, 120, 400],
+            renotify: true,
+            requireInteraction: true,
+            silent: false,
+            tag: 'eg-bg-offer-' + (latest.id || 'latest'),
+          });
+        }
+      }
+    } else if (swUserRole === 'admin') {
+      // Priority 1: Active Leakage Radar Alerts (fires loud persistent OS notification even when app is closed!)
+      const activeLeakage = (Array.isArray(data.leakageAlerts) ? data.leakageAlerts : []).filter((a) => a && !a.isDismissed);
+      if (activeLeakage.length > 0) {
+        const topLeak = activeLeakage[0];
+        await self.registration.showNotification('🚨 إنذار رادار تسريب حالة - إيليت جراند', {
+          body: `${topLeak.nurseName || 'مقدم خدمة'} • الحالة: ${topLeak.clientName || ''} • ${topLeak.notes || 'يرجى المراجعة فوراً!'}`,
           icon: 'icons/Icon-192.png',
           badge: 'icons/Icon-192.png',
-          vibrate: [300, 120, 300, 120, 400],
+          vibrate: [500, 150, 500, 150, 700],
           renotify: true,
           requireInteraction: true,
           silent: false,
-          tag: 'eg-bg-offer-' + (latest.id || 'latest'),
+          tag: 'eg-bg-leakage-' + (topLeak.id || 'latest'),
         });
       }
-    } else if (swUserRole === 'admin') {
       const notifs = Array.isArray(data.notifications) ? data.notifications : [];
       if (notifs.length > 0) {
         const latest = notifs[0];
-        await self.registration.showNotification('🔔 إشعار جديد - إيليت جراند', {
-          body: `${latest.title || 'تحديث جديد'}: ${latest.description || ''}`,
-          icon: 'icons/Icon-192.png',
-          badge: 'icons/Icon-192.png',
-          vibrate: [250, 120, 250, 120, 350],
-          renotify: true,
-          requireInteraction: true,
-          silent: false,
-          tag: 'eg-bg-admin-' + (latest.id || 'latest'),
-        });
+        const isLeakNotif = latest.actionType === 'leakage_alert';
+        await self.registration.showNotification(
+          isLeakNotif ? '🚨 رادار تسريب الحالات - إيليت جراند' : '🔔 إشعار جديد - إيليت جراند',
+          {
+            body: `${latest.title || 'تحديث جديد'}: ${latest.description || ''}`,
+            icon: 'icons/Icon-192.png',
+            badge: 'icons/Icon-192.png',
+            vibrate: isLeakNotif ? [500, 150, 500, 150, 700] : [250, 120, 250, 120, 350],
+            renotify: true,
+            requireInteraction: true,
+            silent: false,
+            tag: 'eg-bg-admin-' + (latest.id || 'latest'),
+          }
+        );
       }
     }
   } catch (_) {}
