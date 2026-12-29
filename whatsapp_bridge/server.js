@@ -161,7 +161,7 @@ async function fbRequest(subPath, method = 'GET', bodyObj = undefined) {
       headers['Content-Type'] = 'application/json; charset=utf-8';
       body = JSON.stringify(bodyObj);
     }
-    return httpsJsonRequest(url, { method, headers, body, timeoutMs: 15000 });
+    return httpsJsonRequest(url, { method, headers, body, timeoutMs: 30000 });
   };
 
   let lastErr = null;

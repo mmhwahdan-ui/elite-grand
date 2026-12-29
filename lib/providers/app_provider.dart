@@ -1962,6 +1962,7 @@ class AppProvider extends ChangeNotifier {
     required double wallet,
     required double cash,
   }) async {
+    final beforeBalances = Map<String, double>.from(_openingBalances);
     _openingBalances = {
       'bank': bank,
       'wallet': wallet,
@@ -1972,6 +1973,9 @@ class AppProvider extends ChangeNotifier {
       title: 'تعديل الأرصدة الافتتاحية',
       description: 'تم تحديث أرصدة الخزينة (بنك: ${bank.toStringAsFixed(0)} ج.م | محفظة: ${wallet.toStringAsFixed(0)} ج.م | كاش: ${cash.toStringAsFixed(0)} ج.م)',
       actionType: 'balances',
+      metadata: {
+        'undo': {'kind': 'opening_balances', 'before': beforeBalances},
+      },
     );
     await _persistAndSync();
     notifyListeners();
@@ -2149,7 +2153,12 @@ class AppProvider extends ChangeNotifier {
       title: isExistingClient ? 'تسجيل عميل حالي' : 'إضافة عميل جديد',
       description: 'تم تسجيل العميل: ${name.trim()} (السعر اليومي: ${dailyPrice.toStringAsFixed(0)} ج.م - يومية التمريض: ${nurseDailyPrice.toStringAsFixed(0)} ج.م)',
       actionType: 'add_client',
-      metadata: {'clientName': name, 'dailyPrice': dailyPrice},
+      metadata: {
+        'clientId': newClient.id,
+        'clientName': name,
+        'dailyPrice': dailyPrice,
+        'undo': {'kind': 'add_client', 'id': newClient.id},
+      },
     );
     await _persistAndSync();
   }
@@ -2158,6 +2167,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> editClient(ClientModel updated) async {
     final index = _clients.indexWhere((c) => c.id == updated.id);
     if (index != -1) {
+      final beforeClient = _clients[index].toMap();
       _clients[index] = updated.copyWith(
         updatedAt: DateTime.now(),
       );
@@ -2165,7 +2175,11 @@ class AppProvider extends ChangeNotifier {
         title: 'تعديل بيانات عميل',
         description: 'تم تعديل بيانات العميل: ${updated.name}',
         actionType: 'edit_client',
-        metadata: {'clientId': updated.id, 'clientName': updated.name},
+        metadata: {
+          'clientId': updated.id,
+          'clientName': updated.name,
+          'undo': {'kind': 'edit_client', 'before': beforeClient},
+        },
       );
       await _persistAndSync();
     }
@@ -2181,6 +2195,7 @@ class AppProvider extends ChangeNotifier {
     final index = _clients.indexWhere((c) => c.id == clientId);
     if (index != -1) {
       final current = _clients[index];
+      final beforeClient = current.toMap();
       final newStatus = current.startDate != null ? 'active' : 'ready_to_start';
       
       _clients[index] = current.copyWith(
@@ -2194,7 +2209,11 @@ class AppProvider extends ChangeNotifier {
         title: 'تحديد أسعار الخدمة للعميل',
         description: 'تم تحديد سعر العميل: ${current.name} (يومي: ${dailyPrice.toStringAsFixed(0)} ج.م - تمريض: ${nurseDailyPrice.toStringAsFixed(0)} ج.م)',
         actionType: 'pricing',
-        metadata: {'clientId': clientId, 'clientName': current.name},
+        metadata: {
+          'clientId': clientId,
+          'clientName': current.name,
+          'undo': {'kind': 'edit_client', 'before': beforeClient},
+        },
       );
       await _persistAndSync();
     }
@@ -2356,7 +2375,11 @@ class AppProvider extends ChangeNotifier {
         title: 'تمديد / تعديل مدة الخدمة',
         description: 'تم تعديل/تمديد مدة خدمة العميل: ${current.name} ($newEndStr)',
         actionType: 'extend_service',
-        metadata: {'clientId': clientId, 'clientName': current.name},
+        metadata: {
+          'clientId': clientId,
+          'clientName': current.name,
+          'undo': {'kind': 'edit_client', 'before': current.toMap()},
+        },
       );
       await _persistAndSync();
     }
@@ -2382,7 +2405,11 @@ class AppProvider extends ChangeNotifier {
         title: 'إنهاء خدمة عميل',
         description: 'تم إنهاء خدمة العميل: ${current.name} (السبب: ${reason.trim()})',
         actionType: 'end_service',
-        metadata: {'clientId': clientId, 'clientName': current.name},
+        metadata: {
+          'clientId': clientId,
+          'clientName': current.name,
+          'undo': {'kind': 'edit_client', 'before': current.toMap()},
+        },
       );
       await _persistAndSync();
     }
@@ -2459,7 +2486,11 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم تقفيل ${periodRecord.label} للعميل «${client.name}» (${periodDays.length} يوم • الرصيد المرحّل: ${closingBalance.toStringAsFixed(0)} ج.م)',
       actionType: 'close_period',
-      metadata: {'clientId': clientId, 'periodId': periodRecord.id},
+      metadata: {
+        'clientId': clientId,
+        'periodId': periodRecord.id,
+        'undo': {'kind': 'edit_client', 'before': client.toMap()},
+      },
     );
     await _persistAndSync();
   }
@@ -2501,7 +2532,12 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم رد مبلغ ${amount.toStringAsFixed(0)} ج.م للعميل «${client.name}» من (${_getChannelArabic(paymentChannel)})',
       actionType: 'client_refund',
-      metadata: {'clientId': clientId, 'amount': amount},
+      metadata: {
+        'clientId': clientId,
+        'paymentId': refundPayment.id,
+        'amount': amount,
+        'undo': {'kind': 'add_payment', 'id': refundPayment.id},
+      },
     );
     await _persistAndSync();
   }
@@ -2518,6 +2554,7 @@ class AppProvider extends ChangeNotifier {
     final idx = _nurseTransactions.indexWhere((t) => t.id == transactionId);
     if (idx == -1) return;
     final old = _nurseTransactions[idx];
+    Map<String, dynamic>? beforeExpMap;
 
     _nurseTransactions[idx] = NurseTransactionModel(
       id: old.id,
@@ -2539,6 +2576,7 @@ class AppProvider extends ChangeNotifier {
       final eIdx = _expenses.indexWhere((e) => e.id == expId);
       if (eIdx != -1) {
         final oldExp = _expenses[eIdx];
+        beforeExpMap = oldExp.toMap();
         _expenses[eIdx] = ExpenseModel(
           id: oldExp.id,
           title: oldExp.title,
@@ -2559,6 +2597,14 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم تعديل ${old.typeArabic} للممرض «${old.nurseName}» من ${old.amount.toStringAsFixed(0)} ج إلى ${amount.toStringAsFixed(0)} ج (${_getChannelArabic(paymentChannel)})',
       actionType: 'edit_nurse_trans',
+      metadata: {
+        'transactionId': transactionId,
+        'undo': {
+          'kind': 'edit_nurse_tx',
+          'before': old.toMap(),
+          if (beforeExpMap != null) 'beforeExpense': beforeExpMap,
+        },
+      },
     );
     await _persistAndSync();
   }
@@ -2698,6 +2744,8 @@ class AppProvider extends ChangeNotifier {
     final idx = _clients.indexWhere((c) => c.id == clientId);
     if (idx == -1) return;
     final current = _clients[idx];
+    final beforeClientMap = current.toMap();
+    final List<Map<String, dynamic>> beforeRemovedDays = [];
 
     final startNorm = startDate != null ? DateTime(startDate.year, startDate.month, startDate.day) : null;
     final endNorm = (newStatus == 'active' || newStatus == 'ready_to_start' || newStatus == 'pending_pricing')
@@ -2717,6 +2765,7 @@ class AppProvider extends ChangeNotifier {
             (newStatus == 'stopped_by_accountant' || newStatus == 'ready_to_start' || newStatus == 'pending_pricing');
         if (beforeStart || afterEnd || stoppedWithoutStart) {
           toRemoveIds.add(d.id);
+          beforeRemovedDays.add(d.toMap());
         }
       }
       if (toRemoveIds.isNotEmpty) {
@@ -2782,7 +2831,15 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم تحديث حالة «${current.name}» إلى (${_clients[idx].statusArabic}) • البداية: $startStr • الوقف: $endStr${reason != null && reason.trim().isNotEmpty ? " • السبب: ${reason.trim()}" : ""}',
       actionType: 'client_status_dates',
-      metadata: {'clientId': clientId, 'newStatus': newStatus},
+      metadata: {
+        'clientId': clientId,
+        'newStatus': newStatus,
+        'undo': {
+          'kind': 'client_and_shifts',
+          'beforeClient': beforeClientMap,
+          'beforeServiceDays': beforeRemovedDays,
+        },
+      },
     );
     await _persistAndSync();
   }
@@ -3031,12 +3088,16 @@ class AppProvider extends ChangeNotifier {
     }
 
     String deletedClientName = 'عميل';
+    Map<String, dynamic>? beforeClientMap;
     for (final c in _clients) {
       if (c.id == clientId) {
         deletedClientName = c.name;
+        beforeClientMap = c.toMap();
         break;
       }
     }
+    final beforePaymentsMaps = _payments.where((p) => p.clientId == clientId).map((p) => p.toMap()).toList();
+    final beforeDaysMaps = _serviceDays.where((d) => d.clientId == clientId).map((d) => d.toMap()).toList();
     _clients.removeWhere((c) => c.id == clientId);
     _payments.removeWhere((p) => p.clientId == clientId);
     _serviceDays.removeWhere((d) => d.clientId == clientId);
@@ -3045,6 +3106,17 @@ class AppProvider extends ChangeNotifier {
       title: 'حذف عميل',
       description: 'تم حذف العميل: $deletedClientName من النظام',
       actionType: 'delete_client',
+      metadata: {
+        'clientId': clientId,
+        'clientName': deletedClientName,
+        if (beforeClientMap != null)
+          'undo': {
+            'kind': 'delete_client',
+            'before': beforeClientMap,
+            'beforePayments': beforePaymentsMaps,
+            'beforeServiceDays': beforeDaysMaps,
+          },
+      },
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -3170,7 +3242,11 @@ class AppProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    _upsertSingleShiftForDate(day);
+    final beforeOnDate = _serviceDays
+        .where((d) => d.clientId == client.id && _dateKey(d.date) == _dateKey(normalizedDate))
+        .map((d) => d.toMap())
+        .toList();
+    final savedAssignedDay = _upsertSingleShiftForDate(day);
     await storageService.saveDeletedIds(_deletedIds);
 
     await _logAction(
@@ -3185,6 +3261,11 @@ class AppProvider extends ChangeNotifier {
         'nursePrice': nursePrice,
         'clientPrice': day.clientPrice,
         'date': _dateKey(normalizedDate),
+        'undo': {
+          'kind': 'service_days_diff',
+          'addedIds': [savedAssignedDay.id],
+          'beforeDays': beforeOnDate,
+        },
       },
     );
     await _persistAndSync();
@@ -3264,6 +3345,11 @@ class AppProvider extends ChangeNotifier {
     if (clientIdx == -1) return;
     final client = _clients[clientIdx];
     final normalizedDate = DateTime(date.year, date.month, date.day);
+    final beforeDaysOff = _serviceDays
+        .where((d) => d.clientId == client.id && _dateKey(d.date) == _dateKey(normalizedDate))
+        .map((d) => d.toMap())
+        .toList();
+    final List<String> addedDayOffIds = [];
 
     if (isDateInClientContractSchedule(client, normalizedDate)) {
       final dayOff = ServiceDayModel(
@@ -3279,7 +3365,8 @@ class AppProvider extends ChangeNotifier {
         recordedBy: _currentUser?.username ?? 'zezo',
         createdAt: DateTime.now(),
       );
-      _upsertSingleShiftForDate(dayOff);
+      final savedOff = _upsertSingleShiftForDate(dayOff);
+      addedDayOffIds.add(savedOff.id);
     } else {
       // Outside contractual schedule: simply remove & tombstone any explicit logged shift on that date
       final key = _dateKey(normalizedDate);
@@ -3297,7 +3384,15 @@ class AppProvider extends ChangeNotifier {
       title: 'تسجيل يوم إجازة / بدون خدمة',
       description: 'تم تسجيل يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) بدون خدمة (0 ج.م) للعميل: ${client.name}',
       actionType: 'service_days',
-      metadata: {'clientId': client.id, 'date': _dateKey(normalizedDate)},
+      metadata: {
+        'clientId': client.id,
+        'date': _dateKey(normalizedDate),
+        'undo': {
+          'kind': 'service_days_diff',
+          'addedIds': addedDayOffIds,
+          'beforeDays': beforeDaysOff,
+        },
+      },
     );
     await _persistAndSync();
     notifyListeners();
@@ -3329,6 +3424,10 @@ class AppProvider extends ChangeNotifier {
         : getCanonicalNurseName(updatedDay.nurseName.trim());
     final normalized = updatedDay.copyWith(nurseName: cleanNurse);
 
+    final beforeDaysOnUpdate = _serviceDays
+        .where((d) => d.id == normalized.id || (d.clientId == normalized.clientId && _dateKey(d.date) == _dateKey(normalized.date)))
+        .map((d) => d.toMap())
+        .toList();
     final index = _serviceDays.indexWhere((d) => d.id == normalized.id);
     if (index != -1) {
       _serviceDays[index] = normalized;
@@ -3351,7 +3450,15 @@ class AppProvider extends ChangeNotifier {
       title: 'تعديل وردية / تبديل ممرض',
       description: 'تم تعديل وردية العميل: ${normalized.clientName} - الممرض: ${normalized.nurseName} - ${normalized.shiftTypeArabic}$timeStr',
       actionType: 'service_days',
-      metadata: {'clientId': normalized.clientId, 'nurseName': normalized.nurseName},
+      metadata: {
+        'clientId': normalized.clientId,
+        'nurseName': normalized.nurseName,
+        'undo': {
+          'kind': 'service_days_diff',
+          'addedIds': [normalized.id],
+          'beforeDays': beforeDaysOnUpdate,
+        },
+      },
     );
     await _persistAndSync();
     notifyListeners();
@@ -3399,6 +3506,10 @@ class AppProvider extends ChangeNotifier {
       checkInAt: checkInAt,
     );
 
+    final beforeDaysOnRec = _serviceDays
+        .where((d) => d.clientId == clientId && _dateKey(d.date) == _dateKey(day.date))
+        .map((d) => d.toMap())
+        .toList();
     final savedDay = _upsertSingleShiftForDate(day);
     await storageService.saveDeletedIds(_deletedIds);
     final timeStr = savedDay.timeRangeDisplay.isNotEmpty ? ' (${savedDay.timeRangeDisplay})' : '';
@@ -3407,7 +3518,16 @@ class AppProvider extends ChangeNotifier {
       title: 'تسجيل يوم خدمة',
       description: 'تم تسجيل يوم خدمة (${DateFormat('yyyy/MM/dd').format(date)}) للعميل: ${client.name} - التمريض: ${savedDay.nurseName} - ${savedDay.shiftTypeArabic}$timeStr$gpsStr',
       actionType: 'service_days',
-      metadata: {'clientId': clientId, 'clientName': client.name, 'nurseName': savedDay.nurseName},
+      metadata: {
+        'clientId': clientId,
+        'clientName': client.name,
+        'nurseName': savedDay.nurseName,
+        'undo': {
+          'kind': 'service_days_diff',
+          'addedIds': [savedDay.id],
+          'beforeDays': beforeDaysOnRec,
+        },
+      },
     );
     await _persistAndSync();
   }
@@ -3675,7 +3795,12 @@ class AppProvider extends ChangeNotifier {
       title: 'تغيير تصنيف مقدم خدمة',
       description: 'قام ${_currentUser?.displayName ?? "الإدارة"} بتحويل «${cg.name}» إلى ($labelAr)${cleanReason.isNotEmpty ? ' — السبب: $cleanReason' : ''}',
       actionType: 'caregiver_classification',
-      metadata: {'caregiverId': caregiverId, 'status': status, 'reason': cleanReason},
+      metadata: {
+        'caregiverId': caregiverId,
+        'status': status,
+        'reason': cleanReason,
+        'undo': {'kind': 'edit_caregiver', 'before': cg.toMap()},
+      },
     );
     await _persistAndSync();
     notifyListeners();
@@ -3909,6 +4034,14 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم حذف السجل اليدوي ليوم $dateStr للعميل: $targetClient (التمريض: $targetNurse) وإرجاعه للحساب التلقائي للعقد',
       actionType: 'service_days',
+      metadata: {
+        if (targetDay != null)
+          'undo': {
+            'kind': 'service_days_diff',
+            'addedIds': const <String>[],
+            'beforeDays': [targetDay.toMap()],
+          },
+      },
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -3944,7 +4077,13 @@ class AppProvider extends ChangeNotifier {
       title: 'تسجيل تحصيل نقدية',
       description: 'تم تحصيل مبلغ ${amount.toStringAsFixed(0)} ج.م من العميل: ${client.name} (${_getChannelArabic(paymentChannel)})',
       actionType: 'payment',
-      metadata: {'clientId': clientId, 'clientName': client.name, 'amount': amount},
+      metadata: {
+        'clientId': clientId,
+        'clientName': client.name,
+        'paymentId': newPayment.id,
+        'amount': amount,
+        'undo': {'kind': 'add_payment', 'id': newPayment.id},
+      },
     );
     await _persistAndSync();
   }
@@ -3978,7 +4117,12 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم تعديل دفعة العميل ${old.clientName} من ${old.amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(old.paymentChannel)}) إلى ${amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})',
       actionType: 'edit_payment',
-      metadata: {'paymentId': paymentId, 'oldAmount': old.amount, 'newAmount': amount},
+      metadata: {
+        'paymentId': paymentId,
+        'oldAmount': old.amount,
+        'newAmount': amount,
+        'undo': {'kind': 'edit_payment', 'before': old.toMap()},
+      },
     );
     await _persistAndSync();
   }
@@ -3987,10 +4131,12 @@ class AppProvider extends ChangeNotifier {
     if (!canEditAnyData && !isAccountant && !isManager) return;
     String targetClient = 'عميل';
     double targetAmount = 0.0;
+    Map<String, dynamic>? beforePaymentMap;
     for (final p in _payments) {
       if (p.id == paymentId) {
         targetClient = p.clientName;
         targetAmount = p.amount;
+        beforePaymentMap = p.toMap();
         break;
       }
     }
@@ -4002,6 +4148,12 @@ class AppProvider extends ChangeNotifier {
       title: 'حذف دفعة نقدية',
       description: 'تم حذف دفعة بقيمة ${targetAmount.toStringAsFixed(0)} ج.م للعميل: $targetClient',
       actionType: 'delete_payment',
+      metadata: {
+        'paymentId': paymentId,
+        'amount': targetAmount,
+        if (beforePaymentMap != null)
+          'undo': {'kind': 'delete_payment', 'before': beforePaymentMap},
+      },
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -4037,7 +4189,12 @@ class AppProvider extends ChangeNotifier {
       title: 'تسجيل مصروف جديد',
       description: 'تم تسجيل مصروف: ${title.trim()} بقيمة ${amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})',
       actionType: 'expense',
-      metadata: {'amount': amount, 'title': title},
+      metadata: {
+        'expenseId': newExpense.id,
+        'amount': amount,
+        'title': title,
+        'undo': {'kind': 'add_expense', 'id': newExpense.id},
+      },
     );
     await _persistAndSync();
   }
@@ -4055,6 +4212,8 @@ class AppProvider extends ChangeNotifier {
     final idx = _expenses.indexWhere((e) => e.id == expenseId);
     if (idx == -1) return;
     final old = _expenses[idx];
+    Map<String, dynamic>? beforeLinkedNtr;
+    Map<String, dynamic>? beforeLinkedLoan;
     final bool isPartnerSettlement = old.category.toLowerCase().trim() == 'partner_settlement';
     // Protect partner settlement split math: keep amount fixed when editing a settlement expense
     final double finalAmount = isPartnerSettlement ? old.amount : amount;
@@ -4083,6 +4242,7 @@ class AppProvider extends ChangeNotifier {
         final nIdx = _nurseTransactions.indexWhere((t) => t.id == ntrId);
         if (nIdx != -1) {
           final oldNtr = _nurseTransactions[nIdx];
+          beforeLinkedNtr = oldNtr.toMap();
           _nurseTransactions[nIdx] = NurseTransactionModel(
             id: oldNtr.id,
             nurseName: oldNtr.nurseName,
@@ -4102,6 +4262,7 @@ class AppProvider extends ChangeNotifier {
         final lIdx = _partnerLoans.indexWhere((l) => l.id == loanId);
         if (lIdx != -1) {
           final oldLoan = _partnerLoans[lIdx];
+          beforeLinkedLoan = oldLoan.toMap();
           final safePaid = oldLoan.paidAmount.clamp(0.0, finalAmount);
           final double newMonthly = oldLoan.installmentMonths > 1
               ? (finalAmount / oldLoan.installmentMonths)
@@ -4130,7 +4291,17 @@ class AppProvider extends ChangeNotifier {
       description:
           'تم تعديل مصروف «${old.title}» من ${old.amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(old.paymentChannel)}) إلى ${finalAmount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})',
       actionType: 'edit_expense',
-      metadata: {'expenseId': expenseId, 'oldAmount': old.amount, 'newAmount': finalAmount},
+      metadata: {
+        'expenseId': expenseId,
+        'oldAmount': old.amount,
+        'newAmount': finalAmount,
+        'undo': {
+          'kind': 'edit_expense',
+          'before': old.toMap(),
+          if (beforeLinkedNtr != null) 'beforeNurseTx': beforeLinkedNtr,
+          if (beforeLinkedLoan != null) 'beforePartnerLoan': beforeLinkedLoan,
+        },
+      },
     );
     await _persistAndSync();
   }
@@ -4140,11 +4311,15 @@ class AppProvider extends ChangeNotifier {
     String targetTitle = 'مصروف';
     double targetAmount = 0.0;
     String targetCategory = '';
+    Map<String, dynamic>? beforeExpMap;
+    Map<String, dynamic>? beforeLinkedNtr;
+    Map<String, dynamic>? beforeLinkedLoan;
     for (final e in _expenses) {
       if (e.id == expenseId) {
         targetTitle = e.title;
         targetAmount = e.amount;
         targetCategory = e.category.toLowerCase().trim();
+        beforeExpMap = e.toMap();
         break;
       }
     }
@@ -4158,13 +4333,17 @@ class AppProvider extends ChangeNotifier {
       final suffix = expenseId.substring(4);
       if (targetCategory == 'nurse_advance' || targetCategory == 'nurse_dues') {
         final ntrId = 'ntr_$suffix';
-        if (_nurseTransactions.any((t) => t.id == ntrId)) {
+        final existingNtr = _nurseTransactions.where((t) => t.id == ntrId).firstOrNull;
+        if (existingNtr != null) {
+          beforeLinkedNtr = existingNtr.toMap();
           _nurseTransactions.removeWhere((t) => t.id == ntrId);
           if (!_deletedIds.contains(ntrId)) _deletedIds.add(ntrId);
         }
       } else if (targetCategory == 'partner_loan') {
         final loanId = 'loan_$suffix';
-        if (_partnerLoans.any((l) => l.id == loanId)) {
+        final existingLoan = _partnerLoans.where((l) => l.id == loanId).firstOrNull;
+        if (existingLoan != null) {
+          beforeLinkedLoan = existingLoan.toMap();
           _partnerLoans.removeWhere((l) => l.id == loanId);
           if (!_deletedIds.contains(loanId)) _deletedIds.add(loanId);
         }
@@ -4186,6 +4365,17 @@ class AppProvider extends ChangeNotifier {
       title: 'حذف مصروف',
       description: 'تم حذف مصروف: $targetTitle بقيمة ${targetAmount.toStringAsFixed(0)} ج.م',
       actionType: 'delete_expense',
+      metadata: {
+        'expenseId': expenseId,
+        'amount': targetAmount,
+        if (beforeExpMap != null && targetCategory != 'partner_settlement')
+          'undo': {
+            'kind': 'delete_expense',
+            'before': beforeExpMap,
+            if (beforeLinkedNtr != null) 'beforeNurseTx': beforeLinkedNtr,
+            if (beforeLinkedLoan != null) 'beforePartnerLoan': beforeLinkedLoan,
+          },
+      },
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -4368,11 +4558,406 @@ class AppProvider extends ChangeNotifier {
     );
 
     _notifications.insert(0, notif);
-    if (_notifications.length > 150) {
-      _notifications = _notifications.sublist(0, 150);
+    if (_notifications.length > 250) {
+      _notifications = _notifications.sublist(0, 250);
     }
     _knownNotificationIds.add(notif.id);
     await storageService.saveNotifications(_notifications);
+  }
+
+  // =========================================================================
+  // --- محرك التراجع وإعادة الشيء لأصله + إرسال ملخص اليوم (حصري لـ أ/ وهدان) ---
+  // =========================================================================
+
+  /// هل يمكن إلغاء هذه الحركة وإعادة الشيء لأصله بدقة؟
+  bool canRevertAction(AppNotificationModel notif) {
+    if (!isManager) return false;
+    final meta = notif.metadata;
+    if (meta == null) return false;
+    if (meta['reverted'] == true) return false;
+    final undo = meta['undo'];
+    if (undo is Map && undo['kind'] != null) return true;
+    // Fallback for recent pre-v67 additions that recorded entity IDs directly
+    if (notif.actionType == 'payment' && meta['paymentId'] != null) return true;
+    if (notif.actionType == 'expense' && meta['expenseId'] != null) return true;
+    if (notif.actionType == 'add_client' && meta['clientId'] != null) return true;
+    if (notif.actionType == 'add_caregiver' && meta['caregiverId'] != null) return true;
+    return false;
+  }
+
+  /// تنفيذ إلغاء أي عمل أو إضافة وإعادة الشيء لأصله بالكامل مع المزامنة اللحظية (أ/ وهدان فقط)
+  Future<({bool success, String message})> revertLoggedAction(String notificationId) async {
+    if (!isManager) {
+      return (success: false, message: 'هذه الصلاحية حصرية لـ أ/ وهدان (المدير العام) فقط.');
+    }
+    final nIdx = _notifications.indexWhere((n) => n.id == notificationId);
+    if (nIdx == -1) {
+      return (success: false, message: 'لم يتم العثور على الحركة المطلوبة في السجل.');
+    }
+    final notif = _notifications[nIdx];
+    final meta = notif.metadata != null ? Map<String, dynamic>.from(notif.metadata!) : <String, dynamic>{};
+    if (meta['reverted'] == true) {
+      return (success: false, message: 'تم إلغاء هذه الحركة وإعادتها لأصلها مسبقاً.');
+    }
+
+    final rawUndo = meta['undo'];
+    final Map<String, dynamic>? undo = rawUndo is Map ? Map<String, dynamic>.from(rawUndo) : null;
+    final String kind = undo?['kind']?.toString() ?? '';
+
+    void markDeleted(String id) {
+      if (id.isNotEmpty && !_deletedIds.contains(id)) _deletedIds.add(id);
+    }
+
+    void unmarkDeleted(String id) {
+      if (id.isNotEmpty) _deletedIds.remove(id);
+    }
+
+    String summaryMsg = 'تم إلغاء الحركة وإعادة البيانات لأصلها بنجاح.';
+
+    try {
+      if (kind == 'add_payment' || (kind.isEmpty && notif.actionType == 'payment' && meta['paymentId'] != null)) {
+        final id = (undo?['id'] ?? meta['paymentId']).toString();
+        _payments.removeWhere((p) => p.id == id);
+        markDeleted(id);
+        summaryMsg = 'تم حذف الدفعة المضافة وإعادة رصيد الخزينة والعميل لأصله.';
+      } else if (kind == 'edit_payment' || kind == 'delete_payment') {
+        final beforeMap = Map<String, dynamic>.from(undo!['before'] as Map);
+        final restored = PaymentModel.fromMap(beforeMap);
+        unmarkDeleted(restored.id);
+        final idx = _payments.indexWhere((p) => p.id == restored.id);
+        if (idx != -1) {
+          _payments[idx] = restored;
+        } else {
+          _payments.insert(0, restored);
+        }
+        summaryMsg = kind == 'delete_payment'
+            ? 'تم استرجاع الدفعة المحذوفة (${restored.amount.toStringAsFixed(0)} ج.م) لأصلها.'
+            : 'تم إرجاع الدفعة لقيمتها وبياناتها الأصلية (${restored.amount.toStringAsFixed(0)} ج.م).';
+      } else if (kind == 'add_expense' || (kind.isEmpty && notif.actionType == 'expense' && meta['expenseId'] != null)) {
+        final id = (undo?['id'] ?? meta['expenseId']).toString();
+        _expenses.removeWhere((e) => e.id == id);
+        markDeleted(id);
+        summaryMsg = 'تم حذف المصروف المضاف وإعادة رصيد الخزينة لأصله.';
+      } else if (kind == 'edit_expense' || kind == 'delete_expense') {
+        final beforeMap = Map<String, dynamic>.from(undo!['before'] as Map);
+        final restored = ExpenseModel.fromMap(beforeMap);
+        unmarkDeleted(restored.id);
+        final idx = _expenses.indexWhere((e) => e.id == restored.id);
+        if (idx != -1) {
+          _expenses[idx] = restored;
+        } else {
+          _expenses.insert(0, restored);
+        }
+        if (undo['beforeNurseTx'] is Map) {
+          final ntr = NurseTransactionModel.fromMap(Map<String, dynamic>.from(undo['beforeNurseTx'] as Map));
+          unmarkDeleted(ntr.id);
+          final nti = _nurseTransactions.indexWhere((t) => t.id == ntr.id);
+          if (nti != -1) {
+            _nurseTransactions[nti] = ntr;
+          } else {
+            _nurseTransactions.insert(0, ntr);
+          }
+        }
+        if (undo['beforePartnerLoan'] is Map) {
+          final loan = PartnerLoanModel.fromMap(Map<String, dynamic>.from(undo['beforePartnerLoan'] as Map));
+          unmarkDeleted(loan.id);
+          final li = _partnerLoans.indexWhere((l) => l.id == loan.id);
+          if (li != -1) {
+            _partnerLoans[li] = loan;
+          } else {
+            _partnerLoans.insert(0, loan);
+          }
+        }
+        summaryMsg = 'تم إعادة المصروف والقيود المرتبطة به لأصلها (${restored.amount.toStringAsFixed(0)} ج.م).';
+      } else if (kind == 'add_nurse_tx') {
+        final id = undo!['id'].toString();
+        final expId = undo['expenseId']?.toString() ?? '';
+        _nurseTransactions.removeWhere((t) => t.id == id);
+        markDeleted(id);
+        if (expId.isNotEmpty) {
+          _expenses.removeWhere((e) => e.id == expId);
+          markDeleted(expId);
+        }
+        summaryMsg = 'تم إلغاء معاملة التمريض المضافة وإعادة رصيد الممرض والخزينة لأصله.';
+      } else if (kind == 'edit_nurse_tx' || kind == 'delete_nurse_tx') {
+        final ntr = NurseTransactionModel.fromMap(Map<String, dynamic>.from(undo!['before'] as Map));
+        unmarkDeleted(ntr.id);
+        final idx = _nurseTransactions.indexWhere((t) => t.id == ntr.id);
+        if (idx != -1) {
+          _nurseTransactions[idx] = ntr;
+        } else {
+          _nurseTransactions.insert(0, ntr);
+        }
+        if (undo['beforeExpense'] is Map) {
+          final exp = ExpenseModel.fromMap(Map<String, dynamic>.from(undo['beforeExpense'] as Map));
+          unmarkDeleted(exp.id);
+          final ei = _expenses.indexWhere((e) => e.id == exp.id);
+          if (ei != -1) {
+            _expenses[ei] = exp;
+          } else {
+            _expenses.insert(0, exp);
+          }
+        }
+        summaryMsg = 'تم إعادة معاملة التمريض (${ntr.nurseName} - ${ntr.amount.toStringAsFixed(0)} ج.م) لأصلها.';
+      } else if (kind == 'add_partner_loan') {
+        final id = undo!['id'].toString();
+        final expId = undo['expenseId']?.toString() ?? '';
+        _partnerLoans.removeWhere((l) => l.id == id);
+        markDeleted(id);
+        if (expId.isNotEmpty) {
+          _expenses.removeWhere((e) => e.id == expId);
+          markDeleted(expId);
+        }
+        summaryMsg = 'تم حذف سلفة الشريك المضافة وإعادة الخزينة لأصلها.';
+      } else if (kind == 'delete_partner_loan') {
+        final loan = PartnerLoanModel.fromMap(Map<String, dynamic>.from(undo!['before'] as Map));
+        unmarkDeleted(loan.id);
+        final idx = _partnerLoans.indexWhere((l) => l.id == loan.id);
+        if (idx != -1) {
+          _partnerLoans[idx] = loan;
+        } else {
+          _partnerLoans.insert(0, loan);
+        }
+        if (undo['beforeExpense'] is Map) {
+          final exp = ExpenseModel.fromMap(Map<String, dynamic>.from(undo['beforeExpense'] as Map));
+          unmarkDeleted(exp.id);
+          final ei = _expenses.indexWhere((e) => e.id == exp.id);
+          if (ei != -1) {
+            _expenses[ei] = exp;
+          } else {
+            _expenses.insert(0, exp);
+          }
+        }
+        summaryMsg = 'تم استرجاع سلفة الشريك (${loan.partnerName}) لأصلها.';
+      } else if (kind == 'add_client' || (kind.isEmpty && notif.actionType == 'add_client' && meta['clientId'] != null)) {
+        final id = (undo?['id'] ?? meta['clientId']).toString();
+        _clients.removeWhere((c) => c.id == id);
+        markDeleted(id);
+        summaryMsg = 'تم حذف العميل المضاف وإعادة قائمة العملاء لأصلها.';
+      } else if (kind == 'edit_client') {
+        final beforeClient = ClientModel.fromMap(Map<String, dynamic>.from(undo!['before'] as Map))
+            .copyWith(updatedAt: DateTime.now());
+        unmarkDeleted(beforeClient.id);
+        final idx = _clients.indexWhere((c) => c.id == beforeClient.id);
+        if (idx != -1) {
+          _clients[idx] = beforeClient;
+        } else {
+          _clients.insert(0, beforeClient);
+        }
+        summaryMsg = 'تم إرجاع بيانات وأسعار وحالة العميل «${beforeClient.name}» لأصلها بالضبط.';
+      } else if (kind == 'delete_client') {
+        final restoredClient = ClientModel.fromMap(Map<String, dynamic>.from(undo!['before'] as Map))
+            .copyWith(updatedAt: DateTime.now());
+        unmarkDeleted(restoredClient.id);
+        if (!_clients.any((c) => c.id == restoredClient.id)) {
+          _clients.insert(0, restoredClient);
+        }
+        if (undo['beforePayments'] is List) {
+          for (final item in (undo['beforePayments'] as List)) {
+            final p = PaymentModel.fromMap(Map<String, dynamic>.from(item as Map));
+            unmarkDeleted(p.id);
+            if (!_payments.any((x) => x.id == p.id)) _payments.add(p);
+          }
+        }
+        if (undo['beforeServiceDays'] is List) {
+          for (final item in (undo['beforeServiceDays'] as List)) {
+            final d = ServiceDayModel.fromMap(Map<String, dynamic>.from(item as Map));
+            unmarkDeleted(d.id);
+            if (!_serviceDays.any((x) => x.id == d.id)) _serviceDays.add(d);
+          }
+        }
+        summaryMsg = 'تم استرجاع العميل المحذوف «${restoredClient.name}» مع كل دفعاته ووردياته لأصلها.';
+      } else if (kind == 'client_and_shifts') {
+        if (undo!['beforeClient'] is Map) {
+          final restoredClient = ClientModel.fromMap(Map<String, dynamic>.from(undo['beforeClient'] as Map))
+              .copyWith(updatedAt: DateTime.now());
+          unmarkDeleted(restoredClient.id);
+          final ci = _clients.indexWhere((c) => c.id == restoredClient.id);
+          if (ci != -1) {
+            _clients[ci] = restoredClient;
+          } else {
+            _clients.insert(0, restoredClient);
+          }
+        }
+        if (undo['addedServiceDayIds'] is List) {
+          for (final rawId in (undo['addedServiceDayIds'] as List)) {
+            final did = rawId.toString();
+            _serviceDays.removeWhere((d) => d.id == did);
+            markDeleted(did);
+          }
+        }
+        if (undo['beforeServiceDays'] is List) {
+          for (final item in (undo['beforeServiceDays'] as List)) {
+            final d = ServiceDayModel.fromMap(Map<String, dynamic>.from(item as Map));
+            unmarkDeleted(d.id);
+            final di = _serviceDays.indexWhere((x) => x.id == d.id);
+            if (di != -1) {
+              _serviceDays[di] = d;
+            } else {
+              _serviceDays.add(d);
+            }
+          }
+        }
+        if (undo['beforeCaregivers'] is List) {
+          for (final item in (undo['beforeCaregivers'] as List)) {
+            final cg = CaregiverModel.fromMap(Map<String, dynamic>.from(item as Map))
+                .copyWith(updatedAt: DateTime.now());
+            unmarkDeleted(cg.id);
+            final cgi = _caregivers.indexWhere((x) => x.id == cg.id);
+            if (cgi != -1) {
+              _caregivers[cgi] = cg;
+            } else {
+              _caregivers.add(cg);
+            }
+          }
+        }
+        if (undo['addedCaregiverIds'] is List) {
+          for (final rawId in (undo['addedCaregiverIds'] as List)) {
+            final cid = rawId.toString();
+            _caregivers.removeWhere((c) => c.id == cid);
+            markDeleted(cid);
+          }
+        }
+        summaryMsg = 'تم التراجع الكامل وإعادة الحالة والتمريض والورديات والأسعار لأصلها.';
+      } else if (kind == 'service_days_diff') {
+        if (undo!['addedIds'] is List) {
+          for (final rawId in (undo['addedIds'] as List)) {
+            final did = rawId.toString();
+            _serviceDays.removeWhere((d) => d.id == did);
+            markDeleted(did);
+          }
+        }
+        if (undo['beforeDays'] is List) {
+          for (final item in (undo['beforeDays'] as List)) {
+            final d = ServiceDayModel.fromMap(Map<String, dynamic>.from(item as Map));
+            unmarkDeleted(d.id);
+            final di = _serviceDays.indexWhere((x) => x.id == d.id);
+            if (di != -1) {
+              _serviceDays[di] = d;
+            } else {
+              _serviceDays.add(d);
+            }
+          }
+        }
+        summaryMsg = 'تم إلغاء تعديل/تسجيل الوردية وإعادتها لأصلها.';
+      } else if (kind == 'add_caregiver' || (kind.isEmpty && notif.actionType == 'add_caregiver' && meta['caregiverId'] != null)) {
+        final id = (undo?['id'] ?? meta['caregiverId']).toString();
+        _caregivers.removeWhere((c) => c.id == id);
+        markDeleted(id);
+        summaryMsg = 'تم حذف مقدم الخدمة المضاف وإعادة سجل الكوادر لأصله.';
+      } else if (kind == 'edit_caregiver') {
+        final restoredCg = CaregiverModel.fromMap(Map<String, dynamic>.from(undo!['before'] as Map))
+            .copyWith(updatedAt: DateTime.now());
+        unmarkDeleted(restoredCg.id);
+        final idx = _caregivers.indexWhere((c) => c.id == restoredCg.id);
+        if (idx != -1) {
+          _caregivers[idx] = restoredCg;
+        } else {
+          _caregivers.add(restoredCg);
+        }
+        summaryMsg = 'تم إرجاع بيانات وتصنيف «${restoredCg.name}» لأصلها.';
+      } else if (kind == 'delete_caregiver') {
+        final restoredCg = CaregiverModel.fromMap(Map<String, dynamic>.from(undo!['before'] as Map))
+            .copyWith(updatedAt: DateTime.now());
+        unmarkDeleted(restoredCg.id);
+        if (!_caregivers.any((c) => c.id == restoredCg.id)) {
+          _caregivers.add(restoredCg);
+        }
+        if (undo['beforeUsers'] is List) {
+          for (final item in (undo['beforeUsers'] as List)) {
+            final u = UserModel.fromMap(Map<String, dynamic>.from(item as Map));
+            unmarkDeleted(u.id);
+            if (!_users.any((x) => x.id == u.id)) _users.add(u);
+          }
+        }
+        summaryMsg = 'تم استرجاع مقدم الخدمة المحذوف «${restoredCg.name}» لأصله.';
+      } else if (kind == 'opening_balances') {
+        final beforeMap = Map<String, dynamic>.from(undo!['before'] as Map);
+        _openingBalances = {
+          'bank': (beforeMap['bank'] as num?)?.toDouble() ?? 0.0,
+          'wallet': (beforeMap['wallet'] as num?)?.toDouble() ?? 0.0,
+          'cash': (beforeMap['cash'] as num?)?.toDouble() ?? 0.0,
+        };
+        await storageService.saveOpeningBalances(_openingBalances);
+        summaryMsg = 'تم إعادة أرصدة البداية الافتتاحية لأصلها.';
+      } else {
+        return (success: false, message: 'هذه الحركة مسجلة قبل تفعيل نظام التراجع التفصيلي ولا تحتوي على نسخة أصلية لاسترجاعها.');
+      }
+
+      // Mark the original notification as reverted so it can never be undone twice
+      meta['reverted'] = true;
+      meta['revertedAt'] = DateTime.now().toIso8601String();
+      meta['revertedBy'] = _currentUser?.displayName ?? 'أ/ وهدان';
+      _notifications[nIdx] = AppNotificationModel(
+        id: notif.id,
+        title: notif.title,
+        description: notif.description,
+        actionType: notif.actionType,
+        userId: notif.userId,
+        userName: notif.userName,
+        userRole: notif.userRole,
+        timestamp: notif.timestamp,
+        metadata: meta,
+      );
+
+      // Log Wahdan's revert action in audit trail
+      await _logAction(
+        title: '↩️ إلغاء حركة وإعادة لأصلها',
+        description: 'قام أ/ وهدان بإلغاء: «${notif.title}» (التي نفّذها ${notif.userName}) — $summaryMsg',
+        actionType: 'undo_action',
+        metadata: {'revertedNotificationId': notif.id},
+      );
+
+      _invalidateDerivedCaches();
+      await storageService.saveDeletedIds(_deletedIds);
+      await storageService.saveCaregivers(_caregivers);
+      await storageService.saveUsers(_users);
+      await storageService.saveNotifications(_notifications);
+      await _persistAndSync();
+      notifyListeners();
+      return (success: true, message: summaryMsg);
+    } catch (e) {
+      return (success: false, message: 'تعذر تنفيذ التراجع: $e');
+    }
+  }
+
+  /// إرسال نص ملخص اليوم مباشرة إلى أحد جروبات واتساب المربوطة (افتراضياً: اداره elit) — لـ أ/ وهدان فقط
+  Future<({bool success, String message})> sendDailySummaryToWhatsAppGroup({
+    required String summaryText,
+    String? roomId,
+  }) async {
+    if (!isManager) {
+      return (success: false, message: 'هذه الميزة متاحة لـ أ/ وهدان فقط.');
+    }
+    if (_whatsappBridge.groupRooms.isEmpty) {
+      await refreshWhatsAppBridgeState();
+    }
+    final rooms = _whatsappBridge.groupRooms;
+    if (rooms.isEmpty) {
+      return (success: false, message: 'لا توجد جروبات واتساب مربوطة حالياً.');
+    }
+    WhatsAppGroupRoom? target;
+    if (roomId != null && roomId.isNotEmpty) {
+      target = rooms.where((r) => r.id == roomId).firstOrNull;
+    }
+    target ??= rooms.where((r) => r.name.contains('ادار') || r.name.contains('إدار')).firstOrNull;
+    target ??= rooms.first;
+
+    final ok = await cloudSyncService.sendWhatsAppBridgeCommand({
+      'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+      'action': 'send_group_message',
+      'groupJid': target.groupJid,
+      'roomId': target.id,
+      'roomName': target.name,
+      'text': summaryText,
+      'senderUsername': _currentUser?.username ?? 'wahdan',
+      'senderDisplayName': _currentUser?.displayName ?? 'أ/ وهدان',
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (ok) {
+      return (success: true, message: '✅ تم إرسال ملخص اليوم بنجاح إلى جروب واتساب «${target.name}»!');
+    }
+    return (success: false, message: 'تعذر إرسال ملخص اليوم — تأكد أن جسر واتساب متصل.');
   }
 
   Future<void> logSystemAction({
@@ -5338,6 +5923,7 @@ class AppProvider extends ChangeNotifier {
         'oldBalance': oldBalance,
         'newBalance': newOpeningBalance,
         'reason': reason,
+        'undo': {'kind': 'edit_client', 'before': current.toMap()},
       },
     );
 
@@ -5354,9 +5940,12 @@ class AppProvider extends ChangeNotifier {
     final cleanNurse = nurseName.trim();
     final cgIdx = _caregivers.indexWhere((c) => isNurseNameMatch(c.name, cleanNurse));
     double oldBalance = 0.0;
+    Map<String, dynamic>? beforeCgMap;
+    String? addedCgId;
     if (cgIdx != -1) {
       final cg = _caregivers[cgIdx];
       oldBalance = cg.openingBalance;
+      beforeCgMap = cg.toMap();
       _caregivers[cgIdx] = cg.copyWith(
         openingBalance: newOpeningBalance,
         updatedAt: DateTime.now(),
@@ -5375,6 +5964,7 @@ class AppProvider extends ChangeNotifier {
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
+      addedCgId = newCg.id;
       _caregivers.add(newCg);
     }
     _invalidateDerivedCaches();
@@ -5389,6 +5979,10 @@ class AppProvider extends ChangeNotifier {
         'oldBalance': oldBalance,
         'newBalance': newOpeningBalance,
         'reason': reason,
+        if (beforeCgMap != null)
+          'undo': {'kind': 'edit_caregiver', 'before': beforeCgMap}
+        else if (addedCgId != null)
+          'undo': {'kind': 'add_caregiver', 'id': addedCgId},
       },
     );
 
@@ -5415,6 +6009,17 @@ class AppProvider extends ChangeNotifier {
     final clientIndex = _clients.indexWhere((c) => c.id == clientId);
     if (clientIndex == -1) return 0;
     final client = _clients[clientIndex];
+    final swapBeforeClientMap = client.toMap();
+    final swapBeforeClientDays = _serviceDays.where((d) => d.clientId == clientId).map((d) => d.toMap()).toList();
+    final swapBeforeDayIds = _serviceDays.where((d) => d.clientId == clientId).map((d) => d.id).toSet();
+    final swapBeforeCaregiversMaps = <Map<String, dynamic>>[];
+    final swapAddedCaregiverIds = <String>[];
+    final oldCgSnapshot = findCaregiverByName(oldNurseName.trim());
+    if (oldCgSnapshot != null) swapBeforeCaregiversMaps.add(oldCgSnapshot.toMap());
+    final newCgSnapshot = findCaregiverByName(newNurseName.trim());
+    if (newCgSnapshot != null && newCgSnapshot.id != oldCgSnapshot?.id) {
+      swapBeforeCaregiversMaps.add(newCgSnapshot.toMap());
+    }
 
     final effectiveNorm = DateTime(effectiveDate.year, effectiveDate.month, effectiveDate.day);
     final effectiveClientPriceNorm = clientPriceEffectiveDate != null
@@ -5446,6 +6051,7 @@ class AppProvider extends ChangeNotifier {
         createdBy: _currentUser?.username ?? 'wahdan',
       );
       _caregivers.add(created);
+      swapAddedCaregiverIds.add(created.id);
       existingNewCg = created;
       _invalidateDerivedCaches();
     }
@@ -5561,6 +6167,11 @@ class AppProvider extends ChangeNotifier {
     _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
 
+    final swapAddedDayIds = _serviceDays
+        .where((d) => d.clientId == clientId && !swapBeforeDayIds.contains(d.id))
+        .map((d) => d.id)
+        .toList();
+
     await _logAction(
       title: 'تبديل التمريض للحالة',
       description: 'تم تبديل التمريض لحالة ${client.name} من ($cleanOldNurse) إلى ($cleanNewNurse) بسعر تمريض ${effectiveNewNursePrice.toStringAsFixed(0)} ج$priceNote اعتباراً من ${dateFmt.format(effectiveDate)}',
@@ -5575,6 +6186,14 @@ class AppProvider extends ChangeNotifier {
         'clientPriceChanged': clientPriceChanged,
         'effectiveDate': effectiveDate.toIso8601String(),
         'modifiedDaysCount': modifiedDaysCount,
+        'undo': {
+          'kind': 'client_and_shifts',
+          'beforeClient': swapBeforeClientMap,
+          'beforeServiceDays': swapBeforeClientDays,
+          'addedServiceDayIds': swapAddedDayIds,
+          'beforeCaregivers': swapBeforeCaregiversMaps,
+          'addedCaregiverIds': swapAddedCaregiverIds,
+        },
       },
     );
 
@@ -5748,7 +6367,13 @@ class AppProvider extends ChangeNotifier {
       title: actTitle,
       description: 'تم $actTitle للممرض: ${nurseName.trim()} بمبلغ ${amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})$clientPart',
       actionType: type == 'advance' ? 'nurse_advance' : 'nurse_payout',
-      metadata: {'nurseName': nurseName, 'amount': amount, 'clientId': clientId, 'clientName': clientName},
+      metadata: {
+        'nurseName': nurseName,
+        'amount': amount,
+        'clientId': clientId,
+        'clientName': clientName,
+        'undo': {'kind': 'add_nurse_tx', 'id': transId, 'expenseId': newExpense.id},
+      },
     );
     await _persistAndSync();
   }
@@ -5851,10 +6476,12 @@ class AppProvider extends ChangeNotifier {
     if (!canEditAnyData && !isAccountant && !isManager) return;
     String targetNurse = 'ممرض';
     double targetAmount = 0.0;
+    Map<String, dynamic>? beforeNtrMap;
     for (final t in _nurseTransactions) {
       if (t.id == id) {
         targetNurse = t.nurseName;
         targetAmount = t.amount;
+        beforeNtrMap = t.toMap();
         break;
       }
     }
@@ -5862,6 +6489,7 @@ class AppProvider extends ChangeNotifier {
       _deletedIds.add(id);
     }
     final expId = 'exp_${id.substring(4)}';
+    final beforeExp = _expenses.where((e) => e.id == expId).firstOrNull?.toMap();
     if (!_deletedIds.contains(expId)) {
       _deletedIds.add(expId);
     }
@@ -5871,6 +6499,15 @@ class AppProvider extends ChangeNotifier {
       title: 'حذف معاملة تمريض',
       description: 'تم حذف معاملة للممرض: $targetNurse بقيمة ${targetAmount.toStringAsFixed(0)} ج.م',
       actionType: 'nurse_trans',
+      metadata: {
+        'amount': targetAmount,
+        if (beforeNtrMap != null)
+          'undo': {
+            'kind': 'delete_nurse_tx',
+            'before': beforeNtrMap,
+            if (beforeExp != null) 'beforeExpense': beforeExp,
+          },
+      },
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -6073,7 +6710,11 @@ class AppProvider extends ChangeNotifier {
       title: 'تسجيل سلفة شريك',
       description: 'تم تسجيل سلفة للشريك: $partnerName بمبلغ ${totalAmount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})',
       actionType: 'partner_loan',
-      metadata: {'partnerName': partnerName, 'amount': totalAmount},
+      metadata: {
+        'partnerName': partnerName,
+        'amount': totalAmount,
+        'undo': {'kind': 'add_partner_loan', 'id': loanId, 'expenseId': newExpense.id},
+      },
     );
     await _persistAndSync();
   }
@@ -6083,10 +6724,12 @@ class AppProvider extends ChangeNotifier {
     if (!canEditAnyData) return;
     String targetPartner = 'شريك';
     double targetAmount = 0.0;
+    Map<String, dynamic>? beforeLoanMap;
     for (final l in _partnerLoans) {
       if (l.id == loanId) {
         targetPartner = l.partnerName;
         targetAmount = l.totalAmount;
+        beforeLoanMap = l.toMap();
         break;
       }
     }
@@ -6094,6 +6737,7 @@ class AppProvider extends ChangeNotifier {
       _deletedIds.add(loanId);
     }
     final expId = 'exp_${loanId.substring(5)}';
+    final beforeExp = _expenses.where((e) => e.id == expId).firstOrNull?.toMap();
     if (!_deletedIds.contains(expId)) {
       _deletedIds.add(expId);
     }
@@ -6103,6 +6747,15 @@ class AppProvider extends ChangeNotifier {
       title: 'حذف سلفة شريك',
       description: 'تم حذف سلفة الشريك: $targetPartner بقيمة ${targetAmount.toStringAsFixed(0)} ج.م',
       actionType: 'partner_loan',
+      metadata: {
+        'amount': targetAmount,
+        if (beforeLoanMap != null)
+          'undo': {
+            'kind': 'delete_partner_loan',
+            'before': beforeLoanMap,
+            if (beforeExp != null) 'beforeExpense': beforeExp,
+          },
+      },
     );
     await storageService.saveDeletedIds(_deletedIds);
     await _persistAndSync();
@@ -7589,7 +8242,11 @@ class AppProvider extends ChangeNotifier {
       title: 'إضافة مقدم خدمة بقاعدة البيانات',
       description: '${_currentUser?.displayName ?? 'المستخدم'} قام بإضافة: ${caregiver.name} (كود: ${caregiver.code}) - السعر: ${caregiver.dailyPrice.toStringAsFixed(0)} ج',
       actionType: 'add_caregiver',
-      metadata: {'caregiverId': caregiver.id, 'name': caregiver.name},
+      metadata: {
+        'caregiverId': caregiver.id,
+        'name': caregiver.name,
+        'undo': {'kind': 'add_caregiver', 'id': caregiver.id},
+      },
     );
     await _persistAndSync();
   }
@@ -7885,12 +8542,17 @@ class AppProvider extends ChangeNotifier {
   Future<void> updateCaregiver(CaregiverModel caregiver) async {
     final idx = _caregivers.indexWhere((c) => c.id == caregiver.id);
     if (idx != -1) {
+      final beforeCg = _caregivers[idx].toMap();
       _caregivers[idx] = caregiver;
       await _logAction(
         title: 'تعديل ملف مقدم خدمة',
         description: '${_currentUser?.displayName ?? 'المستخدم'} قام بتعديل بيانات: ${caregiver.name} (كود: ${caregiver.code})',
         actionType: 'edit_caregiver',
-        metadata: {'caregiverId': caregiver.id, 'name': caregiver.name},
+        metadata: {
+          'caregiverId': caregiver.id,
+          'name': caregiver.name,
+          'undo': {'kind': 'edit_caregiver', 'before': beforeCg},
+        },
       );
       await _persistAndSync();
     }
@@ -7915,7 +8577,12 @@ class AppProvider extends ChangeNotifier {
             ? '${_currentUser?.displayName ?? 'المستخدم'} قام بحظر: ${old.name} - السبب: ${reason ?? "غير محدد"}'
             : '${_currentUser?.displayName ?? 'المستخدم'} قام بإلغاء حظر: ${old.name}',
         actionType: isBlocked ? 'block_caregiver' : 'unblock_caregiver',
-        metadata: {'caregiverId': old.id, 'name': old.name, 'reason': reason},
+        metadata: {
+          'caregiverId': old.id,
+          'name': old.name,
+          'reason': reason,
+          'undo': {'kind': 'edit_caregiver', 'before': old.toMap()},
+        },
       );
       await _persistAndSync();
     }
@@ -7933,6 +8600,7 @@ class AppProvider extends ChangeNotifier {
 
       // حذف حسابات الدخول المرتبطة بهذا الكادر التمريضي
       final linkedUsers = _users.where((u) => u.roleType == 'nurse' && u.caregiverId == caregiverId).toList();
+      final beforeUsersMaps = linkedUsers.map((u) => u.toMap()).toList();
       for (final lu in linkedUsers) {
         if (!_deletedIds.contains(lu.id)) {
           _deletedIds.add(lu.id);
@@ -7946,7 +8614,15 @@ class AppProvider extends ChangeNotifier {
         title: 'حذف مقدم خدمة',
         description: '${_currentUser?.displayName ?? 'المستخدم'} قام بحذف: ${removed.name} (كود: ${removed.code})',
         actionType: 'delete_caregiver',
-        metadata: {'caregiverId': caregiverId, 'name': removed.name},
+        metadata: {
+          'caregiverId': caregiverId,
+          'name': removed.name,
+          'undo': {
+            'kind': 'delete_caregiver',
+            'before': removed.toMap(),
+            'beforeUsers': beforeUsersMaps,
+          },
+        },
       );
       await _persistAndSync();
     }

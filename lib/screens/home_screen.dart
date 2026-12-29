@@ -32,6 +32,7 @@ import '../widgets/leakage_radar_dialog.dart';
 import '../widgets/leakage_radar_test_dialog.dart';
 import '../widgets/live_presence_dialog.dart';
 import '../widgets/desktop_windows_workspace.dart';
+import '../widgets/daily_summary_dialog.dart';
 import '../services/pwa_install_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -261,6 +262,43 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
+            ],
+
+            // Exclusive Daily Summary & Audit Undo Button (Wahdan / Manager ONLY!)
+            if (provider.isManager) ...[
+              Tooltip(
+                message: 'ملخص اليوم — مين عمل إيه وإمتى + إلغاء وإعادة لأصله (حصري لـ أ/ وهدان)',
+                child: InkWell(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const DailySummaryDialog(),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 11, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFC59B6D).withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFFDE68A), width: 1.3),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.fact_check_rounded, size: 15, color: Color(0xFFFDE68A)),
+                        const SizedBox(width: 5),
+                        Text(
+                          isMobile ? 'ملخص اليوم' : '📋 ملخص اليوم',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: isMobile ? 4 : 6),
             ],
 
             // Radar Alert Badge in AppBar (if active alerts exist)
@@ -1575,7 +1613,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hasPending) return 'معلق للمزامنة';
     switch (status) {
       case SyncStatus.success:
-        return 'سحابي متصل • v66';
+        return 'سحابي متصل • v67';
       case SyncStatus.syncing:
         return 'جاري المزامنة...';
       case SyncStatus.error:
@@ -1584,7 +1622,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return 'غير متصل (أوفلاين)';
       case SyncStatus.idle:
       default:
-        return 'سحابي متصل • v66';
+        return 'سحابي متصل • v67';
     }
   }
 

@@ -548,10 +548,17 @@ class CloudSyncService {
                 .toList();
             final nMap = {for (var n in remoteNotifs) n.id: n};
             for (var n in notifications) {
+              final existing = nMap[n.id];
+              // Keep reverted=true sticky so an older device never clears Wahdan's undo badge!
+              if (existing != null &&
+                  existing.metadata?['reverted'] == true &&
+                  n.metadata?['reverted'] != true) {
+                continue;
+              }
               nMap[n.id] = n;
             }
             final sortedN = nMap.values.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-            mergedNotifications = sortedN.take(150).toList();
+            mergedNotifications = sortedN.take(250).toList();
           }
 
           if (remote['leakageAlerts'] is List) {
@@ -601,7 +608,7 @@ class CloudSyncService {
         'caregivers': mergedCaregivers.map((c) => c.toMap()).toList(),
         'chatMessages': mergedChatMessages.take(300).map((m) => m.toMap()).toList(),
         'caseOffers': mergedCaseOffers.map((o) => o.toMap()).toList(),
-        'notifications': mergedNotifications.take(150).map((n) => n.toMap()).toList(),
+        'notifications': mergedNotifications.take(250).map((n) => n.toMap()).toList(),
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
         'leakageAlerts': mergedLeakageAlerts.take(80).map((a) => a.toJson()).toList(),
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
