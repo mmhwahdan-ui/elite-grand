@@ -1252,7 +1252,10 @@ class AppProvider extends ChangeNotifier {
     for (final i in _managementInstructions) {
       _knownInstructionIds.add(i.id);
     }
-    _leakageAlerts = storageService.loadLeakageAlerts();
+    _leakageAlerts = storageService
+        .loadLeakageAlerts()
+        .where((a) => !deletedSet.contains(a.id))
+        .toList();
     for (final a in _leakageAlerts) {
       _knownLeakageAlertIds.add(a.id);
     }
@@ -1599,11 +1602,15 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> clearAllLeakageAlerts() async {
     for (int i = 0; i < _leakageAlerts.length; i++) {
+      final aid = _leakageAlerts[i].id;
+      if (!_deletedIds.contains(aid)) _deletedIds.add(aid);
       _leakageAlerts[i] = _leakageAlerts[i].copyWith(
         isDismissed: true,
         notes: 'تم مسح وإغلاق جميع الإنذارات بواسطة الإدارة',
       );
     }
+    _leakageAlerts.clear();
+    await storageService.saveDeletedIds(_deletedIds);
     await storageService.saveLeakageAlerts(_leakageAlerts);
     SoundService.setAppBadge(_unreadNotificationCount);
     await _persistAndSync();
@@ -4689,21 +4696,30 @@ class AppProvider extends ChangeNotifier {
             _triggerRemoteNotificationAlert(freshestNotification);
           }
         }
-        if (result.leakageAlerts != null && result.leakageAlerts!.isNotEmpty) {
-          final incomingAlerts = result.leakageAlerts!;
+        if (result.leakageAlerts != null) {
+          final nowAlertCheck = DateTime.now();
+          final incomingAlerts = result.leakageAlerts!.where((a) => !deletedSet.contains(a.id)).toList();
           final List<LeakageAlertModel> freshAdminAlerts = [];
           for (final a in incomingAlerts) {
             if (!_knownLeakageAlertIds.contains(a.id)) {
               _knownLeakageAlertIds.add(a.id);
-              if (!a.isDismissed) {
+              // دقة الإشعار: لا نُطلق صافرة أو إشعار ويندوز إلا لإنذار نشط وطازج خلال آخر 15 دقيقة فقط!
+              final isFresh = nowAlertCheck.difference(a.detectedAt).inMinutes.abs() <= 15;
+              if (!a.isDismissed && isFresh) {
                 freshAdminAlerts.add(a);
               }
             }
           }
           final Map<String, LeakageAlertModel> alertMap = {
-            for (var a in _leakageAlerts) a.id: a,
+            for (var a in _leakageAlerts)
+              if (!deletedSet.contains(a.id)) a.id: a,
           };
           for (var a in incomingAlerts) {
+            final existing = alertMap[a.id];
+            // لا يُعاد تنشيط إنذار تم إغلاقه مسبقاً
+            if (existing != null && existing.isDismissed && !a.isDismissed) {
+              continue;
+            }
             alertMap[a.id] = a;
           }
           _leakageAlerts = alertMap.values.toList()
@@ -4716,10 +4732,14 @@ class AppProvider extends ChangeNotifier {
           final isAdminViewer = _currentUser != null && _currentUser!.roleType != 'nurse';
           if (freshAdminAlerts.isNotEmpty && isAdminViewer) {
             final top = freshAdminAlerts.first;
-            SoundService.playNotificationSound('leakage_alarm');
+            final isSim = top.id.startsWith('sim_');
+            final timeStr = DateFormat('hh:mm a').format(top.detectedAt);
+            final distStr = top.distanceMeters > 0 ? ' | المسافة: ${top.distanceMeters.toStringAsFixed(0)} متر' : '';
             SoundService.showOsNotification(
-              title: '🚨 إنذار رادار تسريب حالة - إيليت جراند',
-              body: '${top.nurseName} • الحالة: ${top.clientName}${top.notes.isNotEmpty ? ' • ${top.notes}' : ''}',
+              title: isSim
+                  ? '🧪 اختبار رادار التسريب — إيليت جراند'
+                  : '🚨 إنذار رادار تسريب حالة — إيليت جراند',
+              body: 'الممرض: ${top.nurseName} | الحالة: ${top.clientName} | التوقيت: $timeStr$distStr${top.notes.isNotEmpty ? ' | ${top.notes}' : ''}',
               tag: 'eg-leakage-${top.id}',
               soundType: 'leakage_alarm',
             );

@@ -550,13 +550,22 @@ class CloudSyncService {
           if (remote['leakageAlerts'] is List) {
             final remoteAlerts = (remote['leakageAlerts'] as List)
                 .map((e) => LeakageAlertModel.fromJson(Map<String, dynamic>.from(e)))
+                .where((a) => !delSet.contains(a.id))
                 .toList();
             final lMap = {for (var a in remoteAlerts) a.id: a};
             for (var a in leakageAlerts) {
+              if (delSet.contains(a.id)) continue;
+              final existing = lMap[a.id];
+              // Never allow a stale device to resurrect an already-dismissed alert!
+              if (existing != null && existing.isDismissed && !a.isDismissed) {
+                continue;
+              }
               lMap[a.id] = a;
             }
             final sortedL = lMap.values.toList()..sort((a, b) => b.detectedAt.compareTo(a.detectedAt));
             mergedLeakageAlerts = sortedL.take(80).toList();
+          } else {
+            mergedLeakageAlerts = leakageAlerts.where((a) => !delSet.contains(a.id)).toList();
           }
         }
       } catch (_) {}

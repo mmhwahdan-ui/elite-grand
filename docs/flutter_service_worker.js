@@ -1,5 +1,5 @@
-const APP_CACHE = 'elite-grand-app-v64';
-const IMMUTABLE_CACHE = 'elite-grand-static-v1';
+const APP_CACHE = 'elite-grand-app-v65';
+const IMMUTABLE_CACHE = 'elite-grand-static-v2';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
 // with the app's startup bandwidth. Heavy renderer WASM & fonts are cached
@@ -314,20 +314,31 @@ async function checkFirebaseInBackground() {
         }
       }
     } else if (swUserRole === 'admin') {
-      // Priority 1: Active Leakage Radar Alerts (fires loud persistent OS notification even when app is closed!)
-      const activeLeakage = (Array.isArray(data.leakageAlerts) ? data.leakageAlerts : []).filter((a) => a && !a.isDismissed);
+      // Priority 1: Fresh Active Leakage Radar Alerts ONLY (within last 30 mins, not dismissed, not deleted!)
+      const delSet = new Set(Array.isArray(data.deletedIds) ? data.deletedIds : []);
+      const nowMs = Date.now();
+      const activeLeakage = (Array.isArray(data.leakageAlerts) ? data.leakageAlerts : []).filter((a) => {
+        if (!a || a.isDismissed || delSet.has(a.id)) return false;
+        const detMs = a.detectedAt ? Date.parse(a.detectedAt) : 0;
+        return detMs > 0 && Math.abs(nowMs - detMs) <= 30 * 60 * 1000;
+      });
       if (activeLeakage.length > 0) {
         const topLeak = activeLeakage[0];
-        await self.registration.showNotification('🚨 إنذار رادار تسريب حالة - إيليت جراند', {
-          body: `${topLeak.nurseName || 'مقدم خدمة'} • الحالة: ${topLeak.clientName || ''} • ${topLeak.notes || 'يرجى المراجعة فوراً!'}`,
-          icon: 'icons/Icon-192.png',
-          badge: 'icons/Icon-192.png',
-          vibrate: [500, 150, 500, 150, 700],
-          renotify: true,
-          requireInteraction: true,
-          silent: false,
-          tag: 'eg-bg-leakage-' + (topLeak.id || 'latest'),
-        });
+        const isSim = (topLeak.id || '').startsWith('sim_');
+        const distPart = topLeak.distanceMeters > 0 ? ` | المسافة: ${Math.round(topLeak.distanceMeters)} متر` : '';
+        await self.registration.showNotification(
+          isSim ? '🧪 اختبار رادار التسريب — إيليت جراند' : '🚨 إنذار رادار تسريب حالة — إيليت جراند',
+          {
+            body: `الممرض: ${topLeak.nurseName || 'مقدم خدمة'} | الحالة: ${topLeak.clientName || ''}${distPart}${topLeak.notes ? ' | ' + topLeak.notes : ''}`,
+            icon: 'icons/Icon-192.png',
+            badge: 'icons/Icon-192.png',
+            vibrate: [500, 150, 500, 150, 700],
+            renotify: true,
+            requireInteraction: true,
+            silent: false,
+            tag: 'eg-bg-leakage-' + (topLeak.id || 'latest'),
+          }
+        );
       }
       const notifs = Array.isArray(data.notifications) ? data.notifications : [];
       if (notifs.length > 0) {
