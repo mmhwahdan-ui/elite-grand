@@ -3,10 +3,17 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const https = require('https');
+const dns = require('dns');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const pino = require('pino');
 const baileys = require('@whiskeysockets/baileys');
+
+// Prefer IPv4 on Windows so Firebase/WhatsApp connections never stall on broken IPv6 routes
+if (typeof dns.setDefaultResultOrder === 'function') {
+  dns.setDefaultResultOrder('ipv4first');
+}
 
 const makeWASocket = baileys.default || baileys.makeWASocket;
 const {
@@ -50,11 +57,50 @@ for (const dir of [SESSIONS_ROOT, MEDIA_DIR]) {
 }
 
 // ============================================================================
-// Firebase Anonymous Auth + Surgical REST Helpers (NEVER wipes financial data)
+// Firebase Anonymous Auth + Surgical Native HTTPS Helpers (IPv4, 0 undici bugs!)
 // ============================================================================
 let _idToken = '';
 let _refreshToken = '';
 let _tokenExpiresAt = 0;
+
+function httpsJsonRequest(urlStr, { method = 'GET', headers = {}, body = null, timeoutMs = 15000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const reqHeaders = { ...headers };
+    let payloadBuf = null;
+    if (body !== null && body !== undefined) {
+      payloadBuf = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
+      reqHeaders['Content-Length'] = payloadBuf.length;
+    }
+    const req = https.request(
+      {
+        hostname: u.hostname,
+        port: u.port || 443,
+        path: u.pathname + u.search,
+        method,
+        headers: reqHeaders,
+        family: 4,
+        timeout: timeoutMs
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode || 0,
+            text: Buffer.concat(chunks).toString('utf8')
+          });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error('HTTPS request timeout'));
+    });
+    req.on('error', (err) => reject(err));
+    if (payloadBuf) req.write(payloadBuf);
+    req.end();
+  });
+}
 
 async function getFirebaseToken(forceRefresh = false) {
   const now = Date.now();
@@ -64,7 +110,7 @@ async function getFirebaseToken(forceRefresh = false) {
 
   if (!forceRefresh && _refreshToken) {
     try {
-      const res = await fetch(
+      const res = await httpsJsonRequest(
         `https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`,
         {
           method: 'POST',
@@ -72,8 +118,8 @@ async function getFirebaseToken(forceRefresh = false) {
           body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(_refreshToken)}`
         }
       );
-      if (res.ok) {
-        const data = await res.json();
+      if (res.status >= 200 && res.status < 300) {
+        const data = JSON.parse(res.text || '{}');
         if (data.id_token) {
           _idToken = data.id_token;
           if (data.refresh_token) _refreshToken = data.refresh_token;
@@ -85,7 +131,7 @@ async function getFirebaseToken(forceRefresh = false) {
     } catch (_) {}
   }
 
-  const res = await fetch(
+  const res = await httpsJsonRequest(
     `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`,
     {
       method: 'POST',
@@ -93,10 +139,10 @@ async function getFirebaseToken(forceRefresh = false) {
       body: JSON.stringify({ returnSecureToken: true })
     }
   );
-  if (!res.ok) {
+  if (res.status < 200 || res.status >= 300) {
     throw new Error(`Firebase Anonymous Auth failed: HTTP ${res.status}`);
   }
-  const data = await res.json();
+  const data = JSON.parse(res.text || '{}');
   _idToken = data.idToken || '';
   _refreshToken = data.refreshToken || '';
   const expSec = Number(data.expiresIn || 3600);
@@ -109,32 +155,38 @@ async function fbRequest(subPath, method = 'GET', bodyObj = undefined) {
   const doReq = async (forceAuth) => {
     const tok = await getFirebaseToken(forceAuth);
     const url = `${FIREBASE_DB_BASE}/${cleanSub}.json?auth=${encodeURIComponent(tok)}`;
-    const opts = {
-      method,
-      headers: { Accept: 'application/json' }
-    };
+    const headers = { Accept: 'application/json' };
+    let body = null;
     if (bodyObj !== undefined) {
-      opts.headers['Content-Type'] = 'application/json; charset=utf-8';
-      opts.body = JSON.stringify(bodyObj);
+      headers['Content-Type'] = 'application/json; charset=utf-8';
+      body = JSON.stringify(bodyObj);
     }
-    return fetch(url, opts);
+    return httpsJsonRequest(url, { method, headers, body, timeoutMs: 15000 });
   };
 
-  let res = await doReq(false);
-  if (res.status === 401 || res.status === 403) {
-    res = await doReq(true);
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      let res = await doReq(false);
+      if (res.status === 401 || res.status === 403) {
+        res = await doReq(true);
+      }
+      if (res.status < 200 || res.status >= 300) {
+        throw new Error(`Firebase ${method} ${cleanSub} failed (${res.status}): ${(res.text || '').slice(0, 120)}`);
+      }
+      const txt = res.text || '';
+      if (!txt || txt === 'null') return null;
+      try {
+        return JSON.parse(txt);
+      } catch (_) {
+        return txt;
+      }
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 2) await new Promise(r => setTimeout(r, 600));
+    }
   }
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    throw new Error(`Firebase ${method} ${cleanSub} failed (${res.status}): ${txt.slice(0, 120)}`);
-  }
-  const txt = await res.text();
-  if (!txt || txt === 'null') return null;
-  try {
-    return JSON.parse(txt);
-  } catch (_) {
-    return txt;
-  }
+  throw lastErr;
 }
 
 // ============================================================================
@@ -399,6 +451,16 @@ class EliteGrandWhatsAppBridge {
     const sessionDir = path.join(SESSIONS_ROOT, key);
     if (force && fs.existsSync(sessionDir)) {
       fs.rmSync(sessionDir, { recursive: true, force: true });
+    } else if (fs.existsSync(path.join(sessionDir, 'creds.json'))) {
+      // If a previous QR scan failed half-way (not registered), wipe stale creds so new QR pairs cleanly!
+      try {
+        const rawCreds = JSON.parse(fs.readFileSync(path.join(sessionDir, 'creds.json'), 'utf8'));
+        if (!rawCreds || (!rawCreds.registered && !rawCreds.me)) {
+          fs.rmSync(sessionDir, { recursive: true, force: true });
+        }
+      } catch (_) {
+        fs.rmSync(sessionDir, { recursive: true, force: true });
+      }
     }
     if (!fs.existsSync(sessionDir)) {
       fs.mkdirSync(sessionDir, { recursive: true });
@@ -435,6 +497,9 @@ class EliteGrandWhatsAppBridge {
       logger,
       printQRInTerminal: false,
       browser: ['Elite Grand Home Care', 'Chrome', '128.0.0'],
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: 60000,
+      keepAliveIntervalMs: 25000,
       syncFullHistory: false,
       markOnlineOnConnect: false,
       generateHighQualityLinkPreview: false,
@@ -525,6 +590,7 @@ class EliteGrandWhatsAppBridge {
       if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.statusCode || 0;
         const isLoggedOut = statusCode === DisconnectReason.loggedOut || statusCode === 401;
+        const isRestartRequired = statusCode === DisconnectReason.restartRequired || statusCode === 515;
         console.log(`[Elite-WA] ⚠️ انقطع الاتصال لـ ${sess.displayName} (${key}) | code=${statusCode}`);
 
         sess.sock = null;
@@ -539,9 +605,13 @@ class EliteGrandWhatsAppBridge {
           await this.publishBridgeMeta();
         } else {
           sess.status = 'connecting';
-          sess.lastError = `جاري إعادة الاتصال التلقائي (${statusCode || '...'})`;
+          sess.lastError = isRestartRequired
+            ? 'جاري إتمام الربط الآن...'
+            : `جاري إعادة الاتصال التلقائي (${statusCode || '...'})`;
           await this.publishBridgeMeta();
-          const delayMs = Math.min(30000, 3000 * Math.pow(1.5, Math.min(sess.reconnectAttempts, 5)));
+          const delayMs = isRestartRequired
+            ? 500
+            : Math.min(30000, 2500 * Math.pow(1.5, Math.min(sess.reconnectAttempts, 5)));
           sess.reconnectAttempts += 1;
           sess.reconnectTimer = setTimeout(() => {
             this.connectUser(key).catch(() => {});
