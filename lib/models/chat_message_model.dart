@@ -14,6 +14,10 @@ class ChatMessageModel {
   final bool isSupervisorAction; // true when General Manager (Wahdan) participates in Shimaa's chat
   final DateTime timestamp;
   final bool isRead;
+  final String? source; // 'whatsapp' | null
+  final String? waMessageId;
+  final String? waGroupJid;
+  final String? attachmentDataUrl;
 
   ChatMessageModel({
     required this.id,
@@ -31,10 +35,16 @@ class ChatMessageModel {
     this.isSupervisorAction = false,
     DateTime? timestamp,
     this.isRead = false,
+    this.source,
+    this.waMessageId,
+    this.waGroupJid,
+    this.attachmentDataUrl,
   }) : timestamp = timestamp ?? DateTime.now();
 
   bool get isGroupMessage => recipientId == 'all';
   bool get isCasesGroupMessage => recipientId == 'cases_group';
+  bool get isWhatsAppGroupMessage => recipientId.startsWith('wag_');
+  bool get isFromWhatsApp => source == 'whatsapp';
 
   String? get tagArabic {
     switch (tag) {
@@ -50,6 +60,8 @@ class ChatMessageModel {
         return '📋 ملاحظة حالة';
       case 'case_offer':
         return '📢 فرصة / حالة جديدة';
+      case 'wa_group':
+        return '💬 جروب واتساب';
       default:
         return null;
     }
@@ -71,6 +83,10 @@ class ChatMessageModel {
     bool? isSupervisorAction,
     DateTime? timestamp,
     bool? isRead,
+    String? source,
+    String? waMessageId,
+    String? waGroupJid,
+    String? attachmentDataUrl,
   }) {
     return ChatMessageModel(
       id: id ?? this.id,
@@ -88,6 +104,10 @@ class ChatMessageModel {
       isSupervisorAction: isSupervisorAction ?? this.isSupervisorAction,
       timestamp: timestamp ?? this.timestamp,
       isRead: isRead ?? this.isRead,
+      source: source ?? this.source,
+      waMessageId: waMessageId ?? this.waMessageId,
+      waGroupJid: waGroupJid ?? this.waGroupJid,
+      attachmentDataUrl: attachmentDataUrl ?? this.attachmentDataUrl,
     );
   }
 
@@ -108,6 +128,10 @@ class ChatMessageModel {
       'isSupervisorAction': isSupervisorAction,
       'timestamp': timestamp.toIso8601String(),
       'isRead': isRead,
+      if (source != null) 'source': source,
+      if (waMessageId != null) 'waMessageId': waMessageId,
+      if (waGroupJid != null) 'waGroupJid': waGroupJid,
+      if (attachmentDataUrl != null) 'attachmentDataUrl': attachmentDataUrl,
     };
   }
 
@@ -130,6 +154,10 @@ class ChatMessageModel {
           ? DateTime.tryParse(map['timestamp'].toString()) ?? DateTime.now()
           : DateTime.now(),
       isRead: map['isRead'] == true,
+      source: map['source']?.toString(),
+      waMessageId: map['waMessageId']?.toString(),
+      waGroupJid: map['waGroupJid']?.toString(),
+      attachmentDataUrl: map['attachmentDataUrl']?.toString(),
     );
   }
 }

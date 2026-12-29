@@ -56,3 +56,10 @@ build_and_deploy.bat
 current_url.txt
 github_token.txt
 .env
+
+# Standalone Elite Grand WhatsApp Bridge runtime data (never commit sessions or node_modules)
+whatsapp_bridge/node_modules/
+whatsapp_bridge/sessions/
+whatsapp_bridge/media/
+whatsapp_bridge/*.log
+whatsapp_bridge/sent_ids.json

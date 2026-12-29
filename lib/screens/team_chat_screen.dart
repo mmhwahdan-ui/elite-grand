@@ -1,11 +1,14 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../models/chat_message_model.dart';
 import '../models/user_model.dart';
 import '../models/caregiver_model.dart';
+import '../models/whatsapp_bridge_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/whatsapp_groups_dialog.dart';
 
 class TeamChatScreen extends StatefulWidget {
   final String? initialRecipientId; // null or 'all' for group, 'cases_group', or specific userId
@@ -32,9 +35,13 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
       _currentChannel = widget.initialRecipientId!;
     }
 
-    // Mark messages as read when opening
+    // Mark messages as read & refresh WhatsApp Bridge status when opening
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AppProvider>().markChatAsRead();
+      final p = context.read<AppProvider>();
+      p.markChatAsRead();
+      if (p.canAccessWhatsAppGroups) {
+        p.refreshWhatsAppBridgeState();
+      }
       _scrollToBottom();
     });
   }
@@ -101,11 +108,19 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
 
     final isWahdan = currentUser?.username == 'wahdan' || currentUser?.roleType == 'manager';
     final isShimaa = currentUser?.username == 'shimaa' || currentUser?.roleType == 'followup';
+    final canWhatsAppGroups = provider.canAccessWhatsAppGroups;
+    final waBridge = provider.whatsappBridge;
+    final linkedWaRooms = canWhatsAppGroups ? waBridge.groupRooms : const <WhatsAppGroupRoom>[];
+    final activeWaRoom = _currentChannel.startsWith('wag_')
+        ? linkedWaRooms.where((r) => r.id == _currentChannel).firstOrNull
+        : null;
+    final isWhatsAppGroupChannel = activeWaRoom != null || _currentChannel.startsWith('wag_');
 
-    final isNurseChannel = _currentChannel.startsWith('usr_cg_') ||
-        _currentChannel.startsWith('cg_') ||
-        caregivers.any((c) => c.id == _currentChannel || 'usr_cg_${c.id}' == _currentChannel) ||
-        users.any((u) => u.id == _currentChannel && u.isNurse);
+    final isNurseChannel = !isWhatsAppGroupChannel &&
+        (_currentChannel.startsWith('usr_cg_') ||
+            _currentChannel.startsWith('cg_') ||
+            caregivers.any((c) => c.id == _currentChannel || 'usr_cg_${c.id}' == _currentChannel) ||
+            users.any((u) => u.id == _currentChannel && u.isNurse));
 
     // Filter messages for current channel
     final List<ChatMessageModel> messages;
@@ -113,6 +128,8 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
       messages = provider.groupChatMessages;
     } else if (_currentChannel == 'cases_group') {
       messages = provider.casesGroupMessages;
+    } else if (isWhatsAppGroupChannel) {
+      messages = provider.getWhatsAppGroupMessages(_currentChannel);
     } else if (isNurseChannel) {
       messages = provider.getNurseDirectMessages(_currentChannel);
     } else {
@@ -122,7 +139,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
     // Direct chat target user
     UserModel? otherUser;
     CaregiverModel? otherCaregiver;
-    if (_currentChannel != 'all' && _currentChannel != 'cases_group') {
+    if (_currentChannel != 'all' && _currentChannel != 'cases_group' && !isWhatsAppGroupChannel) {
       try {
         otherUser = users.firstWhere((u) => u.id == _currentChannel || u.username == _currentChannel);
       } catch (_) {}
@@ -131,7 +148,7 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
       } catch (_) {}
     }
 
-    final targetDisplayName = otherCaregiver?.name ?? otherUser?.displayName ?? _currentChannelName;
+    final targetDisplayName = activeWaRoom?.name ?? otherCaregiver?.name ?? otherUser?.displayName ?? _currentChannelName;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -164,9 +181,11 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                         ? 'شات الفريق الداخلي (إيليت جراند)'
                         : (_currentChannel == 'cases_group'
                             ? '📢 جروب عرض الحالات والفرص (التمريض)'
-                            : (isWahdan && isNurseChannel
-                                ? 'إشراف المدير العام: محادثة شيماء مع $targetDisplayName'
-                                : 'محادثة خاصة: $targetDisplayName')),
+                            : (isWhatsAppGroupChannel
+                                ? '💬 جروب واتساب: $targetDisplayName'
+                                : (isWahdan && isNurseChannel
+                                    ? 'إشراف المدير العام: محادثة شيماء مع $targetDisplayName'
+                                    : 'محادثة خاصة: $targetDisplayName'))),
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                   ),
                   Row(
@@ -175,7 +194,9 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                         width: 7,
                         height: 7,
                         decoration: BoxDecoration(
-                          color: (isWahdan && isNurseChannel) ? Colors.amber : AppTheme.accentBright,
+                          color: isWhatsAppGroupChannel
+                              ? const Color(0xFF4ADE80)
+                              : ((isWahdan && isNurseChannel) ? Colors.amber : AppTheme.accentBright),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -185,9 +206,11 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                             ? 'أفراد الشركة (وهدان، شيماء، زيزو)'
                             : (_currentChannel == 'cases_group'
                                 ? 'معروض لجميع طاقم ومقدمي الرعاية والتمريض'
-                                : (isWahdan && isNurseChannel
-                                    ? '👑 لك الحق الكامل في الاطلاع والكتابة في المحادثة'
-                                    : (otherUser?.roleTitle ?? otherCaregiver?.shiftPreferenceArabic ?? 'محادثة خاصة ومباشرة'))),
+                                : (isWhatsAppGroupChannel
+                                    ? 'مزامنة فورية مع جروب الواتساب المشترك (وهدان • شيماء • زيزو)'
+                                    : (isWahdan && isNurseChannel
+                                        ? '👑 لك الحق الكامل في الاطلاع والكتابة في المحادثة'
+                                        : (otherUser?.roleTitle ?? otherCaregiver?.shiftPreferenceArabic ?? 'محادثة خاصة ومباشرة')))),
                         style: TextStyle(
                           fontSize: 10,
                           color: (isWahdan && isNurseChannel) ? Colors.amber.shade200 : const Color(0xFFE2E8F0),
@@ -202,6 +225,49 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
             ],
           ),
           actions: [
+            if (canWhatsAppGroups)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => WhatsAppGroupsDialog(
+                        onOpenGroupChat: (roomId) {
+                          final r = provider.whatsappBridge.groupRooms
+                              .where((x) => x.id == roomId)
+                              .firstOrNull;
+                          setState(() {
+                            _currentChannel = roomId;
+                            _currentChannelName = r?.name ?? 'جروب واتساب';
+                          });
+                          Future.delayed(const Duration(milliseconds: 100), _scrollToBottom);
+                        },
+                      ),
+                    );
+                  },
+                  icon: Icon(
+                    Icons.groups_2_rounded,
+                    size: 16,
+                    color: waBridge.isBridgeOnline ? const Color(0xFF4ADE80) : Colors.amber.shade200,
+                  ),
+                  label: Text(
+                    'ربط جروبات واتساب${linkedWaRooms.isNotEmpty ? " (${linkedWaRooms.length})" : ""}',
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF075E54),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(
+                        color: waBridge.isBridgeOnline ? const Color(0xFF4ADE80) : Colors.white38,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             // Switch channel popup menu
             PopupMenuButton<String>(
               icon: const Icon(Icons.swap_horiz, color: Colors.white),
@@ -216,12 +282,39 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                   } else {
                     final targetU = users.where((u) => u.id == val || u.username == val).firstOrNull;
                     final targetC = caregivers.where((c) => c.id == val || 'usr_cg_${c.id}' == val).firstOrNull;
-                    _currentChannelName = targetC?.name ?? targetU?.displayName ?? val;
+                    final targetWa = linkedWaRooms.where((r) => r.id == val).firstOrNull;
+                    _currentChannelName = targetWa?.name ?? targetC?.name ?? targetU?.displayName ?? val;
                   }
                 });
                 Future.delayed(const Duration(milliseconds: 100), _scrollToBottom);
               },
               itemBuilder: (ctx) => [
+                if (linkedWaRooms.isNotEmpty) ...[
+                  const PopupMenuItem(
+                    enabled: false,
+                    child: Text('🟢 --- جروبات واتساب المشتركة ---', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF075E54), fontWeight: FontWeight.bold)),
+                  ),
+                  ...linkedWaRooms.map((r) {
+                    final isSelected = _currentChannel == r.id;
+                    return PopupMenuItem(
+                      value: r.id,
+                      child: Row(
+                        children: [
+                          Icon(Icons.groups_2_rounded, color: isSelected ? const Color(0xFF075E54) : const Color(0xFF10B981), size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '💬 ${r.name}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  const PopupMenuDivider(),
+                ],
                 PopupMenuItem(
                   value: 'all',
                   child: Row(
@@ -330,6 +423,28 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                     ),
                     const SizedBox(width: 8),
 
+                    // Linked Shared WhatsApp Groups (Wahdan, Shimaa, Zezo ONLY)
+                    ...linkedWaRooms.map((room) {
+                      final isSelected = _currentChannel == room.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: _buildChannelTab(
+                          id: room.id,
+                          label: '💬 ${room.name}',
+                          subtitle: room.twoWaySync ? 'جروب واتساب • مزامنة حية' : 'جروب واتساب (إرسال فقط)',
+                          isSelected: isSelected,
+                          color: const Color(0xFF075E54),
+                          onTap: () {
+                            setState(() {
+                              _currentChannel = room.id;
+                              _currentChannelName = room.name;
+                            });
+                            Future.delayed(const Duration(milliseconds: 100), _scrollToBottom);
+                          },
+                        ),
+                      );
+                    }),
+
                     // Cases Group Chat Tab
                     _buildChannelTab(
                       id: 'cases_group',
@@ -400,6 +515,25 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
               ),
             ),
             const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+            // Linked WhatsApp Group Banner
+            if (isWhatsAppGroupChannel && activeWaRoom != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                color: const Color(0xFFECFDF5),
+                child: Row(
+                  children: [
+                    const Icon(Icons.groups_2_rounded, color: Color(0xFF075E54), size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '🟢 جروب واتساب مشترك مربوط: «${activeWaRoom.name}» — أي رسالة تكتبها هنا بتتبعت فوراً على الجروب في واتساب، والردود تنزل هنا تلقائياً (وهدان • شيماء • زيزو فقط).',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
             // Manager Supervisory Banner (Shown only to Wahdan when viewing Shimaa's chat with a nurse)
             if (isWahdan && isNurseChannel)
@@ -582,13 +716,15 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
                             textInputAction: TextInputAction.send,
                             onSubmitted: (_) => _handleSendMessage(),
                             decoration: InputDecoration(
-                              hintText: isWahdan && isNurseChannel
-                                  ? 'اكتب رداً أو توجيهاً بصفتك: أ/ وهدان (المدير العام) 🛡️...'
-                                  : (_currentChannel == 'all'
-                                      ? 'اكتب رسالة لجميع أفراد الشركة...'
-                                      : (_currentChannel == 'cases_group'
-                                          ? 'اكتب إعلاناً في جروب الحالات والفرص...'
-                                          : 'اكتب رسالة خاصة إلى $targetDisplayName...')),
+                              hintText: isWhatsAppGroupChannel
+                                  ? 'اكتب رسالة لتُرسل مباشرةً إلى جروب واتساب «$targetDisplayName»...'
+                                  : (isWahdan && isNurseChannel
+                                      ? 'اكتب رداً أو توجيهاً بصفتك: أ/ وهدان (المدير العام) 🛡️...'
+                                      : (_currentChannel == 'all'
+                                          ? 'اكتب رسالة لجميع أفراد الشركة...'
+                                          : (_currentChannel == 'cases_group'
+                                              ? 'اكتب إعلاناً في جروب الحالات والفرص...'
+                                              : 'اكتب رسالة خاصة إلى $targetDisplayName...'))),
                               hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(20),
@@ -903,6 +1039,31 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
               ),
             ],
 
+            // Inline image preview when synced from WhatsApp
+            if (msg.attachmentDataUrl != null && msg.attachmentDataUrl!.contains(',')) ...[
+              Builder(
+                builder: (_) {
+                  try {
+                    final bytes = base64Decode(msg.attachmentDataUrl!.split(',').last);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.memory(
+                          bytes,
+                          fit: BoxFit.cover,
+                          width: 240,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    );
+                  } catch (_) {
+                    return const SizedBox.shrink();
+                  }
+                },
+              ),
+            ],
+
             // Message Content Text
             SelectableText(
               msg.text,
@@ -922,6 +1083,25 @@ class _TeamChatScreenState extends State<TeamChatScreen> {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (msg.isFromWhatsApp) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isMe ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'واتساب',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w900,
+                        color: isMe ? Colors.white : const Color(0xFF166534),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 Text(
                   formattedTime,
                   style: TextStyle(

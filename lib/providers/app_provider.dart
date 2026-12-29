@@ -21,6 +21,7 @@ import '../models/management_instruction_model.dart';
 import '../models/settlement_report_model.dart';
 import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
+import '../models/whatsapp_bridge_model.dart';
 import '../services/storage_service.dart';
 import '../services/cloud_sync_service.dart';
 
@@ -77,6 +78,15 @@ class AppProvider extends ChangeNotifier {
 
   List<LeakageAlertModel> _leakageAlerts = [];
   final Set<String> _knownLeakageAlertIds = {};
+
+  WhatsAppBridgeState _whatsappBridge = WhatsAppBridgeState.empty();
+  WhatsAppBridgeState get whatsappBridge => _whatsappBridge;
+
+  /// حصرياً للإدارة الثلاثة فقط (أ/ وهدان، أ/ شيماء، أ/ زيزو) — منفصل تماماً عن التمريض أو أي شركة أخرى
+  bool get canAccessWhatsAppGroups {
+    final u = _currentUser?.username.toLowerCase().trim() ?? '';
+    return u == 'wahdan' || u == 'shimaa' || u == 'zezo';
+  }
 
   bool _isLoading = false;
   String? _statusMessage;
@@ -4600,6 +4610,9 @@ class AppProvider extends ChangeNotifier {
           _managementInstructions = result.managementInstructions!;
           await storageService.saveManagementInstructions(_managementInstructions);
         }
+        if (result.whatsappBridge != null) {
+          _whatsappBridge = WhatsAppBridgeState.fromMap(result.whatsappBridge);
+        }
         if (result.chatMessages != null && result.chatMessages!.isNotEmpty) {
           final incoming = result.chatMessages!;
           bool hasNewIncomingChatMessage = false;
@@ -4615,6 +4628,7 @@ class AppProvider extends ChangeNotifier {
                   msg.recipientId == _currentUser?.username ||
                   (msg.threadId != null && _currentUser != null && msg.threadId == 'thread_${_currentUser!.id}') ||
                   (_currentUser?.roleType != 'nurse' && msg.recipientId == 'all') ||
+                  (canAccessWhatsAppGroups && msg.isWhatsAppGroupMessage) ||
                   (_currentUser?.roleType == 'nurse' && msg.recipientId == 'cases_group');
 
               if (isFromOtherUser && isForMe) {
@@ -4872,6 +4886,9 @@ class AppProvider extends ChangeNotifier {
       if (result.notifications != null) _notifications = result.notifications!;
       if (result.managementInstructions != null) _managementInstructions = result.managementInstructions!;
       if (result.establishmentDebt != null) _establishmentDebt = result.establishmentDebt!;
+      if (result.whatsappBridge != null) {
+        _whatsappBridge = WhatsAppBridgeState.fromMap(result.whatsappBridge);
+      }
 
       await Future.wait([
         storageService.saveDeletedIds(_deletedIds),
@@ -6681,6 +6698,170 @@ class AppProvider extends ChangeNotifier {
     return _chatMessages.where((m) => m.isGroupMessage).toList();
   }
 
+  /// جلب رسائل جروب واتساب مربوط معين (لـ وهدان وشيماء وزيزو فقط)
+  List<ChatMessageModel> getWhatsAppGroupMessages(String roomId) {
+    if (!canAccessWhatsAppGroups) return const [];
+    return _chatMessages.where((m) => m.recipientId == roomId).toList();
+  }
+
+  // =========================================================================
+  // --- إدارة جسر جروبات واتساب المستقل (وهدان • شيماء • زيزو فقط) ---
+  // =========================================================================
+
+  Future<void> refreshWhatsAppBridgeState() async {
+    if (!canAccessWhatsAppGroups) return;
+    final raw = await cloudSyncService.fetchWhatsAppBridgeState();
+    if (raw != null) {
+      _whatsappBridge = WhatsAppBridgeState.fromMap(raw);
+      notifyListeners();
+    }
+  }
+
+  Future<bool> connectWhatsAppSession(String username, {bool forceReconnect = false}) async {
+    if (!canAccessWhatsAppGroups) return false;
+    final cleanUser = username.toLowerCase().trim();
+    if (cleanUser != 'wahdan' && cleanUser != 'shimaa' && cleanUser != 'zezo') return false;
+    final ok = await cloudSyncService.sendWhatsAppBridgeCommand({
+      'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+      'action': forceReconnect ? 'reconnect' : 'connect',
+      'userId': cleanUser,
+      'requestedBy': _currentUser?.username ?? cleanUser,
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (ok) {
+      Future.delayed(const Duration(seconds: 2), refreshWhatsAppBridgeState);
+    }
+    return ok;
+  }
+
+  Future<bool> disconnectWhatsAppSession(String username) async {
+    if (!canAccessWhatsAppGroups) return false;
+    final cleanUser = username.toLowerCase().trim();
+    if (cleanUser != 'wahdan' && cleanUser != 'shimaa' && cleanUser != 'zezo') return false;
+    final ok = await cloudSyncService.sendWhatsAppBridgeCommand({
+      'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+      'action': 'disconnect',
+      'userId': cleanUser,
+      'requestedBy': _currentUser?.username ?? cleanUser,
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (ok) {
+      Future.delayed(const Duration(seconds: 2), refreshWhatsAppBridgeState);
+    }
+    return ok;
+  }
+
+  Future<bool> fetchWhatsAppGroups({String? preferredUsername}) async {
+    if (!canAccessWhatsAppGroups) return false;
+    final ok = await cloudSyncService.sendWhatsAppBridgeCommand({
+      'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+      'action': 'fetch_groups',
+      'userId': preferredUsername ?? _currentUser?.username ?? 'wahdan',
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+    if (ok) {
+      Future.delayed(const Duration(seconds: 3), refreshWhatsAppBridgeState);
+    }
+    return ok;
+  }
+
+  Future<bool> addWhatsAppGroupRoom({
+    required String groupJid,
+    required String name,
+    bool twoWaySync = true,
+  }) async {
+    if (!canAccessWhatsAppGroups) return false;
+    final cleanJid = groupJid.trim();
+    final cleanName = name.trim();
+    if (cleanJid.isEmpty || cleanName.isEmpty) return false;
+
+    final existing = List<WhatsAppGroupRoom>.from(_whatsappBridge.groupRooms);
+    final idx = existing.indexWhere((r) => r.groupJid == cleanJid);
+    if (idx != -1) {
+      existing[idx] = existing[idx].copyWith(name: cleanName, twoWaySync: twoWaySync);
+    } else {
+      existing.add(
+        WhatsAppGroupRoom(
+          id: 'wag_${_uuid.v4().substring(0, 8)}',
+          name: cleanName,
+          groupJid: cleanJid,
+          twoWaySync: twoWaySync,
+          addedBy: _currentUser?.displayName ?? _currentUser?.username ?? 'الإدارة',
+          createdAt: DateTime.now().toIso8601String(),
+        ),
+      );
+    }
+
+    final ok = await cloudSyncService.saveWhatsAppGroupRooms(
+      existing.map((r) => r.toMap()).toList(),
+    );
+    if (ok) {
+      _whatsappBridge = WhatsAppBridgeState(
+        bridgeHeartbeatAt: _whatsappBridge.bridgeHeartbeatAt,
+        whitelistOnly: _whatsappBridge.whitelistOnly,
+        sessions: _whatsappBridge.sessions,
+        availableGroups: _whatsappBridge.availableGroups,
+        groupRooms: existing,
+      );
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  Future<bool> updateWhatsAppGroupRoom(WhatsAppGroupRoom updated) async {
+    if (!canAccessWhatsAppGroups) return false;
+    final existing = List<WhatsAppGroupRoom>.from(_whatsappBridge.groupRooms);
+    final idx = existing.indexWhere((r) => r.id == updated.id);
+    if (idx == -1) return false;
+    existing[idx] = updated;
+
+    final ok = await cloudSyncService.saveWhatsAppGroupRooms(
+      existing.map((r) => r.toMap()).toList(),
+    );
+    if (ok) {
+      _whatsappBridge = WhatsAppBridgeState(
+        bridgeHeartbeatAt: _whatsappBridge.bridgeHeartbeatAt,
+        whitelistOnly: _whatsappBridge.whitelistOnly,
+        sessions: _whatsappBridge.sessions,
+        availableGroups: _whatsappBridge.availableGroups,
+        groupRooms: existing,
+      );
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  Future<bool> removeWhatsAppGroupRoom(String roomId) async {
+    if (!canAccessWhatsAppGroups) return false;
+    final existing = _whatsappBridge.groupRooms.where((r) => r.id != roomId).toList();
+    final ok = await cloudSyncService.saveWhatsAppGroupRooms(
+      existing.map((r) => r.toMap()).toList(),
+    );
+    if (ok) {
+      _whatsappBridge = WhatsAppBridgeState(
+        bridgeHeartbeatAt: _whatsappBridge.bridgeHeartbeatAt,
+        whitelistOnly: _whatsappBridge.whitelistOnly,
+        sessions: _whatsappBridge.sessions,
+        availableGroups: _whatsappBridge.availableGroups,
+        groupRooms: existing,
+      );
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  Future<bool> testWhatsAppGroupRoom(WhatsAppGroupRoom room) async {
+    if (!canAccessWhatsAppGroups) return false;
+    return cloudSyncService.sendWhatsAppBridgeCommand({
+      'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+      'action': 'test_group',
+      'groupJid': room.groupJid,
+      'roomName': room.name,
+      'userId': _currentUser?.username ?? 'wahdan',
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
   /// جلب رسائل جروب عرض الحالات والفرص الجديدة
   List<ChatMessageModel> get casesGroupMessages {
     return _chatMessages.where((m) => m.isCasesGroupMessage).toList();
@@ -6827,6 +7008,27 @@ class AppProvider extends ChangeNotifier {
     await storageService.saveChatMessages(_chatMessages);
     notifyListeners();
 
+    // If sending into a linked WhatsApp group room, also dispatch immediately to WhatsApp Bridge!
+    if (canAccessWhatsAppGroups && recipientId.startsWith('wag_')) {
+      final matchedRoom = _whatsappBridge.groupRooms
+          .where((r) => r.id == recipientId)
+          .firstOrNull;
+      if (matchedRoom != null && matchedRoom.groupJid.isNotEmpty) {
+        cloudSyncService.sendWhatsAppBridgeCommand({
+          'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+          'action': 'send_group_message',
+          'groupJid': matchedRoom.groupJid,
+          'roomId': matchedRoom.id,
+          'roomName': matchedRoom.name,
+          'chatMsgId': newMsg.id,
+          'text': cleanText,
+          'senderUsername': _currentUser?.username ?? '',
+          'senderDisplayName': _currentUser?.displayName ?? 'الإدارة',
+          'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+    }
+
     // Push to cloud instantly
     cloudSyncService.pushData(
       clients: _clients,
@@ -6841,8 +7043,11 @@ class AppProvider extends ChangeNotifier {
       chatMessages: _chatMessages,
       caseOffers: _caseOffers,
       notifications: _notifications,
+      managementInstructions: _managementInstructions,
+      leakageAlerts: _leakageAlerts,
       deletedIds: _deletedIds,
       openingBalances: _openingBalances,
+      establishmentDebt: _establishmentDebt,
     );
   }
 

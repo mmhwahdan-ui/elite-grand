@@ -50,6 +50,7 @@ class SyncResult {
   final List<String>? deletedIds;
   final Map<String, double>? openingBalances;
   final EstablishmentDebtLedger? establishmentDebt;
+  final Map<String, dynamic>? whatsappBridge;
 
   SyncResult({
     required this.success,
@@ -73,6 +74,7 @@ class SyncResult {
     this.deletedIds,
     this.openingBalances,
     this.establishmentDebt,
+    this.whatsappBridge,
   });
 }
 
@@ -333,6 +335,7 @@ class CloudSyncService {
       bool remoteFetchOk = false;
       Map<String, double>? effectiveOpeningBalances = openingBalances;
       EstablishmentDebtLedger? effectiveEstDebt = establishmentDebt;
+      Map<String, dynamic>? preservedWhatsAppBridge;
       try {
         final checkRes = await _authedGet(endpoint, timeout: const Duration(seconds: 12));
         if (checkRes.statusCode == 401 || checkRes.statusCode == 403) {
@@ -348,6 +351,10 @@ class CloudSyncService {
         }
         if (remoteFetchOk && checkRes.body.isNotEmpty && checkRes.body != 'null') {
           final Map<String, dynamic> remote = jsonDecode(utf8.decode(checkRes.bodyBytes));
+          // Always preserve live WhatsApp bridge node untouched by regular financial/ops PUTs!
+          if (remote['whatsappBridge'] is Map) {
+            preservedWhatsAppBridge = Map<String, dynamic>.from(remote['whatsappBridge'] as Map);
+          }
           // Protect non-zero remote openingBalances from being overwritten by an uninitialized/zero local device
           if (!isFinancialReset && remote['openingBalances'] is Map) {
             final rob = remote['openingBalances'] as Map;
@@ -598,6 +605,7 @@ class CloudSyncService {
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
         'leakageAlerts': mergedLeakageAlerts.take(80).map((a) => a.toJson()).toList(),
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
+        if (preservedWhatsAppBridge != null) 'whatsappBridge': preservedWhatsAppBridge,
       };
 
       final response = await _authedPut(
@@ -821,6 +829,11 @@ class CloudSyncService {
           );
         }
 
+        Map<String, dynamic>? remoteWhatsAppBridge;
+        if (data['whatsappBridge'] is Map) {
+          remoteWhatsAppBridge = Map<String, dynamic>.from(data['whatsappBridge'] as Map);
+        }
+
         status = SyncStatus.success;
         isPermissionError = false;
         lastErrorMessage = null;
@@ -848,6 +861,7 @@ class CloudSyncService {
           deletedIds: remoteDeletedIds,
           openingBalances: remoteOpeningBalances,
           establishmentDebt: remoteEstablishmentDebt,
+          whatsappBridge: remoteWhatsAppBridge,
         );
       } else {
         status = SyncStatus.error;
@@ -868,6 +882,90 @@ class CloudSyncService {
         success: false,
         message: 'وضع عدم الاتصال: $e',
       );
+    }
+  }
+
+  // =========================================================================
+  // Surgical WhatsApp Groups Bridge Sub-Node Helpers (elite_grand/whatsappBridge)
+  // Fast, isolated, never overwrites financial or case data!
+  // =========================================================================
+
+  String get _firebaseRootBase {
+    final ep = effectiveEndpoint;
+    if (ep.contains('firebaseio.com')) {
+      return ep.endsWith('.json') ? ep.substring(0, ep.length - 5) : ep;
+    }
+    return defaultFirebaseEndpoint.substring(0, defaultFirebaseEndpoint.length - 5);
+  }
+
+  Future<Map<String, dynamic>?> fetchWhatsAppBridgeState() async {
+    try {
+      final url = '$_firebaseRootBase/whatsappBridge.json';
+      final res = await _authedGet(url, timeout: const Duration(seconds: 8));
+      if (res.statusCode >= 200 && res.statusCode < 300 && res.body.isNotEmpty && res.body != 'null') {
+        final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<bool> sendWhatsAppBridgeCommand(Map<String, dynamic> command) async {
+    try {
+      final cmdsUrl = '$_firebaseRootBase/whatsappBridge/commands.json';
+      final existingRes = await _authedGet(cmdsUrl, timeout: const Duration(seconds: 8));
+      final List<Map<String, dynamic>> list = [];
+      final cutoff = DateTime.now().millisecondsSinceEpoch - 15 * 60 * 1000;
+      if (existingRes.statusCode >= 200 &&
+          existingRes.statusCode < 300 &&
+          existingRes.body.isNotEmpty &&
+          existingRes.body != 'null') {
+        final decoded = jsonDecode(utf8.decode(existingRes.bodyBytes));
+        final iter = decoded is List ? decoded : (decoded is Map ? decoded.values.toList() : const []);
+        for (final item in iter) {
+          if (item is Map) {
+            final m = Map<String, dynamic>.from(item);
+            if (((m['createdAtMs'] as num?)?.toInt() ?? 0) >= cutoff) {
+              list.add(m);
+            }
+          }
+        }
+      }
+      list.add(command);
+      final trimmed = list.length > 25 ? list.sublist(list.length - 25) : list;
+      final putRes = await _authedPut(
+        cmdsUrl,
+        utf8.encode(jsonEncode(trimmed)),
+        timeout: const Duration(seconds: 10),
+      );
+      return putRes.statusCode >= 200 && putRes.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> saveWhatsAppGroupRooms(List<Map<String, dynamic>> rooms) async {
+    try {
+      final roomsUrl = '$_firebaseRootBase/whatsappBridge/groupRooms.json';
+      final putRes = await _authedPut(
+        roomsUrl,
+        utf8.encode(jsonEncode(rooms)),
+        timeout: const Duration(seconds: 10),
+      );
+      if (putRes.statusCode >= 200 && putRes.statusCode < 300) {
+        final tsUrl = '$_firebaseRootBase/whatsappBridge/groupRoomsUpdatedAt.json';
+        await _authedPut(
+          tsUrl,
+          utf8.encode(DateTime.now().millisecondsSinceEpoch.toString()),
+          timeout: const Duration(seconds: 6),
+        );
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
     }
   }
 }

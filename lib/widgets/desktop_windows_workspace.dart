@@ -30,6 +30,7 @@ import 'leakage_radar_dialog.dart';
 import 'manual_adjust_caregiver_balance_dialog.dart';
 import 'quick_excel_transaction_dialog.dart';
 import 'treasury_movements_dialog.dart';
+import 'whatsapp_groups_dialog.dart';
 
 /// وحدة تحكم تتيح للشريط الجانبي في HomeScreen فتح أي قسم كشباك يملأ الشاشة بالكامل
 class DesktopWindowsController extends ChangeNotifier {
@@ -540,6 +541,20 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                       _buildModuleTile(Icons.badge_outlined, 'سجل الكوادر ومقدمي الخدمة', const Color(0xFF0284C7), () => _openWindow('caregivers_dir')),
                       _buildModuleTile(Icons.campaign_rounded, 'جروب الفرص الجديدة', const Color(0xFF7C3AED), () => _openWindow('case_offers')),
                       _buildModuleTile(Icons.forum_rounded, 'غرفة محادثة الإدارة', const Color(0xFF0D9488), () => _openWindow('team_chat')),
+                      if (provider.canAccessWhatsAppGroups)
+                        _buildModuleTile(
+                          Icons.groups_2_rounded,
+                          'ربط جروبات واتساب${provider.whatsappBridge.groupRooms.isNotEmpty ? " (${provider.whatsappBridge.groupRooms.length})" : ""}',
+                          const Color(0xFF075E54),
+                          () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => WhatsAppGroupsDialog(
+                                onOpenGroupChat: (_) => _openWindow('team_chat'),
+                              ),
+                            );
+                          },
+                        ),
                       _buildModuleTile(Icons.trending_up_rounded, 'الإيرادات والتحصيلات', const Color(0xFF059669), () => _openWindow('revenues')),
                       _buildModuleTile(Icons.receipt_long_rounded, 'المصروفات والسلفيات', const Color(0xFFB91C1C), () => _openWindow('expenses')),
                       _buildModuleTile(Icons.analytics_rounded, 'التقارير المالية والأرباح', const Color(0xFF1E3A8A), () => _openWindow('reports')),
