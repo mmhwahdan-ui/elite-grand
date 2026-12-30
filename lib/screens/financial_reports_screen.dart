@@ -1085,7 +1085,7 @@ class FinancialReportsScreen extends StatelessWidget {
             '− صافي الرصيد الافتتاحي المحجوز بالبنك:',
             '- ${money.format(cashReserve)} ج.م',
             const Color(0xFFB91C1C),
-            sub: 'إجمالي الرصيد الافتتاحي 36,000 ج − المتبقي من قرض رأس المال (${money.format(capitalLoan)} ج يُسدد 1,000 ج/شهر)',
+            sub: 'إجمالي الاحتياطي ${money.format(provider.effectiveMandatoryReserve)} ج − قروض الشركاء المعلقة (${money.format(capitalLoan)} ج)',
           ),
           const Divider(height: 14, thickness: 1.5),
           Container(

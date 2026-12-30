@@ -15,6 +15,7 @@ import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
 import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
+import '../models/financial_settings_model.dart';
 
 class StorageService {
   static const String _keyUsers = 'eg_users_data';
@@ -45,6 +46,7 @@ class StorageService {
   static const String _keyFontScale = 'eg_font_scale_pref';
   static const String _keyLastRemoteTs = 'eg_last_remote_ts';
   static const String _keyEstablishmentDebt = 'eg_establishment_debt_data';
+  static const String _keyFinancialSettings = 'eg_financial_settings_data';
 
   final SharedPreferences prefs;
 
@@ -321,7 +323,7 @@ class StorageService {
   }
 
   Future<void> saveNotifications(List<AppNotificationModel> list) async {
-    final data = list.take(150).map((n) => n.toMap()).toList();
+    final data = list.take(250).map((n) => n.toMap()).toList();
     await prefs.setString(_keyNotifications, jsonEncode(data));
   }
 
@@ -528,5 +530,23 @@ class StorageService {
 
   Future<void> saveEstablishmentDebt(EstablishmentDebtLedger ledger) async {
     await prefs.setString(_keyEstablishmentDebt, jsonEncode(ledger.toMap()));
+  }
+
+  // Financial Rules & Partner Settings (إعدادات القواعد المالية وتوزيع الأرباح القابلة للتعديل)
+  FinancialSettingsModel loadFinancialSettings() {
+    final jsonStr = prefs.getString(_keyFinancialSettings);
+    if (jsonStr == null || jsonStr.isEmpty) {
+      return FinancialSettingsModel.defaults();
+    }
+    try {
+      final Map decoded = jsonDecode(jsonStr);
+      return FinancialSettingsModel.fromMap(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return FinancialSettingsModel.defaults();
+    }
+  }
+
+  Future<void> saveFinancialSettings(FinancialSettingsModel settings) async {
+    await prefs.setString(_keyFinancialSettings, jsonEncode(settings.toMap()));
   }
 }

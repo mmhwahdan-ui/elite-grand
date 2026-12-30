@@ -11,9 +11,9 @@ class PeriodFinancialSummary {
   final int shiftsCount; // عدد الورديات وأيام الخدمة المسجلة
   final int activeClientsCount; // عدد الحالات المخدومة
   final int? daysRemainingUntil23; // للأشهر: الأيام المتبقية حتى يوم 23
-  final double wahdanShare; // حصة وهدان 40%
-  final double shimaaShare; // حصة شيماء 40% مع ضمان 6000 ج
-  final double zezoShare; // حصة زيزو 20%
+  final double wahdanShare; // حصة وهدان
+  final double shimaaShare; // حصة شيماء
+  final double zezoShare; // حصة زيزو
 
   PeriodFinancialSummary({
     required this.periodType,
@@ -32,7 +32,7 @@ class PeriodFinancialSummary {
     double? shimaaShare,
     double? zezoShare,
   })  : wahdanShare = wahdanShare ?? (netProfit > 0 ? netProfit * 0.40 : 0.0),
-        shimaaShare = shimaaShare ?? (netProfit > 0 ? (netProfit * 0.40 < 6000 ? 6000 : netProfit * 0.40) : 0.0),
+        shimaaShare = shimaaShare ?? (netProfit > 0 ? netProfit * 0.40 : 0.0),
         zezoShare = zezoShare ?? (netProfit > 0 ? netProfit * 0.20 : 0.0);
 
   bool get isProfitable => netProfit >= 0;

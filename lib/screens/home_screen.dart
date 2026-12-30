@@ -33,6 +33,7 @@ import '../widgets/leakage_radar_test_dialog.dart';
 import '../widgets/live_presence_dialog.dart';
 import '../widgets/desktop_windows_workspace.dart';
 import '../widgets/daily_summary_dialog.dart';
+import '../widgets/financial_control_panel_dialog.dart';
 import '../services/pwa_install_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -262,6 +263,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
+            ],
+
+            // Financial Rules & Partner Loans Control Panel (Wahdan & Zezo ONLY!)
+            if (provider.canManageFinancialRules) ...[
+              Tooltip(
+                message: 'لوحة ضبط القواعد المالية، قروض وأقساط الشركاء، وتصفير الأرصدة (وهدان + زيزو)',
+                child: InkWell(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const FinancialControlPanelDialog(),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F766E).withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFF5EEAD4), width: 1.3),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.tune_rounded, size: 15, color: Color(0xFF5EEAD4)),
+                        if (!isMobile) ...[
+                          const SizedBox(width: 5),
+                          const Text(
+                            '⚙️ القواعد المالية',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: isMobile ? 4 : 6),
             ],
 
             // Exclusive Daily Summary & Audit Undo Button (Wahdan / Manager ONLY!)
@@ -1613,7 +1653,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hasPending) return 'معلق للمزامنة';
     switch (status) {
       case SyncStatus.success:
-        return 'سحابي متصل • v69';
+        return 'سحابي متصل • v70';
       case SyncStatus.syncing:
         return 'جاري المزامنة...';
       case SyncStatus.error:
@@ -1622,7 +1662,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return 'غير متصل (أوفلاين)';
       case SyncStatus.idle:
       default:
-        return 'سحابي متصل • v69';
+        return 'سحابي متصل • v70';
     }
   }
 

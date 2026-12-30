@@ -32,6 +32,7 @@ import 'quick_excel_transaction_dialog.dart';
 import 'treasury_movements_dialog.dart';
 import 'whatsapp_groups_dialog.dart';
 import 'daily_summary_dialog.dart';
+import 'financial_control_panel_dialog.dart';
 import 'searchable_entity_picker.dart';
 
 /// وحدة تحكم تتيح للشريط الجانبي في HomeScreen فتح أي قسم كشباك يملأ الشاشة بالكامل
@@ -543,6 +544,18 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                       _buildModuleTile(Icons.badge_outlined, 'سجل الكوادر ومقدمي الخدمة', const Color(0xFF0284C7), () => _openWindow('caregivers_dir')),
                       _buildModuleTile(Icons.campaign_rounded, 'جروب الفرص الجديدة', const Color(0xFF7C3AED), () => _openWindow('case_offers')),
                       _buildModuleTile(Icons.forum_rounded, 'غرفة محادثة الإدارة', const Color(0xFF0D9488), () => _openWindow('team_chat')),
+                      if (provider.canManageFinancialRules)
+                        _buildModuleTile(
+                          Icons.tune_rounded,
+                          '⚙️ ضبط القواعد المالية والأقساط',
+                          const Color(0xFF0F766E),
+                          () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => const FinancialControlPanelDialog(),
+                            );
+                          },
+                        ),
                       if (provider.isManager)
                         _buildModuleTile(
                           Icons.fact_check_rounded,

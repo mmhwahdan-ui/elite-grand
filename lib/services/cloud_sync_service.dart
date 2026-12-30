@@ -19,6 +19,7 @@ import '../models/case_offer_model.dart';
 import '../models/management_instruction_model.dart';
 import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
+import '../models/financial_settings_model.dart';
 
 enum SyncStatus {
   idle,
@@ -50,6 +51,7 @@ class SyncResult {
   final List<String>? deletedIds;
   final Map<String, double>? openingBalances;
   final EstablishmentDebtLedger? establishmentDebt;
+  final FinancialSettingsModel? financialSettings;
   final Map<String, dynamic>? whatsappBridge;
 
   SyncResult({
@@ -74,6 +76,7 @@ class SyncResult {
     this.deletedIds,
     this.openingBalances,
     this.establishmentDebt,
+    this.financialSettings,
     this.whatsappBridge,
   });
 }
@@ -305,6 +308,7 @@ class CloudSyncService {
     List<String> deletedIds = const [],
     Map<String, double>? openingBalances,
     EstablishmentDebtLedger? establishmentDebt,
+    FinancialSettingsModel? financialSettings,
     bool isFinancialReset = false,
     bool resetServiceDays = false,
   }) async {
@@ -335,6 +339,7 @@ class CloudSyncService {
       bool remoteFetchOk = false;
       Map<String, double>? effectiveOpeningBalances = openingBalances;
       EstablishmentDebtLedger? effectiveEstDebt = establishmentDebt;
+      FinancialSettingsModel? effectiveFinSettings = financialSettings;
       Map<String, dynamic>? preservedWhatsAppBridge;
       try {
         final checkRes = await _authedGet(endpoint, timeout: const Duration(seconds: 12));
@@ -366,6 +371,15 @@ class CloudSyncService {
                 (effectiveOpeningBalances?['cash'] ?? 0.0).abs());
             if (localSum < 0.01 && (rBank != 0.0 || rWallet != 0.0 || rCash != 0.0)) {
               effectiveOpeningBalances = {'bank': rBank, 'wallet': rWallet, 'cash': rCash};
+            }
+          }
+          if (remote['financialSettings'] is Map) {
+            final remoteFin = FinancialSettingsModel.fromMap(Map<String, dynamic>.from(remote['financialSettings'] as Map));
+            if (effectiveFinSettings == null ||
+                (remoteFin.updatedAt.isNotEmpty &&
+                    (effectiveFinSettings.updatedAt.isEmpty ||
+                        remoteFin.updatedAt.compareTo(effectiveFinSettings.updatedAt) > 0))) {
+              effectiveFinSettings = remoteFin;
             }
           }
           if (!isFinancialReset && remote['establishmentDebt'] is Map) {
@@ -612,6 +626,7 @@ class CloudSyncService {
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
         'leakageAlerts': mergedLeakageAlerts.take(80).map((a) => a.toJson()).toList(),
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
+        if (effectiveFinSettings != null) 'financialSettings': effectiveFinSettings.toMap(),
         if (preservedWhatsAppBridge != null) 'whatsappBridge': preservedWhatsAppBridge,
       };
 
@@ -836,6 +851,13 @@ class CloudSyncService {
           );
         }
 
+        FinancialSettingsModel? remoteFinancialSettings;
+        if (data['financialSettings'] is Map) {
+          remoteFinancialSettings = FinancialSettingsModel.fromMap(
+            Map<String, dynamic>.from(data['financialSettings'] as Map),
+          );
+        }
+
         Map<String, dynamic>? remoteWhatsAppBridge;
         if (data['whatsappBridge'] is Map) {
           remoteWhatsAppBridge = Map<String, dynamic>.from(data['whatsappBridge'] as Map);
@@ -868,6 +890,7 @@ class CloudSyncService {
           deletedIds: remoteDeletedIds,
           openingBalances: remoteOpeningBalances,
           establishmentDebt: remoteEstablishmentDebt,
+          financialSettings: remoteFinancialSettings,
           whatsappBridge: remoteWhatsAppBridge,
         );
       } else {

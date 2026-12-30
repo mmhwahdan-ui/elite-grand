@@ -132,7 +132,7 @@ class DistributableProfitDialog extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       _lineItem(
-                        '− الاحتياطي النقدي المحجوز (أصل 36,000 − باقي قرض شيماء ${_fmt(provider.capitalLoanOutstanding)})',
+                        '− الاحتياطي النقدي المحجوز (أصل ${_fmt(provider.effectiveMandatoryReserve)} − قروض الشركاء المعلقة ${_fmt(provider.capitalLoanOutstanding)})',
                         '− ${_fmt(cashReserve)}',
                         const Color(0xFF7C3AED),
                       ),

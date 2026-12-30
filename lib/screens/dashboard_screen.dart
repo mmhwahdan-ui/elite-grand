@@ -586,7 +586,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _kpiTile(
               title: 'الاحتياطي وقرض شيماء 🛡️',
               value: _fmtMoney(cashReserve),
-              subtitle: 'أصل 36,000 • باقي القرض ${_fmtMoney(capitalLoan)}',
+              subtitle: 'أصل ${_fmtMoney(provider.effectiveMandatoryReserve)} • قروض الشركاء ${_fmtMoney(capitalLoan)}',
               icon: Icons.shield_rounded,
               color: const Color(0xFF7C3AED),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerSettlementScreen())),
@@ -1564,10 +1564,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   const Icon(Icons.pie_chart_rounded, color: Color(0xFF0A2540), size: 18),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'معاينة توزيع الأرباح (دورة 23 • حد أدنى شيماء 6,000 بنسبة 80% / 20%)',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0A2540)),
+                      'معاينة توزيع الأرباح (دورة 23 • نسب ${provider.financialSettings.wahdanSharePct.toStringAsFixed(0)}% / ${provider.financialSettings.shimaaSharePct.toStringAsFixed(0)}% / ${provider.financialSettings.zezoSharePct.toStringAsFixed(0)}%)',
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0A2540)),
                     ),
                   ),
                 ],
