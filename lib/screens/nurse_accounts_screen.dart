@@ -13,6 +13,7 @@ import '../services/pdf_print_service.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/edit_service_day_dialog.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
+import '../widgets/searchable_entity_picker.dart';
 import '../services/location_service.dart';
 import 'nurse_portal_screen.dart';
 import 'weekly_monthly_settlement_screen.dart';
@@ -288,24 +289,28 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
 
   void _showAddTransactionDialog(BuildContext context, {String? defaultNurseName, String defaultType = 'advance'}) {
     final provider = context.read<AppProvider>();
-    final nurseNames = provider.allNurseNames;
 
-    String selectedNurse = defaultNurseName ?? (nurseNames.isNotEmpty ? nurseNames.first : '');
-    final customNurseCtrl = TextEditingController(text: selectedNurse);
+    // STRICT: Never auto-select the first nurse! Start empty unless explicitly pre-passed.
+    String selectedNurse = (defaultNurseName ?? '').trim();
     final amountCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
     String transType = defaultType; // 'advance' or 'payout'
     String paymentChannel = 'bank'; // الخزنة التلقائية الحساب البنكي
     DateTime selectedDate = DateTime.now();
+    bool nurseErr = false;
+    bool clientErr = false;
 
-    // Auto-detect linked client if caregiver is assigned to one
+    // Auto-detect linked client ONLY when defaultNurseName was explicitly passed and has an active client
     String? selectedClientId;
     String? selectedClientName;
-    for (final c in provider.clients) {
-      if (provider.isNurseNameMatch(c.nurseAssigned, selectedNurse)) {
-        selectedClientId = c.id;
-        selectedClientName = c.name;
-        break;
+    if (selectedNurse.isNotEmpty) {
+      final activeCaseName = provider.getCaregiverCurrentCase(selectedNurse);
+      if (activeCaseName != null) {
+        final matchedCl = provider.clients.where((c) => c.name.trim() == activeCaseName.trim()).firstOrNull;
+        if (matchedCl != null) {
+          selectedClientId = matchedCl.id;
+          selectedClientName = matchedCl.name;
+        }
       }
     }
 
@@ -361,93 +366,48 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Nurse selection
-                  const Text('اسم الممرض / الممرضة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
-                  const SizedBox(height: 6),
-                  if (nurseNames.isNotEmpty) ...[
-                    DropdownButtonFormField<String>(
-                      value: nurseNames.contains(selectedNurse) ? selectedNurse : null,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                      hint: const Text('اختر من قائمة التمريض', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
-                      items: nurseNames.map((name) {
-                        return DropdownMenuItem(
-                          value: name,
-                          child: Text(name, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setDialogState(() {
-                            selectedNurse = val;
-                            customNurseCtrl.text = val;
-                            // Check matching client for the new selected nurse
-                            for (final c in provider.clients) {
-                              if (provider.isNurseNameMatch(c.nurseAssigned, val)) {
-                                selectedClientId = c.id;
-                                selectedClientName = c.name;
-                                break;
-                              }
+                  // Nurse selection (searchable by Name / Phone / National ID / Code — MANDATORY!)
+                  SearchableCaregiverPickerField(
+                    selectedNurseName: selectedNurse.isEmpty ? null : selectedNurse,
+                    labelText: 'اسم الممرض / الممرضة * (إجباري)',
+                    hintText: 'اضغط للبحث بالاسم أو رقم التليفون أو الرقم القومي...',
+                    isRequired: true,
+                    showError: nurseErr,
+                    onSelected: (val) {
+                      setDialogState(() {
+                        selectedNurse = (val ?? '').trim();
+                        nurseErr = false;
+                        if (selectedNurse.isNotEmpty && selectedClientId == null) {
+                          final activeCaseName = provider.getCaregiverCurrentCase(selectedNurse);
+                          if (activeCaseName != null) {
+                            final matchedCl = provider.clients.where((c) => c.name.trim() == activeCaseName.trim()).firstOrNull;
+                            if (matchedCl != null) {
+                              selectedClientId = matchedCl.id;
+                              selectedClientName = matchedCl.name;
+                              clientErr = false;
                             }
-                          });
+                          }
                         }
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  TextField(
-                    controller: customNurseCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'أو اكتب اسم الممرض يدوياً',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                    onChanged: (v) {
-                      selectedNurse = v.trim();
-                      for (final c in provider.clients) {
-                        if (provider.isNurseNameMatch(c.nurseAssigned, selectedNurse)) {
-                          setDialogState(() {
-                            selectedClientId = c.id;
-                            selectedClientName = c.name;
-                          });
-                          break;
-                        }
-                      }
+                      });
                     },
                   ),
                   const SizedBox(height: 12),
 
-                  // Registered Client Selection
-                  const Text('العميل المسجل في النظام المرتبط بالصرف:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String?>(
-                    value: selectedClientId,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      prefixIcon: Icon(Icons.person_pin_outlined),
-                    ),
-                    hint: const Text('اختر العميل لضبط الحسابات تلقائياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('عام / غير مرتبط بعميل محدد', style: TextStyle(fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold)),
-                      ),
-                      ...provider.clients.map((cl) {
-                        return DropdownMenuItem<String?>(
-                          value: cl.id,
-                          child: Text('${cl.name} (${cl.serviceTypeArabic})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                        );
-                      }),
-                    ],
-                    onChanged: (val) {
+                  // Registered Client Selection (searchable by Name / Phone / Nurse — MANDATORY!)
+                  SearchableClientPickerField(
+                    selectedClientId: selectedClientId,
+                    customClients: provider.clients,
+                    labelText: 'العميل / الحالة المرتبطة بالمعاملة * (إجباري)',
+                    hintText: 'اضغط للبحث باسم العميل أو رقم التليفون...',
+                    isRequired: true,
+                    showError: clientErr,
+                    onSelected: (val) {
                       setDialogState(() {
                         selectedClientId = val;
+                        clientErr = false;
                         if (val != null) {
-                          final match = provider.clients.firstWhere((c) => c.id == val);
-                          selectedClientName = match.name;
+                          final match = provider.clients.where((c) => c.id == val).firstOrNull;
+                          selectedClientName = match?.name;
                         } else {
                           selectedClientName = null;
                         }
@@ -537,12 +497,23 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
               ),
               ElevatedButton(
                 onPressed: () async {
-                  final nurse = customNurseCtrl.text.trim();
+                  final nurse = selectedNurse.trim();
                   final amount = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
 
-                  if (nurse.isEmpty) {
+                  if (nurse.isEmpty || selectedClientId == null) {
+                    setDialogState(() {
+                      nurseErr = nurse.isEmpty;
+                      clientErr = selectedClientId == null;
+                    });
+                    final missing = [
+                      if (nurse.isEmpty) 'اسم الممرض',
+                      if (selectedClientId == null) 'اسم العميل / الحالة',
+                    ].join(' و ');
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يرجى تحديد أو كتابة اسم الممرض', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                      SnackBar(
+                        content: Text('⛔ تم رفض المعاملة: يجب تحديد $missing أولاً!', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        backgroundColor: const Color(0xFFDC2626),
+                      ),
                     );
                     return;
                   }
@@ -1383,8 +1354,15 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
     final allNurses = provider.allNurseNames;
 
     final filteredNurses = allNurses.where((name) {
-      if (_searchQuery.isEmpty) return true;
-      return name.toLowerCase().contains(_searchQuery.toLowerCase());
+      if (_searchQuery.trim().isEmpty) return true;
+      final cg = provider.findCaregiverByName(name);
+      final activeCase = provider.getCaregiverCurrentCase(name);
+      return matchesCaregiverQuery(
+        query: _searchQuery,
+        nurseName: name,
+        caregiver: cg,
+        activeClientName: activeCase,
+      );
     }).toList();
 
     // Summary calculations

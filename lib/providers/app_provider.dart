@@ -5714,31 +5714,32 @@ class AppProvider extends ChangeNotifier {
   List<String> get allNurseNames {
     _ensureCacheDayFresh();
     if (_cachedAllNurseNames != null) return _cachedAllNurseNames!;
-    final set = <String>{};
+    final List<String> list = [];
+    void addUnique(String raw) {
+      final n = getCanonicalNurseName(raw.trim());
+      if (n.isEmpty || n == 'ممرض غير محدد' || n == 'غير محدد' || n == 'متغير') return;
+      if (!list.any((existing) => isNurseNameMatch(existing, n))) {
+        list.add(n);
+      }
+    }
+
+    // Prioritize full official caregiver names first so canonical names always win over short aliases!
     for (var c in _caregivers) {
       if (c.isBlockedOffice || c.isBlocked) continue;
       final n = c.name.trim();
-      if (n.isNotEmpty) set.add(n);
+      if (n.isNotEmpty && !list.any((e) => _normalizeArabic(e) == _normalizeArabic(n))) {
+        list.add(n);
+      }
     }
     for (var d in _serviceDays) {
-      final n = d.nurseName.trim();
-      if (n.isNotEmpty && n != 'ممرض غير محدد') {
-        set.add(getCanonicalNurseName(n));
-      }
+      addUnique(d.nurseName);
     }
     for (var c in _clients) {
-      final n = (c.nurseAssigned ?? '').trim();
-      if (n.isNotEmpty && n != 'غير محدد' && n != 'متغير') {
-        set.add(getCanonicalNurseName(n));
-      }
+      addUnique(c.nurseAssigned ?? '');
     }
     for (var t in _nurseTransactions) {
-      final n = t.nurseName.trim();
-      if (n.isNotEmpty) {
-        set.add(getCanonicalNurseName(n));
-      }
+      addUnique(t.nurseName);
     }
-    final list = set.toList();
     list.sort((a, b) => a.compareTo(b));
     _cachedAllNurseNames = list;
     return list;

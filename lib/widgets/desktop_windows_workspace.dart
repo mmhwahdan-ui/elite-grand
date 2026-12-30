@@ -32,6 +32,7 @@ import 'quick_excel_transaction_dialog.dart';
 import 'treasury_movements_dialog.dart';
 import 'whatsapp_groups_dialog.dart';
 import 'daily_summary_dialog.dart';
+import 'searchable_entity_picker.dart';
 
 /// وحدة تحكم تتيح للشريط الجانبي في HomeScreen فتح أي قسم كشباك يملأ الشاشة بالكامل
 class DesktopWindowsController extends ChangeNotifier {
@@ -800,11 +801,19 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
 
   // ==================== FULL-SCREEN CLIENTS WINDOW ====================
   Widget _buildClientsWindow(BuildContext context, AppProvider provider) {
-    final q = _clientsSearch.trim().toLowerCase();
     final list = provider.clients.where((c) {
       if (_clientsActiveOnly && c.status != 'active') return false;
-      if (q.isNotEmpty && !c.name.toLowerCase().contains(q) && !(c.nurseAssigned ?? '').toLowerCase().contains(q)) {
-        return false;
+      if (_clientsSearch.trim().isNotEmpty) {
+        final assignedCg = (c.nurseAssigned ?? '').isNotEmpty
+            ? provider.findCaregiverByName(c.nurseAssigned!)
+            : null;
+        if (!matchesClientQuery(
+          query: _clientsSearch,
+          client: c,
+          assignedCaregiver: assignedCg,
+        )) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -821,7 +830,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   onChanged: (v) => setState(() => _clientsSearch = v),
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                   decoration: InputDecoration(
-                    hintText: 'بحث باسم العميل أو الممرض...',
+                    hintText: 'بحث باسم العميل أو رقم التليفون أو اسم/قومي الممرض...',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1016,10 +1025,17 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
 
   // ==================== FULL-SCREEN NURSES WINDOW ====================
   Widget _buildNursesWindow(BuildContext context, AppProvider provider) {
-    final q = _nursesSearch.trim().toLowerCase();
-    final nurses = provider.allNurseNames
-        .where((name) => q.isEmpty || name.toLowerCase().contains(q))
-        .toList()
+    final nurses = provider.allNurseNames.where((name) {
+      if (_nursesSearch.trim().isEmpty) return true;
+      final cg = provider.findCaregiverByName(name);
+      final activeCase = provider.getCaregiverCurrentCase(name);
+      return matchesCaregiverQuery(
+        query: _nursesSearch,
+        nurseName: name,
+        caregiver: cg,
+        activeClientName: activeCase,
+      );
+    }).toList()
       ..sort((a, b) => provider.getNurseRemainingBalance(b).compareTo(provider.getNurseRemainingBalance(a)));
 
     return Column(
@@ -1034,7 +1050,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   onChanged: (v) => setState(() => _nursesSearch = v),
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                   decoration: InputDecoration(
-                    hintText: 'بحث باسم الممرض/ة...',
+                    hintText: 'بحث باسم الممرض/ة أو رقم التليفون أو الرقم القومي أو الكود...',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

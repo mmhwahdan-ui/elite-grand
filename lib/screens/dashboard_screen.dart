@@ -21,6 +21,7 @@ import '../widgets/edit_company_dialog.dart';
 import '../widgets/add_edit_client_dialog.dart';
 import '../widgets/leakage_radar_dialog.dart';
 import '../widgets/live_presence_dialog.dart';
+import '../widgets/searchable_entity_picker.dart';
 import 'shift_distribution_screen.dart';
 import 'case_offers_screen.dart';
 import 'team_chat_screen.dart';
@@ -45,6 +46,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _txTypeFilter = 'all'; // 'all' | 'in' | 'out'
   final TextEditingController _txSearchCtrl = TextEditingController();
   String _txSearchQuery = '';
+  String _clientsTabSearchQuery = '';
+  String _nursesTabSearchQuery = '';
   DateTime _selectedAnalyticsMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
 
   @override
@@ -994,13 +997,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     bool isMobile,
     bool canEdit,
   ) {
-    final displayClients = _showInactiveClients
+    final rawDisplayClients = _showInactiveClients
         ? provider.clients.where((c) => c.id != 'cli_quick_visit').toList()
         : recurringClients;
+    final displayClients = rawDisplayClients.where((c) {
+      if (_clientsTabSearchQuery.trim().isEmpty) return true;
+      final assignedCg = (c.nurseAssigned ?? '').isNotEmpty
+          ? provider.findCaregiverByName(c.nurseAssigned!)
+          : null;
+      return matchesClientQuery(
+        query: _clientsTabSearchQuery,
+        client: c,
+        assignedCaregiver: assignedCg,
+      );
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: TextField(
+            onChanged: (v) => setState(() => _clientsTabSearchQuery = v),
+            decoration: InputDecoration(
+              hintText: 'بحث باسم العميل / رقم التليفون / العنوان / اسم أو قومي الممرض...',
+              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF0F766E)),
+              isDense: true,
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+          ),
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -1189,20 +1220,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // TAB 2: Caregivers Accounts & Advances (حسابات وسلف التمريض مع صرف بخصم سلفة)
   // -------------------------------------------------------------------------
   Widget _buildNursesAccountsTab(BuildContext context, AppProvider provider, bool isMobile, bool canEdit) {
-    final nurseNames = <String>{
+    final rawSet = <String>{
       ...provider.recurringActiveClients.map((c) => (c.nurseAssigned ?? '').trim()).where((n) => n.isNotEmpty && n != 'متغير'),
       ...provider.caregivers.where((cg) => cg.openingBalance > 0).map((cg) => cg.name.trim()),
       ...provider.nurseTransactions.map((t) => t.nurseName.trim()),
-    }.toList()
+    };
+    // Deduplicate canonically so the same nurse NEVER appears twice (e.g. 'نهى' + 'نهى احمد شوقي...')!
+    final List<String> dedupedNames = [];
+    for (final raw in rawSet) {
+      final canon = provider.getCanonicalNurseName(raw);
+      if (!dedupedNames.any((e) => provider.isNurseNameMatch(e, canon))) {
+        dedupedNames.add(canon);
+      }
+    }
+    final nurseNames = dedupedNames.where((name) {
+      if (_nursesTabSearchQuery.trim().isEmpty) return true;
+      final cg = provider.findCaregiverByName(name);
+      final activeCase = provider.getCaregiverCurrentCase(name);
+      return matchesCaregiverQuery(
+        query: _nursesTabSearchQuery,
+        nurseName: name,
+        caregiver: cg,
+        activeClientName: activeCase,
+      );
+    }).toList()
       ..sort((a, b) => provider.getNurseElapsedRemainingBalance(b).compareTo(provider.getNurseElapsedRemainingBalance(a)));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextField(
+            onChanged: (v) => setState(() => _nursesTabSearchQuery = v),
+            decoration: InputDecoration(
+              hintText: 'بحث باسم الممرض / رقم التليفون / الرقم القومي / الكود / الحالة...',
+              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              prefixIcon: const Icon(Icons.person_search_rounded, size: 20, color: Color(0xFF0F766E)),
+              isDense: true,
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+          ),
+        ),
         if (nurseNames.isEmpty)
           const Padding(
             padding: EdgeInsets.all(20),
-            child: Center(child: Text('لا توجد حسابات تمريض نشطة حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+            child: Center(child: Text('لا توجد حسابات تمريض مطابقة للبحث حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
           )
         else
           ...nurseNames.map((name) {
@@ -1210,6 +1277,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final advances = provider.getNurseTotalAdvances(name);
             final payouts = provider.getNurseTotalPayouts(name);
             final netDue = provider.getNurseElapsedRemainingBalance(name);
+            final negLabel = advances > 0
+                ? 'عليه سلف: ${_fmtMoney(netDue.abs())}'
+                : 'منصرف بالزيادة: ${_fmtMoney(netDue.abs())}';
 
             return InkWell(
               onTap: () => showDialog(
@@ -1250,7 +1320,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Text(
                           netDue > 0.01
                               ? 'له طرفنا: ${_fmtMoney(netDue)}'
-                              : (netDue < -0.01 ? 'عليه سلف: ${_fmtMoney(netDue.abs())}' : 'حسابه خالص (0 ج)'),
+                              : (netDue < -0.01 ? negLabel : 'حسابه خالص (0 ج)'),
                           style: TextStyle(
                             fontFamily: 'Cairo',
                             fontSize: 11,

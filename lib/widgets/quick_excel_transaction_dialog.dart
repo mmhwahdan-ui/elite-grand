@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import 'searchable_entity_picker.dart';
 
 /// شباك تسجيل حركة موحّد بنفس بساطة وسرعة شيت الإكسيل:
 /// - تحصيل عميل (أو زيارة سريعة) مع من/إلى تاريخ وعدد الأيام
@@ -53,6 +54,8 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
   final _monthLabelCtrl = TextEditingController();
 
   bool _isSaving = false;
+  bool _clientSelectionError = false;
+  bool _nurseSelectionError = false;
 
   @override
   void initState() {
@@ -101,23 +104,20 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
     final activeAndQuickClients = provider.clients
         .where((c) => c.status == 'active' || c.id == 'cli_quick_visit')
         .toList();
-    final allNurseNames = <String>{
-      ...provider.caregivers.map((c) => c.name.trim()).where((n) => n.isNotEmpty),
-      ...provider.clients.map((c) => (c.nurseAssigned ?? '').trim()).where((n) => n.isNotEmpty),
-    }.toList()
-      ..sort();
 
-    // Validate selections exist in current lists
-    final validClientId = activeAndQuickClients.any((c) => c.id == _selectedClientId)
+    // STRICT: NEVER auto-select the first client or first nurse!
+    // Must be explicitly chosen by the user (or pre-passed from a specific card).
+    final String? validClientId = (_selectedClientId != null &&
+            provider.clients.any((c) => c.id == _selectedClientId))
         ? _selectedClientId
-        : (activeAndQuickClients.isNotEmpty ? activeAndQuickClients.first.id : null);
+        : null;
     final ClientModel? selectedClient = validClientId != null
-        ? activeAndQuickClients.where((c) => c.id == validClientId).firstOrNull
+        ? provider.clients.where((c) => c.id == validClientId).firstOrNull
         : null;
 
-    final validNurseName = allNurseNames.contains(_selectedNurseName)
-        ? _selectedNurseName
-        : (allNurseNames.isNotEmpty ? allNurseNames.first : null);
+    final String? validNurseName = (_selectedNurseName != null && _selectedNurseName!.trim().isNotEmpty)
+        ? _selectedNurseName!.trim()
+        : null;
 
     final double grossVal = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
     final double advDedVal = double.tryParse(_advanceDeductCtrl.text.trim()) ?? 0.0;
@@ -196,33 +196,19 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
 
                       // 1. CLIENT PAYMENT FORM
                       if (_txType == 'client_payment') ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: validClientId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'اختر العميل (أو زيارة سريعة)',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.person_rounded),
-                          ),
-                          items: activeAndQuickClients.map((c) {
-                            final bal = provider.getClientBalance(c);
-                            final balTxt = c.id == 'cli_quick_visit'
-                                ? 'زيارة فردية'
-                                : (bal < 0 ? 'عليه ${bal.abs().toStringAsFixed(0)} ج' : (bal > 0 ? 'مقدم ${bal.toStringAsFixed(0)} ج' : 'خالص'));
-                            return DropdownMenuItem(
-                              value: c.id,
-                              child: Text(
-                                '${c.name} (${c.dailyPrice > 0 ? "${c.dailyPrice.toStringAsFixed(0)} ج/يوم • " : ""}$balTxt)',
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (v) {
+                        SearchableClientPickerField(
+                          selectedClientId: validClientId,
+                          customClients: provider.clients,
+                          labelText: 'اختر العميل (أو زيارة سريعة) *',
+                          hintText: 'اضغط للبحث باسم العميل أو رقم التليفون أو الممرض...',
+                          isRequired: true,
+                          showError: _clientSelectionError,
+                          onSelected: (v) {
                             setState(() {
                               _selectedClientId = v;
+                              _clientSelectionError = false;
                               final days = int.tryParse(_daysCtrl.text.trim()) ?? 0;
-                              final cl = activeAndQuickClients.where((c) => c.id == v).firstOrNull;
+                              final cl = provider.clients.where((c) => c.id == v).firstOrNull;
                               if (cl != null && days > 0 && cl.dailyPrice > 0) {
                                 _amountCtrl.text = (days * cl.dailyPrice).toStringAsFixed(0);
                               }
@@ -273,32 +259,32 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
 
                       // 2. NURSE PAYOUT FORM (with Excel-exact Auto Advance Deduction!)
                       if (_txType == 'nurse_payout') ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: validNurseName,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'اختر مقدم الخدمة (التمريض / الجليس)',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.medical_services_rounded),
-                          ),
-                          items: allNurseNames.map((n) {
-                            final net = provider.getNurseElapsedRemainingBalance(n);
-                            final adv = provider.getNurseTotalAdvances(n);
-                            return DropdownMenuItem(
-                              value: n,
-                              child: Text(
-                                '$n (صافي مستحق: ${net.toStringAsFixed(0)} ج${adv > 0 ? " • سلف: ${adv.toStringAsFixed(0)} ج" : ""})',
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (v) {
+                        SearchableCaregiverPickerField(
+                          selectedNurseName: validNurseName,
+                          labelText: 'اختر مقدم الخدمة (التمريض / الجليس) *',
+                          hintText: 'اضغط للبحث بالاسم أو رقم التليفون أو الرقم القومي...',
+                          isRequired: true,
+                          showError: _nurseSelectionError,
+                          onSelected: (v) {
                             setState(() {
                               _selectedNurseName = v;
+                              _nurseSelectionError = false;
                               if (v != null) {
                                 final adv = provider.getNurseTotalAdvances(v);
                                 _advanceDeductCtrl.text = adv.toStringAsFixed(0);
+                                // Suggest active assigned client ONLY if exact match exists
+                                if (_selectedClientId == null) {
+                                  final activeCaseName = provider.getCaregiverCurrentCase(v);
+                                  if (activeCaseName != null) {
+                                    final matchedCl = activeAndQuickClients
+                                        .where((c) => c.name.trim() == activeCaseName.trim())
+                                        .firstOrNull;
+                                    if (matchedCl != null) {
+                                      _selectedClientId = matchedCl.id;
+                                      _clientSelectionError = false;
+                                    }
+                                  }
+                                }
                               }
                             });
                           },
@@ -380,21 +366,17 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
                           children: [
                             Expanded(
                               flex: 2,
-                              child: DropdownButtonFormField<String?>(
-                                initialValue: activeAndQuickClients.any((c) => c.id == _selectedClientId) ? _selectedClientId : null,
-                                isExpanded: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'عن العميل (اختياري)',
-                                  border: OutlineInputBorder(),
-                                ),
-                                items: [
-                                  const DropdownMenuItem<String?>(value: null, child: Text('بدون تحديد عميل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold))),
-                                  ...activeAndQuickClients.map((c) => DropdownMenuItem<String?>(
-                                        value: c.id,
-                                        child: Text(c.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                                      )),
-                                ],
-                                onChanged: (v) => setState(() => _selectedClientId = v),
+                              child: SearchableClientPickerField(
+                                selectedClientId: validClientId,
+                                customClients: provider.clients,
+                                labelText: 'عن العميل / الحالة * (إجباري)',
+                                hintText: 'ابحث واختر العميل...',
+                                isRequired: true,
+                                showError: _clientSelectionError,
+                                onSelected: (v) => setState(() {
+                                  _selectedClientId = v;
+                                  _clientSelectionError = false;
+                                }),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -414,21 +396,30 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
 
                       // 3. NURSE ADVANCE FORM
                       if (_txType == 'nurse_advance') ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: validNurseName,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'اختر مقدم الخدمة المستلف',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.person_outline_rounded),
-                          ),
-                          items: allNurseNames
-                              .map((n) => DropdownMenuItem(
-                                    value: n,
-                                    child: Text(n, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
-                                  ))
-                              .toList(),
-                          onChanged: (v) => setState(() => _selectedNurseName = v),
+                        SearchableCaregiverPickerField(
+                          selectedNurseName: validNurseName,
+                          labelText: 'اختر مقدم الخدمة المستلف * (إجباري)',
+                          hintText: 'اضغط للبحث بالاسم أو رقم التليفون أو الرقم القومي...',
+                          isRequired: true,
+                          showError: _nurseSelectionError,
+                          onSelected: (v) {
+                            setState(() {
+                              _selectedNurseName = v;
+                              _nurseSelectionError = false;
+                              if (v != null && _selectedClientId == null) {
+                                final activeCaseName = provider.getCaregiverCurrentCase(v);
+                                if (activeCaseName != null) {
+                                  final matchedCl = activeAndQuickClients
+                                      .where((c) => c.name.trim() == activeCaseName.trim())
+                                      .firstOrNull;
+                                  if (matchedCl != null) {
+                                    _selectedClientId = matchedCl.id;
+                                    _clientSelectionError = false;
+                                  }
+                                }
+                              }
+                            });
+                          },
                         ),
                         const SizedBox(height: 10),
                         TextField(
@@ -442,18 +433,17 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
                           ),
                         ),
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<String?>(
-                          initialValue: activeAndQuickClients.any((c) => c.id == _selectedClientId) ? _selectedClientId : null,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'عن العميل (اختياري)', border: OutlineInputBorder()),
-                          items: [
-                            const DropdownMenuItem<String?>(value: null, child: Text('بدون تحديد عميل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold))),
-                            ...activeAndQuickClients.map((c) => DropdownMenuItem<String?>(
-                                  value: c.id,
-                                  child: Text(c.name, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                                )),
-                          ],
-                          onChanged: (v) => setState(() => _selectedClientId = v),
+                        SearchableClientPickerField(
+                          selectedClientId: validClientId,
+                          customClients: provider.clients,
+                          labelText: 'عن العميل / الحالة * (إجباري)',
+                          hintText: 'اضغط للبحث باسم العميل أو رقم التليفون...',
+                          isRequired: true,
+                          showError: _clientSelectionError,
+                          onSelected: (v) => setState(() {
+                            _selectedClientId = v;
+                            _clientSelectionError = false;
+                          }),
                         ),
                       ],
 
@@ -800,6 +790,35 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
     ClientModel? selectedClient,
     String? validNurseName,
   ) async {
+    // STRICT MANDATORY REJECTION: Refuse transaction if required Client or Nurse is NOT explicitly chosen!
+    if (_txType == 'client_payment' && validClientId == null) {
+      setState(() => _clientSelectionError = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('⛔ تم رفض المعاملة: يجب اختيار اسم العميل أولاً!', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+    if ((_txType == 'nurse_payout' || _txType == 'nurse_advance') && (validNurseName == null || validClientId == null)) {
+      setState(() {
+        _nurseSelectionError = validNurseName == null;
+        _clientSelectionError = validClientId == null;
+      });
+      final missing = [
+        if (validNurseName == null) 'اسم مقدم الخدمة',
+        if (validClientId == null) 'اسم العميل / الحالة',
+      ].join(' و ');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('⛔ تم رفض المعاملة: يجب تحديد $missing أولاً قبل الحفظ!', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
     final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
     if (amt <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(

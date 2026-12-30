@@ -7,6 +7,7 @@ import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/add_edit_client_dialog.dart';
+import '../widgets/searchable_entity_picker.dart';
 import '../widgets/pricing_dialog.dart';
 import '../widgets/start_service_dialog.dart';
 import '../widgets/extend_service_dialog.dart';
@@ -52,14 +53,19 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
       filtered = filtered.where((c) => c.status == 'completed').toList();
     }
 
-    // Filter by search query
+    // Filter by search query (Name, Phone, Address, Health Condition, or Assigned Nurse Name/Phone/National ID)
     if (_searchQuery.trim().isNotEmpty) {
-      final q = _searchQuery.trim().toLowerCase();
+      final qNorm = normalizeUniversalSearch(_searchQuery);
       filtered = filtered.where((c) {
-        return c.name.toLowerCase().contains(q) ||
-            c.phone.contains(q) ||
-            c.address.toLowerCase().contains(q) ||
-            c.healthCondition.toLowerCase().contains(q);
+        if (normalizeUniversalSearch(c.healthCondition).contains(qNorm)) return true;
+        final assignedCg = (c.nurseAssigned ?? '').isNotEmpty
+            ? provider.findCaregiverByName(c.nurseAssigned!)
+            : null;
+        return matchesClientQuery(
+          query: _searchQuery,
+          client: c,
+          assignedCaregiver: assignedCg,
+        );
       }).toList();
     }
 
@@ -92,7 +98,7 @@ class _ClientsListScreenState extends State<ClientsListScreen> {
                           TextField(
                             onChanged: (val) => setState(() => _searchQuery = val),
                             decoration: InputDecoration(
-                              hintText: 'بحث باسم العميل، الهاتف، العنوان، أو الحالة...',
+                              hintText: 'بحث باسم العميل، رقم التليفون، العنوان، أو اسم/قومي الممرض...',
                               prefixIcon: const Icon(Icons.search),
                               suffixIcon: _searchQuery.isNotEmpty
                                   ? IconButton(

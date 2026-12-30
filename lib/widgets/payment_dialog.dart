@@ -5,6 +5,7 @@ import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/whatsapp_service.dart';
+import 'searchable_entity_picker.dart';
 
 class PaymentDialog extends StatefulWidget {
   final ClientModel? preSelectedClient;
@@ -18,6 +19,7 @@ class PaymentDialog extends StatefulWidget {
 class _PaymentDialogState extends State<PaymentDialog> {
   final _formKey = GlobalKey<FormState>();
   ClientModel? _selectedClient;
+  bool _clientSelectionError = false;
   late TextEditingController _amountController;
   late TextEditingController _notesController;
   late DateTime _paymentDate;
@@ -45,9 +47,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
     final dateFormat = DateFormat('yyyy/MM/dd');
 
     final availableClients = provider.clients;
-    if (_selectedClient == null && availableClients.isNotEmpty) {
-      _selectedClient = availableClients.first;
-    }
+    // STRICT: Never auto-select the first client when preSelectedClient is null!
 
     double currentBalance = 0;
     if (_selectedClient != null) {
@@ -106,24 +106,17 @@ class _PaymentDialogState extends State<PaymentDialog> {
 
                   // Client Selector (if not preselected)
                   if (widget.preSelectedClient == null) ...[
-                    DropdownButtonFormField<ClientModel>(
-                      value: _selectedClient,
-                      decoration: const InputDecoration(
-                        labelText: 'اختيار العميل / الحالة *',
-                        prefixIcon: Icon(Icons.person),
-                      ),
-                      items: availableClients.map((c) {
-                        return DropdownMenuItem(
-                          value: c,
-                          child: Text(
-                            '${c.name} (${c.phone})',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
+                    SearchableClientPickerField(
+                      selectedClientId: _selectedClient?.id,
+                      customClients: availableClients,
+                      labelText: 'اختيار العميل / الحالة * (إجباري)',
+                      hintText: 'اضغط للبحث باسم العميل أو رقم التليفون أو الممرض...',
+                      isRequired: true,
+                      showError: _clientSelectionError,
+                      onSelected: (pickedId) {
                         setState(() {
-                          _selectedClient = val;
+                          _selectedClient = availableClients.where((c) => c.id == pickedId).firstOrNull;
+                          _clientSelectionError = false;
                         });
                       },
                     ),
@@ -400,7 +393,17 @@ class _PaymentDialogState extends State<PaymentDialog> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () async {
-                            if (_formKey.currentState!.validate() && _selectedClient != null) {
+                            if (_selectedClient == null) {
+                              setState(() => _clientSelectionError = true);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('⛔ تم رفض المعاملة: يجب اختيار اسم العميل أولاً!', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            if (_formKey.currentState!.validate()) {
                               final amount = double.parse(_amountController.text.trim());
                               await provider.recordPayment(
                                 clientId: _selectedClient!.id,
