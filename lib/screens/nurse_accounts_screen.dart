@@ -1088,10 +1088,10 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Tabs: Shifts vs Transactions
+                    // Tabs: Per-Client Breakdown vs Shifts vs Transactions
                     Expanded(
                       child: DefaultTabController(
-                        length: 2,
+                        length: 3,
                         child: Column(
                           children: [
                             const TabBar(
@@ -1099,15 +1099,90 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                               unselectedLabelColor: Colors.grey,
                               indicatorColor: AppTheme.primary,
                               tabs: [
-                                Tab(child: Text('سجل أيام الخدمة والورديات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                                Tab(child: Text('سجل السلف والمدفوعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                                Tab(child: Text('حساب كل عميل 🏥', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))),
+                                Tab(child: Text('أيام الخدمة والورديات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))),
+                                Tab(child: Text('السلف والمدفوعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))),
                               ],
                             ),
                             const SizedBox(height: 8),
                             Expanded(
                               child: TabBarView(
                                 children: [
-                                  // Tab 1: Shifts
+                                  // Tab 1: Per-Client Financial Breakdown Cards
+                                  Builder(
+                                    builder: (context) {
+                                      final cBreakdown = provider.getCaregiverClientsFinancialBreakdown(nurseName);
+                                      if (cBreakdown.isEmpty) {
+                                        return const Center(
+                                          child: Text('لا توجد حركات أو ورديات مرتبطة بعملاء بعد', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                        );
+                                      }
+                                      return ListView.builder(
+                                        itemCount: cBreakdown.length,
+                                        itemBuilder: (ctx, cIdx) {
+                                          final rec = cBreakdown[cIdx];
+                                          final cname = rec['clientName'] as String;
+                                          final isCur = rec['isCurrentClient'] == true;
+                                          final cDays = rec['daysCount'] as int;
+                                          final cEarned = rec['earned'] as double;
+                                          final cAdv = rec['advances'] as double;
+                                          final cPay = rec['payouts'] as double;
+                                          final cNet = rec['net'] as double;
+                                          return Card(
+                                            margin: const EdgeInsets.only(bottom: 8),
+                                            elevation: 0.8,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(12),
+                                              side: BorderSide(color: isCur ? const Color(0xFF34D399) : Colors.grey.shade300, width: isCur ? 1.5 : 1),
+                                            ),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text('👤 العميل: $cname', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 13.5)),
+                                                      ),
+                                                      if (isCur)
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                          decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
+                                                          child: const Text('حالي ✓', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Wrap(
+                                                    spacing: 8,
+                                                    runSpacing: 4,
+                                                    children: [
+                                                      Text('📅 $cDays يوم', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
+                                                      Text('• أجر: ${cEarned.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                                                      Text('• سلف: ${cAdv.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                                                      Text('• منصرف: ${cPay.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF6D28D9))),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    'صافي هذا العميل: ${cNet > 0.5 ? "له ${cNet.toStringAsFixed(0)} ج" : (cNet < -0.5 ? "منصرف/سلف زائد ${cNet.abs().toStringAsFixed(0)} ج" : "خالص 0 ج ✓")}',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Cairo',
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w900,
+                                                      color: cNet > 0.5 ? const Color(0xFFB45309) : (cNet < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF047857)),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
+                                  // Tab 2: Shifts
                                   shifts.isEmpty
                                       ? const Center(child: Text('لا توجد ورديات مسجلة لهذا الممرض', style: TextStyle(color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)))
                                       : ListView.builder(
@@ -1570,6 +1645,27 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(nurse, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Cairo')),
+                                        Builder(builder: (_) {
+                                          final cNames = provider.getCaregiverClientNames(nurse);
+                                          if (cNames.isEmpty) return const SizedBox.shrink();
+                                          return Padding(
+                                            padding: const EdgeInsets.only(top: 3),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFF0FDFA),
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(color: const Color(0xFF5EEAD4)),
+                                              ),
+                                              child: Text(
+                                                '👤 العميل: ${cNames.join(' • ')}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F766E)),
+                                              ),
+                                            ),
+                                          );
+                                        }),
                                         const SizedBox(height: 4),
                                          Wrap(
                                            spacing: 6,

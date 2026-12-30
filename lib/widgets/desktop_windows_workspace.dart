@@ -400,8 +400,9 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     // =========================================================================
     // HOME DESKTOP MODE: Live Results KPI Cards + Full Windows Launcher Grid
     // =========================================================================
-    final activeClientsCount = provider.clients.where((c) => c.status == 'active').length;
+    final activeClientsCount = provider.activeClients.length;
     final radarAlerts = provider.activeLeakageAlertsCount;
+    final currentCycleSummary = provider.getMonthlyNetProfitSummary();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -468,14 +469,16 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   ),
                   const SizedBox(height: 14),
 
-                  // 6 Large Live Results KPI Cards
+                  // 7 Large Live Results KPI Cards
                   GridView.count(
-                    crossAxisCount: MediaQuery.of(context).size.width >= 1200 ? 3 : 2,
+                    crossAxisCount: MediaQuery.of(context).size.width >= 1250
+                        ? 4
+                        : (MediaQuery.of(context).size.width >= 820 ? 2 : 1),
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 2.55,
+                    childAspectRatio: MediaQuery.of(context).size.width >= 1250 ? 2.05 : 2.55,
                     children: [
                       _buildBigKpiCard(
                         icon: Icons.account_balance_wallet_rounded,
@@ -489,7 +492,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                         icon: Icons.people_alt_rounded,
                         title: 'الحالات النشطة والعملاء',
                         value: '$activeClientsCount حالة نشطة',
-                        sub: 'إجمالي ${provider.clients.length} عميل • اضغط لاختيار حالة وإدخال بياناتها',
+                        sub: 'إجمالي ${provider.clients.where((c) => c.id != 'cli_quick_visit').length} عميل • اضغط لاختيار حالة وإدخال بياناتها',
                         accent: const Color(0xFF0F766E),
                         onTap: () => _openWindow('clients'),
                       ),
@@ -510,10 +513,18 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                         onTap: () => _openWindow('daily_profit'),
                       ),
                       _buildBigKpiCard(
+                        icon: Icons.analytics_rounded,
+                        title: 'صافي ربح الدورة الحالية (دورة 23)',
+                        value: _fmtMoney(currentCycleSummary.netProfit),
+                        sub: '${currentCycleSummary.shiftsCount} وردية فعلية بالدورة • التراكمي: ${_fmtMoney(provider.netAccruedProfit)}',
+                        accent: const Color(0xFF047857),
+                        onTap: () => _openWindow('reports'),
+                      ),
+                      _buildBigKpiCard(
                         icon: Icons.pie_chart_rounded,
-                        title: 'الربح القابل للتوزيع (دورة 23)',
+                        title: 'الربح القابل للتوزيع (نقداً بالخزينة)',
                         value: _fmtMoney(provider.totalDistributableTreasuryCash),
-                        sub: 'تقفيل الشهر وخصم أو تأجيل سلف وأقساط الشركاء',
+                        sub: 'كاش حر بعد الاحتياطي وأمانات التمريض • تقفيل يوم 23',
                         accent: const Color(0xFF6D28D9),
                         onTap: () => _openWindow('profit'),
                       ),
@@ -970,6 +981,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     final paid = provider.getClientTotalPaid(client.id);
     final accrued = provider.getClientAccruedCost(client);
     final nurseName = (client.nurseAssigned ?? '').trim();
+    final caregiversBreakdown = provider.getClientCaregiversFinancialBreakdown(client.id);
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -1016,6 +1028,146 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
             ],
           ),
         ),
+        if (caregiversBreakdown.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(Icons.medical_services_rounded, color: Color(0xFFB45309), size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'كروت مقدمي الخدمة على حالة (${client.name}) — ${caregiversBreakdown.length} كادر:',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: caregiversBreakdown.map((rec) {
+              final nName = rec['nurseName'] as String;
+              final isCur = rec['isCurrentAssigned'] == true;
+              final nDays = rec['daysCount'] as int;
+              final nEarned = rec['earned'] as double;
+              final nAdv = rec['advances'] as double;
+              final nPay = rec['payouts'] as double;
+              final nOverall = rec['overallRemaining'] as double;
+              final otherClients = (rec['otherClients'] as List<String>);
+
+              return Container(
+                width: 390,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isCur ? const Color(0xFF10B981) : const Color(0xFFFCD34D),
+                    width: isCur ? 1.8 : 1.2,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            nName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isCur ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isCur ? 'الحالي على الحالة ✓' : 'مقدم خدمة سابق',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: isCur ? const Color(0xFF166534) : const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _smallBadge('📅 $nDays يوم هنا', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
+                        _smallBadge('أجر هنا: ${_fmtMoney(nEarned)}', const Color(0xFF0F766E), const Color(0xFFF0FDFA)),
+                        if (nAdv > 0) _smallBadge('سلف هنا: ${_fmtMoney(nAdv)}', const Color(0xFFB45309), const Color(0xFFFFFBEB)),
+                        if (nPay > 0) _smallBadge('منصرف هنا: ${_fmtMoney(nPay)}', const Color(0xFF6D28D9), const Color(0xFFF5F3FF)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: nOverall > 0.5
+                            ? const Color(0xFFFFFBEB)
+                            : (nOverall < -0.5 ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('صافي رصيد الكادر الآن:', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          Text(
+                            nOverall > 0.5
+                                ? 'له ${_fmtMoney(nOverall)}'
+                                : (nOverall < -0.5 ? 'عليه ${_fmtMoney(nOverall.abs())}' : 'خالص 0 ج ✓'),
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              color: nOverall > 0.5
+                                  ? const Color(0xFFB45309)
+                                  : (nOverall < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF047857)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (otherClients.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        '🏥 عمل أيضاً عند: ${otherClients.join(' • ')}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openWindow('nurse_detail', entityId: nName, title: 'حساب الممرضة: $nName'),
+                            icon: const Icon(Icons.badge_rounded, size: 14),
+                            label: const Text('فتح حسابه بكل عملائه', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: () => _openWindow('nurse_payout', entityId: nName, title: 'صرف / سلفة — $nName'),
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEA580C), foregroundColor: Colors.white),
+                          icon: const Icon(Icons.payments_rounded, size: 14),
+                          label: const Text('صرف / سلفة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
         const SizedBox(height: 18),
         const Text('اختر الشباك الفرعي (يفتح بملء الشاشة بالكامل):', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF334155))),
         const SizedBox(height: 12),
@@ -1089,7 +1241,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                     crossAxisCount: MediaQuery.of(context).size.width >= 1150 ? 3 : 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 2.9,
+                    childAspectRatio: 2.3,
                   ),
                   itemCount: nurses.length,
                   itemBuilder: (_, idx) {
@@ -1097,6 +1249,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                     final rem = provider.getNurseElapsedRemainingBalance(name);
                     final earned = provider.getNurseElapsedEarned(name);
                     final adv = provider.getNurseTotalAdvances(name);
+                    final clientNames = provider.getCaregiverClientNames(name);
 
                     return InkWell(
                       onTap: () => _openWindow('nurse_detail', entityId: name, title: 'حساب الممرضة: $name'),
@@ -1116,10 +1269,34 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: clientNames.isNotEmpty ? const Color(0xFFF0FDFA) : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: clientNames.isNotEmpty ? const Color(0xFF5EEAD4) : const Color(0xFFCBD5E1)),
+                                    ),
+                                    child: Text(
+                                      clientNames.isNotEmpty
+                                          ? '👤 العميل: ${clientNames.join(' • ')}'
+                                          : 'بدون عميل مرتبط حالياً',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: clientNames.isNotEmpty ? const Color(0xFF0F766E) : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
                                   Text('أجر: ${_fmtMoney(earned)} • سلف: ${_fmtMoney(adv)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF78350F))),
                                 ],
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1153,6 +1330,9 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
     final paid = provider.getNurseTotalPayouts(nurseName);
     final adv = provider.getNurseTotalAdvances(nurseName);
     final rem = provider.getNurseElapsedRemainingBalance(nurseName);
+    final cg = provider.findCaregiverByName(nurseName);
+    final openingBal = cg?.openingBalance ?? 0.0;
+    final clientsBreakdown = provider.getCaregiverClientsFinancialBreakdown(nurseName);
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -1171,7 +1351,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _miniStat('صافي الحساب', rem > 0.5 ? 'له ${_fmtMoney(rem)}' : (rem < -0.5 ? 'عليه ${_fmtMoney(rem.abs())}' : 'خالص 0 ج'), rem > 0.5 ? const Color(0xFFB45309) : (rem < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF059669)))),
+                  Expanded(child: _miniStat('صافي الحساب الكلي', rem > 0.5 ? 'له ${_fmtMoney(rem)}' : (rem < -0.5 ? 'عليه ${_fmtMoney(rem.abs())}' : 'خالص 0 ج'), rem > 0.5 ? const Color(0xFFB45309) : (rem < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF059669)))),
                   const SizedBox(width: 10),
                   Expanded(child: _miniStat('إجمالي الأجر', _fmtMoney(earned), const Color(0xFF0F172A))),
                   const SizedBox(width: 10),
@@ -1180,9 +1360,127 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   Expanded(child: _miniStat('السلف', _fmtMoney(adv), const Color(0xFFDC2626))),
                 ],
               ),
+              if (openingBal.abs() > 0.5) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: openingBal > 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: openingBal > 0 ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5)),
+                  ),
+                  child: Text(
+                    openingBal > 0
+                        ? '📌 رصيد افتتاحي/تسوية سابقة مرحلة له: +${_fmtMoney(openingBal)}'
+                        : '📌 رصيد افتتاحي/مديونية سابقة مرحلة عليه: -${_fmtMoney(openingBal.abs())}',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: openingBal > 0 ? const Color(0xFF166534) : const Color(0xFF991B1B),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
+        if (clientsBreakdown.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(Icons.groups_rounded, color: Color(0xFF0F766E), size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'تفاصيل حساب ($nurseName) عند كل عميل (${clientsBreakdown.length} عميل):',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: clientsBreakdown.map((rec) {
+              final cid = rec['clientId'] as String;
+              final cname = rec['clientName'] as String;
+              final isCur = rec['isCurrentClient'] == true;
+              final cDays = rec['daysCount'] as int;
+              final cEarned = rec['earned'] as double;
+              final cAdv = rec['advances'] as double;
+              final cPay = rec['payouts'] as double;
+              final cNet = rec['net'] as double;
+
+              return Container(
+                width: 380,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isCur ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                    width: isCur ? 1.8 : 1.1,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '👤 العميل: $cname',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                          ),
+                        ),
+                        if (isCur)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(6)),
+                            child: const Text('حالي ✓', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF166534))),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _smallBadge('📅 $cDays يوم', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
+                        _smallBadge('أجر: ${_fmtMoney(cEarned)}', const Color(0xFF0F766E), const Color(0xFFF0FDFA)),
+                        _smallBadge('سلف: ${_fmtMoney(cAdv)}', const Color(0xFFB45309), const Color(0xFFFFFBEB)),
+                        _smallBadge('منصرف: ${_fmtMoney(cPay)}', const Color(0xFF6D28D9), const Color(0xFFF5F3FF)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'الصافي على هذا العميل: ${cNet > 0.5 ? "له ${_fmtMoney(cNet)}" : (cNet < -0.5 ? "منصرف/سلف زائد ${_fmtMoney(cNet.abs())}" : "خالص 0 ج")}',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: cNet > 0.5 ? const Color(0xFFB45309) : (cNet < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF047857)),
+                          ),
+                        ),
+                        if (cid.isNotEmpty)
+                          TextButton(
+                            onPressed: () => _openWindow('client_detail', entityId: cid, title: 'ملف الحالة: $cname'),
+                            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), minimumSize: Size.zero),
+                            child: const Text('فتح الحالة ↙', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
         const SizedBox(height: 18),
         Wrap(
           spacing: 12,
@@ -1195,6 +1493,14 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _smallBadge(String text, Color fg, Color bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(text, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: fg)),
     );
   }
 

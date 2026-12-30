@@ -1312,6 +1312,27 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                                   : 'طاقم تمريض ورعاية صحية',
                                               style: TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                             ),
+                                            Builder(builder: (_) {
+                                              final cNames = provider.getCaregiverClientNames(caregiver.name);
+                                              if (cNames.isEmpty) return const SizedBox.shrink();
+                                              return Padding(
+                                                padding: const EdgeInsets.only(top: 5),
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFF0FDFA),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: const Color(0xFF5EEAD4)),
+                                                  ),
+                                                  child: Text(
+                                                    '👤 العميل: ${cNames.join(' • ')}',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F766E)),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
                                           ],
                                         ),
                                       ),
@@ -1996,6 +2017,19 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
                     ),
+                    Builder(builder: (_) {
+                      final cNames = provider.getCaregiverClientNames(caregiver.name);
+                      if (cNames.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '👤 العميل: ${cNames.join(' • ')}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F766E)),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: 3),
                     Wrap(
                       spacing: 6,

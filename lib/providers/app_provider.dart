@@ -648,6 +648,226 @@ class AppProvider extends ChangeNotifier {
     return map;
   }
 
+  /// إرجاع قائمة أسماء جميع العملاء المرتبطين بمقدم الخدمة (الحالي أولاً ثم السابقين من الورديات والحركات)
+  List<String> getCaregiverClientNames(String nurseName) {
+    final result = <String>[];
+    final seen = <String>{};
+    void addName(String? raw) {
+      final t = (raw ?? '').trim();
+      if (t.isEmpty || t == 'زيارة سريعة') return;
+      final key = t.toLowerCase();
+      if (seen.add(key)) result.add(t);
+    }
+
+    // 1. Currently assigned active clients first
+    for (final c in _clients) {
+      if (c.status == 'active' && c.id != 'cli_quick_visit' && isNurseNameMatch(c.nurseAssigned, nurseName)) {
+        addName(c.name);
+      }
+    }
+    // 2. Caregiver profile currentClientName
+    final cg = findCaregiverByName(nurseName);
+    if (cg != null && (cg.currentClientName ?? '').trim().isNotEmpty) {
+      addName(cg.currentClientName);
+    }
+    // 3. Clients from effective service days
+    for (final d in allEffectiveServiceDays) {
+      if (isNurseNameMatch(d.nurseName, nurseName)) {
+        addName(d.clientName);
+      }
+    }
+    // 4. Clients from nurse transactions (advances / payouts)
+    for (final t in _nurseTransactions) {
+      if (isNurseNameMatch(t.nurseName, nurseName)) {
+        if ((t.clientName ?? '').trim().isNotEmpty) {
+          addName(t.clientName);
+        } else if ((t.clientId ?? '').trim().isNotEmpty) {
+          final c = _clients.where((x) => x.id == t.clientId).firstOrNull;
+          if (c != null) addName(c.name);
+        }
+      }
+    }
+    return result;
+  }
+
+  /// تفصيل حسابات جميع مقدمي الخدمة الذين عملوا عند عميل محدد (كارت لكل مقدم خدمة بحسابه التفصيلي عند هذا العميل)
+  List<Map<String, dynamic>> getClientCaregiversFinancialBreakdown(String clientId) {
+    final client = _clients.where((c) => c.id == clientId).firstOrNull;
+    if (client == null) return [];
+
+    final now = DateTime.now();
+    final todayNorm = DateTime(now.year, now.month, now.day);
+    final effectiveDays = getEffectiveClientServiceDays(client);
+    final elapsedDays = effectiveDays.where((d) {
+      final dd = DateTime(d.date.year, d.date.month, d.date.day);
+      return !dd.isAfter(todayNorm);
+    }).toList();
+
+    final Map<String, Map<String, dynamic>> byNurse = {};
+
+    Map<String, dynamic> ensureNurse(String rawName) {
+      final canon = getCanonicalNurseName(rawName.trim().isEmpty ? 'ممرض غير محدد' : rawName.trim());
+      return byNurse.putIfAbsent(canon, () => {
+            'nurseName': canon,
+            'isCurrentAssigned': isNurseNameMatch(client.nurseAssigned, canon),
+            'daysCount': 0,
+            'earned': 0.0,
+            'advances': 0.0,
+            'payouts': 0.0,
+            'firstDate': null as DateTime?,
+            'lastDate': null as DateTime?,
+          });
+    }
+
+    // Ensure currently assigned caregiver always appears even before first elapsed day
+    if ((client.nurseAssigned ?? '').trim().isNotEmpty) {
+      ensureNurse(client.nurseAssigned!);
+    }
+
+    for (final d in elapsedDays) {
+      final rec = ensureNurse(d.nurseName);
+      rec['daysCount'] = (rec['daysCount'] as int) + 1;
+      rec['earned'] = (rec['earned'] as double) + d.nursePrice;
+      final fd = rec['firstDate'] as DateTime?;
+      final ld = rec['lastDate'] as DateTime?;
+      if (fd == null || d.date.isBefore(fd)) rec['firstDate'] = d.date;
+      if (ld == null || d.date.isAfter(ld)) rec['lastDate'] = d.date;
+    }
+
+    // Transactions linked to this client
+    for (final t in _nurseTransactions) {
+      final matchesClient = (t.clientId != null && t.clientId == client.id) ||
+          ((t.clientName ?? '').trim().isNotEmpty && t.clientName!.trim() == client.name.trim());
+      if (!matchesClient) continue;
+      final rec = ensureNurse(t.nurseName);
+      if (t.type == 'advance') {
+        rec['advances'] = (rec['advances'] as double) + t.amount;
+      } else {
+        rec['payouts'] = (rec['payouts'] as double) + t.amount;
+      }
+    }
+
+    final list = byNurse.values.map((rec) {
+      final name = rec['nurseName'] as String;
+      final earned = rec['earned'] as double;
+      final adv = rec['advances'] as double;
+      final pay = rec['payouts'] as double;
+      final cg = findCaregiverByName(name);
+      final allClients = getCaregiverClientNames(name);
+      final otherClients = allClients.where((cn) => cn.trim() != client.name.trim()).toList();
+      return {
+        ...rec,
+        'totalPaid': adv + pay,
+        'netForClient': earned - (adv + pay),
+        'overallRemaining': getNurseElapsedRemainingBalance(name),
+        'openingBalance': cg?.openingBalance ?? 0.0,
+        'otherClients': otherClients,
+        'phone': cg?.phone ?? '',
+        'code': cg?.code ?? '',
+      };
+    }).toList();
+
+    // Sort: currently assigned first, then by lastDate desc, then by earned desc
+    list.sort((a, b) {
+      final aCur = a['isCurrentAssigned'] == true ? 1 : 0;
+      final bCur = b['isCurrentAssigned'] == true ? 1 : 0;
+      if (aCur != bCur) return bCur.compareTo(aCur);
+      final aLast = a['lastDate'] as DateTime?;
+      final bLast = b['lastDate'] as DateTime?;
+      if (aLast != null && bLast != null) return bLast.compareTo(aLast);
+      return (b['earned'] as double).compareTo(a['earned'] as double);
+    });
+    return list;
+  }
+
+  /// تفصيل حساب مقدم خدمة محدد موزعاً على كل عميل عمل عنده (كارت مستقل لكل عميل)
+  List<Map<String, dynamic>> getCaregiverClientsFinancialBreakdown(String nurseName) {
+    final now = DateTime.now();
+    final todayNorm = DateTime(now.year, now.month, now.day);
+
+    final Map<String, Map<String, dynamic>> byClient = {};
+
+    Map<String, dynamic> ensureClient(String clientId, String clientName) {
+      final cid = clientId.trim();
+      final cname = clientName.trim().isEmpty ? 'حركات عامة غير مرتبطة بعميل' : clientName.trim();
+      final key = cid.isNotEmpty ? cid : 'name_${cname.toLowerCase()}';
+      final clientObj = cid.isNotEmpty
+          ? _clients.where((c) => c.id == cid).firstOrNull
+          : _clients.where((c) => c.name.trim() == cname).firstOrNull;
+      final resolvedId = clientObj?.id ?? cid;
+      final resolvedName = clientObj?.name ?? cname;
+      final isCurrent = clientObj != null &&
+          clientObj.status == 'active' &&
+          isNurseNameMatch(clientObj.nurseAssigned, nurseName);
+
+      return byClient.putIfAbsent(resolvedId.isNotEmpty ? resolvedId : key, () => {
+            'clientId': resolvedId,
+            'clientName': resolvedName,
+            'isCurrentClient': isCurrent,
+            'daysCount': 0,
+            'earned': 0.0,
+            'advances': 0.0,
+            'payouts': 0.0,
+            'firstDate': null as DateTime?,
+            'lastDate': null as DateTime?,
+          });
+    }
+
+    // 1. Currently assigned active clients
+    for (final c in _clients) {
+      if (c.status == 'active' && c.id != 'cli_quick_visit' && isNurseNameMatch(c.nurseAssigned, nurseName)) {
+        ensureClient(c.id, c.name);
+      }
+    }
+
+    // 2. Elapsed service days for this caregiver
+    for (final d in allEffectiveServiceDays) {
+      if (!isNurseNameMatch(d.nurseName, nurseName)) continue;
+      final dd = DateTime(d.date.year, d.date.month, d.date.day);
+      if (dd.isAfter(todayNorm)) continue;
+      final rec = ensureClient(d.clientId, d.clientName);
+      rec['daysCount'] = (rec['daysCount'] as int) + 1;
+      rec['earned'] = (rec['earned'] as double) + d.nursePrice;
+      final fd = rec['firstDate'] as DateTime?;
+      final ld = rec['lastDate'] as DateTime?;
+      if (fd == null || d.date.isBefore(fd)) rec['firstDate'] = d.date;
+      if (ld == null || d.date.isAfter(ld)) rec['lastDate'] = d.date;
+    }
+
+    // 3. Nurse transactions (advances / payouts)
+    for (final t in _nurseTransactions) {
+      if (!isNurseNameMatch(t.nurseName, nurseName)) continue;
+      final rec = ensureClient(t.clientId ?? '', t.clientName ?? '');
+      if (t.type == 'advance') {
+        rec['advances'] = (rec['advances'] as double) + t.amount;
+      } else {
+        rec['payouts'] = (rec['payouts'] as double) + t.amount;
+      }
+    }
+
+    final list = byClient.values.map((rec) {
+      final earned = rec['earned'] as double;
+      final adv = rec['advances'] as double;
+      final pay = rec['payouts'] as double;
+      return {
+        ...rec,
+        'totalPaid': adv + pay,
+        'net': earned - (adv + pay),
+      };
+    }).toList();
+
+    list.sort((a, b) {
+      final aCur = a['isCurrentClient'] == true ? 1 : 0;
+      final bCur = b['isCurrentClient'] == true ? 1 : 0;
+      if (aCur != bCur) return bCur.compareTo(aCur);
+      final aLast = a['lastDate'] as DateTime?;
+      final bLast = b['lastDate'] as DateTime?;
+      if (aLast != null && bLast != null) return bLast.compareTo(aLast);
+      return (b['earned'] as double).compareTo(a['earned'] as double);
+    });
+    return list;
+  }
+
   /// إجمالي أيام عمل كل ممرض على مستوى جميع الحالات
   Map<String, int> get allNursesDaysCount {
     final map = <String, int>{};

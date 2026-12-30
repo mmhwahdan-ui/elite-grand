@@ -800,48 +800,110 @@ class ClientDetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
 
-                      // Nurse Breakdown Badges
-                      if (nurseDaysMap.isNotEmpty) ...[
-                        const Text(
-                          'توزيع أيام ومستحقات أطقم التمريض:',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo'),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: nurseDaysMap.entries.map((entry) {
-                            final nurseName = entry.key;
-                            final days = entry.value;
-                            final dues = nurseCostMap[nurseName] ?? 0.0;
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.teal.shade50,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.teal.shade200),
+                      // Per-Caregiver Financial Breakdown Cards (shows every caregiver who worked on this client!)
+                      Builder(
+                        builder: (context) {
+                          final breakdown = provider.getClientCaregiversFinancialBreakdown(client.id);
+                          if (breakdown.isEmpty && nurseDaysMap.isEmpty) return const SizedBox.shrink();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '👩‍⚕️ كروت حسابات مقدمي الخدمة على هذه الحالة (${breakdown.length} كادر):',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A), fontFamily: 'Cairo'),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.badge, size: 16, color: Colors.teal),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '$nurseName: $days يوم (${dues.toStringAsFixed(0)} ج.م)',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.teal,
-                                      fontFamily: 'Cairo',
+                              const SizedBox(height: 8),
+                              ...breakdown.map((rec) {
+                                final nName = rec['nurseName'] as String;
+                                final isCur = rec['isCurrentAssigned'] == true;
+                                final nDays = rec['daysCount'] as int;
+                                final nEarned = rec['earned'] as double;
+                                final nAdv = rec['advances'] as double;
+                                final nPay = rec['payouts'] as double;
+                                final nOverall = rec['overallRemaining'] as double;
+                                final otherClients = rec['otherClients'] as List<String>;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: isCur ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isCur ? const Color(0xFF34D399) : const Color(0xFFFCD34D),
+                                      width: 1.3,
                                     ),
                                   ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(Icons.badge_rounded, size: 18, color: isCur ? const Color(0xFF047857) : const Color(0xFFB45309)),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              nName,
+                                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF0F172A)),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: isCur ? const Color(0xFF047857) : const Color(0xFFD97706),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              isCur ? 'الحالي ✓' : 'سابق',
+                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white, fontFamily: 'Cairo'),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        children: [
+                                          Text('📅 $nDays يوم هنا', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF1D4ED8))),
+                                          Text('• أجر هنا: ${nEarned.toStringAsFixed(0)} ج', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF0F766E))),
+                                          if (nAdv > 0)
+                                            Text('• سلف هنا: ${nAdv.toStringAsFixed(0)} ج', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFFB45309))),
+                                          if (nPay > 0)
+                                            Text('• منصرف هنا: ${nPay.toStringAsFixed(0)} ج', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF6D28D9))),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'صافي حساب الكادر الآن: ${nOverall > 0.5 ? "له ${nOverall.toStringAsFixed(0)} ج" : (nOverall < -0.5 ? "عليه ${nOverall.abs().toStringAsFixed(0)} ج" : "خالص 0 ج ✓")}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w900,
+                                              fontFamily: 'Cairo',
+                                              color: nOverall > 0.5 ? const Color(0xFFB45309) : (nOverall < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF047857)),
+                                            ),
+                                          ),
+                                          if (otherClients.isNotEmpty)
+                                            Flexible(
+                                              child: Text(
+                                                'عملاء آخرون: ${otherClients.join(" • ")}',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF475569)),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                              const SizedBox(height: 10),
+                            ],
+                          );
+                        },
+                      ),
 
                       if (provider.canDistributeShifts) ...[
                         SizedBox(
