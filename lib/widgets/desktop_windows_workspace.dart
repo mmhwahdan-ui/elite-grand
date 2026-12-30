@@ -1036,7 +1036,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
         activeClientName: activeCase,
       );
     }).toList()
-      ..sort((a, b) => provider.getNurseRemainingBalance(b).compareTo(provider.getNurseRemainingBalance(a)));
+      ..sort((a, b) => provider.getNurseElapsedRemainingBalance(b).compareTo(provider.getNurseElapsedRemainingBalance(a)));
 
     return Column(
       children: [
@@ -1081,8 +1081,8 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                   itemCount: nurses.length,
                   itemBuilder: (_, idx) {
                     final name = nurses[idx];
-                    final rem = provider.getNurseRemainingBalance(name);
-                    final earned = provider.getNurseTotalEarned(name);
+                    final rem = provider.getNurseElapsedRemainingBalance(name);
+                    final earned = provider.getNurseElapsedEarned(name);
                     final adv = provider.getNurseTotalAdvances(name);
 
                     return InkWell(
@@ -1136,10 +1136,10 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
 
   // ==================== FULL-SCREEN NURSE DETAIL SUB-WINDOW ====================
   Widget _buildNurseDetailSubWindow(BuildContext context, AppProvider provider, String nurseName) {
-    final earned = provider.getNurseTotalEarned(nurseName);
+    final earned = provider.getNurseElapsedEarned(nurseName);
     final paid = provider.getNurseTotalPayouts(nurseName);
     final adv = provider.getNurseTotalAdvances(nurseName);
-    final rem = provider.getNurseRemainingBalance(nurseName);
+    final rem = provider.getNurseElapsedRemainingBalance(nurseName);
 
     return ListView(
       padding: const EdgeInsets.all(20),

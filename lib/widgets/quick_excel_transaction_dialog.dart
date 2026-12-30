@@ -84,10 +84,11 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
   void _prefillNurseAdvanceIfNeeded() {
     if (_txType != 'nurse_payout' || _selectedNurseName == null) return;
     final provider = context.read<AppProvider>();
-    final advances = provider.getNurseTotalAdvances(_selectedNurseName!);
-    if (advances > 0 && (_advanceDeductCtrl.text.trim().isEmpty || _advanceDeductCtrl.text.trim() == '0')) {
+    // Only suggest advances recorded AFTER the nurse's last payout so old settled advances are NEVER double-deducted!
+    final unsettledAdv = provider.getNurseUnsettledAdvanceSuggestion(_selectedNurseName!);
+    if (unsettledAdv > 0 && (_advanceDeductCtrl.text.trim().isEmpty || _advanceDeductCtrl.text.trim() == '0')) {
       setState(() {
-        _advanceDeductCtrl.text = advances.toStringAsFixed(0);
+        _advanceDeductCtrl.text = unsettledAdv.toStringAsFixed(0);
       });
     }
   }
@@ -270,7 +271,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
                               _selectedNurseName = v;
                               _nurseSelectionError = false;
                               if (v != null) {
-                                final adv = provider.getNurseTotalAdvances(v);
+                                final adv = provider.getNurseUnsettledAdvanceSuggestion(v);
                                 _advanceDeductCtrl.text = adv.toStringAsFixed(0);
                                 // Suggest active assigned client ONLY if exact match exists
                                 if (_selectedClientId == null) {
@@ -303,7 +304,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
                               runSpacing: 6,
                               children: [
                                 _inlineInfo('إجمالي مستحق الممرض', _fmtMoney(provider.getNurseElapsedEarned(validNurseName)), const Color(0xFF0F766E)),
-                                _inlineInfo('سلف قائمة عليه', _fmtMoney(provider.getNurseTotalAdvances(validNurseName)), const Color(0xFFD97706)),
+                                _inlineInfo('سلف حديثة بعد آخر صرف', _fmtMoney(provider.getNurseUnsettledAdvanceSuggestion(validNurseName)), const Color(0xFFD97706)),
                                 _inlineInfo('الصافي المتبقي له', _fmtMoney(provider.getNurseElapsedRemainingBalance(validNurseName)), const Color(0xFF0A2540)),
                               ],
                             ),

@@ -1372,10 +1372,10 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
     double totalRemaining = 0;
 
     for (var n in allNurses) {
-      totalDays += provider.getNurseDaysCount(n);
-      totalEarned += provider.getNurseTotalEarned(n);
+      totalDays += provider.getNurseElapsedShifts(n).length;
+      totalEarned += provider.getNurseElapsedEarned(n);
       totalAdvances += provider.getNurseTotalAdvances(n);
-      totalRemaining += provider.getNurseRemainingBalance(n);
+      totalRemaining += provider.getNurseElapsedRemainingBalance(n);
     }
 
     return Directionality(
@@ -1543,10 +1543,10 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                       itemCount: filteredNurses.length,
                       itemBuilder: (ctx, idx) {
                         final nurse = filteredNurses[idx];
-                        final days = provider.getNurseDaysCount(nurse);
-                        final earned = provider.getNurseTotalEarned(nurse);
+                        final days = provider.getNurseElapsedShifts(nurse).length;
+                        final earned = provider.getNurseElapsedEarned(nurse);
                         final advances = provider.getNurseTotalAdvances(nurse);
-                        final remaining = provider.getNurseRemainingBalance(nurse);
+                        final remaining = provider.getNurseElapsedRemainingBalance(nurse);
 
                         return Card(
                           margin: const EdgeInsets.only(bottom: 12),

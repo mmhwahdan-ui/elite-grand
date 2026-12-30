@@ -1613,7 +1613,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hasPending) return 'معلق للمزامنة';
     switch (status) {
       case SyncStatus.success:
-        return 'سحابي متصل • v68';
+        return 'سحابي متصل • v69';
       case SyncStatus.syncing:
         return 'جاري المزامنة...';
       case SyncStatus.error:
@@ -1622,7 +1622,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return 'غير متصل (أوفلاين)';
       case SyncStatus.idle:
       default:
-        return 'سحابي متصل • v68';
+        return 'سحابي متصل • v69';
     }
   }
 

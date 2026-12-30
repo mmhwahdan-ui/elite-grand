@@ -494,7 +494,13 @@ class AppProvider extends ChangeNotifier {
       final DateTime endLimit;
       if (client.endDate != null) {
         final endLocal = client.endDate!.toLocal();
-        endLimit = DateTime(endLocal.year, endLocal.month, endLocal.day);
+        final candidateEnd = DateTime(endLocal.year, endLocal.month, endLocal.day);
+        // Anti-regression guard: if an active client has a stale endDate older than startDate, ignore it!
+        if (client.status == 'active' && candidateEnd.isBefore(startNorm)) {
+          endLimit = today;
+        } else {
+          endLimit = candidateEnd;
+        }
       } else {
         endLimit = today;
       }
@@ -555,9 +561,9 @@ class AppProvider extends ChangeNotifier {
     return all;
   }
 
-  // Filtered Client Lists
+  // Filtered Client Lists (exclude synthetic cli_quick_visit bucket from active nursing case counts!)
   List<ClientModel> get activeClients =>
-      _clients.where((c) => c.status == 'active').toList();
+      _clients.where((c) => c.status == 'active' && c.id != 'cli_quick_visit').toList();
 
   List<ClientModel> get pendingPricingClients =>
       _clients.where((c) => c.status == 'pending_pricing').toList();
@@ -758,10 +764,19 @@ class AppProvider extends ChangeNotifier {
   /// الرصيد الافتتاحي / الاحتياطي الإجباري المجمد للشركة (36,000 ج.م لا يدخل في الأرباح)
   static const double mandatoryReserve = 36000.0;
 
-  /// المتبقي من قرض رأس المال/الرصيد الافتتاحي لدى الشركاء (قروض الأقساط مثل قرض 6,000 ج على أ/ شيماء بخصم 1,000 ج/شهر)
+  /// هل هذا القرض ممول من أصل رأس المال/الاحتياطي الافتتاحي (مثل قرض 6,000 ج الأساسي على أ/ شيماء)
+  /// وليس سلفة جديدة على حساب الأرباح؟
+  static bool isCapitalReserveLoan(PartnerLoanModel l) {
+    if (l.id == 'loan_sh_6000') return true;
+    final note = l.notes.trim();
+    return l.repaymentType == 'installments' &&
+        (note.contains('رأس المال') || note.contains('الرصيد الافتتاحي'));
+  }
+
+  /// المتبقي من قرض رأس المال/الرصيد الافتتاحي لدى الشركاء (قرض 6,000 ج الأصلي فقط — لا يخصم السلف الجديدة من الاحتياطي!)
   double get capitalLoanOutstanding {
     return _partnerLoans
-        .where((l) => !l.isFullyPaid && l.repaymentType == 'installments')
+        .where((l) => !l.isFullyPaid && isCapitalReserveLoan(l))
         .fold(0.0, (sum, l) => sum + l.remainingAmount);
   }
 
@@ -771,13 +786,13 @@ class AppProvider extends ChangeNotifier {
     return (mandatoryReserve - capitalLoanOutstanding).clamp(0.0, mandatoryReserve);
   }
 
-  /// إجمالي مستحقات مقدمي الخدمة غير المنصرفة المعلقة لهم طرف الشركة الآن (محتجزة داخل الخزينة)
+  /// إجمالي مستحقات مقدمي الخدمة غير المنصرفة المعلقة لهم طرف الشركة حتى اليوم (موحد عبر كل الشاشات)
   double get totalUnpaidCaregiverDues {
     _ensureCacheDayFresh();
     if (_cachedTotalUnpaidCaregiverDues != null) return _cachedTotalUnpaidCaregiverDues!;
     double total = 0.0;
     for (final name in allNurseNames) {
-      final rem = getNurseRemainingBalance(name);
+      final rem = getNurseElapsedRemainingBalance(name);
       if (rem > 0) {
         total += rem;
       }
@@ -786,13 +801,13 @@ class AppProvider extends ChangeNotifier {
     return total;
   }
 
-  /// إجمالي السلف الزائدة على مقدمي الخدمة (مديونيات لهم على أنفسهم لصالح الشركة)
+  /// إجمالي السلف/المنصرف الزائد على مقدمي الخدمة حتى اليوم (مديونيات لهم على أنفسهم لصالح الشركة)
   double get totalCaregiverOverpaidAdvances {
     _ensureCacheDayFresh();
     if (_cachedTotalCaregiverOverpaidAdvances != null) return _cachedTotalCaregiverOverpaidAdvances!;
     double total = 0.0;
     for (final name in allNurseNames) {
-      final rem = getNurseRemainingBalance(name);
+      final rem = getNurseElapsedRemainingBalance(name);
       if (rem < 0) {
         total += rem.abs();
       }
@@ -808,10 +823,10 @@ class AppProvider extends ChangeNotifier {
         .fold(0.0, (sum, l) => sum + l.remainingAmount);
   }
 
-  /// إجمالي سلف الشركاء على حساب الأرباح (السلف العادية غير الممولة من رأس المال)
+  /// إجمالي سلف الشركاء على حساب الأرباح (كل السلف والأقساط غير الممولة من أصل رأس المال الافتتاحي)
   double get totalPartnerProfitAdvances {
     return _partnerLoans
-        .where((l) => !l.isFullyPaid && l.repaymentType != 'installments')
+        .where((l) => !l.isFullyPaid && !isCapitalReserveLoan(l))
         .fold(0.0, (sum, l) => sum + l.remainingAmount);
   }
 
@@ -3935,12 +3950,15 @@ class AppProvider extends ChangeNotifier {
     await storageService.saveDeletedIds(_deletedIds);
 
     // Ensure client status is active and nurse is assigned with confirmed rates
+    final effectiveStart = client.startDate ?? selectedDates.first;
+    final hasStaleInvertedEnd = client.endDate != null && client.endDate!.isBefore(effectiveStart);
     final updatedClient = client.copyWith(
       status: 'active',
       nurseAssigned: nurseName.trim().isNotEmpty ? nurseName.trim() : client.nurseAssigned,
       dailyPrice: clientPrice,
       nurseDailyPrice: nursePrice,
-      startDate: client.startDate ?? selectedDates.first,
+      startDate: effectiveStart,
+      clearEndDate: hasStaleInvertedEnd,
       openingBalance: clientOpeningBalance ?? client.openingBalance,
     );
     _clients[clientIndex] = updatedClient;
@@ -5813,6 +5831,30 @@ class AppProvider extends ChangeNotifier {
     return advances;
   }
 
+  /// السلفة الحديثة غير المخصومة بعد (السلف المسجلة بعد آخر عملية صرف مستحقات فقط — لمنع خصم نفس السلفة مرتين!)
+  double getNurseUnsettledAdvanceSuggestion(String nurseName) {
+    final txs = getNurseTransactions(nurseName);
+    if (txs.isEmpty) return 0.0;
+    DateTime? lastPayoutAt;
+    for (final t in txs) {
+      if (t.type == 'payout') {
+        final ts = t.createdAt.isAfter(t.date) ? t.createdAt : t.date;
+        if (lastPayoutAt == null || ts.isAfter(lastPayoutAt)) {
+          lastPayoutAt = ts;
+        }
+      }
+    }
+    double recentAdvances = 0.0;
+    for (final t in txs) {
+      if (t.type != 'advance') continue;
+      final ts = t.createdAt.isAfter(t.date) ? t.createdAt : t.date;
+      if (lastPayoutAt == null || ts.isAfter(lastPayoutAt)) {
+        recentAdvances += t.amount;
+      }
+    }
+    return recentAdvances;
+  }
+
   /// إجمالي صرف المستحقات / الأجور التي استلمها الممرض
   double getNurseTotalPayouts(String nurseName) {
     return _nurseTransactions
@@ -6321,32 +6363,49 @@ class AppProvider extends ChangeNotifier {
     String? clientId,
     String? clientName,
   }) async {
+    // Integrity guard: ensure clientId and clientName ALWAYS match each other accurately!
+    String? resolvedClientId = (clientId != null && clientId.trim().isNotEmpty) ? clientId.trim() : null;
+    String? resolvedClientName = (clientName != null && clientName.trim().isNotEmpty) ? clientName.trim() : null;
+    if (resolvedClientId != null) {
+      final byId = _clients.where((c) => c.id == resolvedClientId).firstOrNull;
+      if (byId != null) {
+        resolvedClientName = byId.name;
+      }
+    } else if (resolvedClientName != null) {
+      final byName = _clients.where((c) => _normalizeArabic(c.name) == _normalizeArabic(resolvedClientName!)).firstOrNull;
+      if (byName != null) {
+        resolvedClientId = byName.id;
+        resolvedClientName = byName.name;
+      }
+    }
+
+    final canonicalNurse = getCanonicalNurseName(nurseName.trim());
     final transId = 'ntr_${_uuid.v4().substring(0, 8)}';
     final newTrans = NurseTransactionModel(
       id: transId,
-      nurseName: nurseName.trim(),
+      nurseName: canonicalNurse,
       amount: amount,
       date: date,
       type: type,
       paymentChannel: paymentChannel,
       notes: notes.trim(),
       recordedBy: _currentUser?.username ?? 'wahdan',
-      clientId: clientId,
-      clientName: clientName,
+      clientId: resolvedClientId,
+      clientName: resolvedClientName,
       createdAt: DateTime.now(),
     );
 
     _nurseTransactions.insert(0, newTrans);
 
     // Record as company expense to maintain accurate treasury cash flow
-    final clientPart = (clientName != null && clientName.trim().isNotEmpty) ? ' (العميل: ${clientName.trim()})' : '';
+    final clientPart = (resolvedClientName != null && resolvedClientName.isNotEmpty) ? ' (العميل: $resolvedClientName)' : '';
     final expenseTitle = type == 'advance'
-        ? 'سلفة تمريض: ${nurseName.trim()}$clientPart'
-        : 'صرف مستحقات تمريض: ${nurseName.trim()}$clientPart';
+        ? 'سلفة تمريض: $canonicalNurse$clientPart'
+        : 'صرف مستحقات تمريض: $canonicalNurse$clientPart';
 
     final expNotes = [
       if (notes.trim().isNotEmpty) notes.trim(),
-      if (clientName != null && clientName.trim().isNotEmpty) 'العميل: ${clientName.trim()}',
+      if (resolvedClientName != null && resolvedClientName.isNotEmpty) 'العميل: $resolvedClientName',
     ].join(' | ');
 
     final newExpense = ExpenseModel(
@@ -6358,7 +6417,7 @@ class AppProvider extends ChangeNotifier {
       paymentChannel: paymentChannel,
       notes: expNotes,
       recordedBy: _currentUser?.username ?? 'wahdan',
-      relatedClientId: clientId,
+      relatedClientId: resolvedClientId,
       createdAt: DateTime.now(),
     );
 
@@ -6366,13 +6425,13 @@ class AppProvider extends ChangeNotifier {
     final actTitle = type == 'advance' ? 'تسجيل سلفة تمريض' : 'صرف مستحقات تمريض';
     await _logAction(
       title: actTitle,
-      description: 'تم $actTitle للممرض: ${nurseName.trim()} بمبلغ ${amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})$clientPart',
+      description: 'تم $actTitle للممرض: $canonicalNurse بمبلغ ${amount.toStringAsFixed(0)} ج.م (${_getChannelArabic(paymentChannel)})$clientPart',
       actionType: type == 'advance' ? 'nurse_advance' : 'nurse_payout',
       metadata: {
-        'nurseName': nurseName,
+        'nurseName': canonicalNurse,
         'amount': amount,
-        'clientId': clientId,
-        'clientName': clientName,
+        'clientId': resolvedClientId,
+        'clientName': resolvedClientName,
         'undo': {'kind': 'add_nurse_tx', 'id': transId, 'expenseId': newExpense.id},
       },
     );
