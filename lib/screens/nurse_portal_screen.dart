@@ -227,6 +227,8 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     final advances = provider.getNurseTotalAdvances(nurseName);
     final payouts = provider.getNurseTotalPayouts(nurseName);
     final remaining = provider.getNurseElapsedRemainingBalance(nurseName);
+    final inProgress24h = provider.getNurseInProgress24hShifts(nurseName);
+    final inProgress24hAmt = provider.getNurseInProgress24hAmount(nurseName);
     final existingPending = provider.duesRequests
         .where((r) => r.isPending && provider.isNurseNameMatch(r.nurseName, nurseName))
         .firstOrNull;
@@ -291,6 +293,22 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             color: remaining > 0.5 ? const Color(0xFF047857) : const Color(0xFF64748B),
                           ),
                         ),
+                        if (inProgress24h.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFF59E0B)),
+                            ),
+                            child: Text(
+                              '⏳ لديك ${inProgress24h.length} وردية 24 ساعة جارية الآن (${inProgress24hAmt.toStringAsFixed(0)} ج.م) — تضاف تلقائياً لمستحقاتك فور اكتمال الـ 24 ساعة (${inProgress24h.first.endTime ?? inProgress24h.first.startTime ?? ""}).',
+                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
                         const Divider(height: 16),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,

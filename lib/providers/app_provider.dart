@@ -580,6 +580,24 @@ class AppProvider extends ChangeNotifier {
       }
 
       if (!startNorm.isAfter(endLimit)) {
+        // استخراج آخر وقت استلام مسجّل لوردية 24 ساعة لهذه الحالة (مثل 06:30 م) لتطبيق قاعدة «كل 24 ساعة = يوم» بدقة
+        String? inherited24hStartTime;
+        int? inherited24hStartMins;
+        if (client.serviceType == 'hours24') {
+          final timed24h = explicitDays
+              .where((d) =>
+                  d.shiftType == 'hours24' &&
+                  d.startTime != null &&
+                  d.startTime!.trim().isNotEmpty &&
+                  parseTimeLabelToMinutes(d.startTime) != null)
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+          if (timed24h.isNotEmpty) {
+            inherited24hStartTime = timed24h.first.startTime!.trim();
+            inherited24hStartMins = parseTimeLabelToMinutes(inherited24hStartTime);
+          }
+        }
+
         DateTime cur = startNorm;
         final defaultNurse = (client.nurseAssigned != null && client.nurseAssigned!.trim().isNotEmpty)
             ? client.nurseAssigned!.trim()
@@ -588,19 +606,41 @@ class AppProvider extends ChangeNotifier {
           if (client.isActiveOnWeekday(cur.weekday)) {
             final key = _dateKey(cur);
             if (!loggedByDate.containsKey(key)) {
-              effective.add(ServiceDayModel(
-                id: 'calc_${client.id}_$key',
-                clientId: client.id,
-                clientName: client.name,
-                date: cur,
-                nurseName: defaultNurse,
-                shiftType: client.serviceType,
-                clientPrice: client.dailyPrice,
-                nursePrice: client.nurseDailyPrice,
-                notes: 'محسوب تلقائياً من عقد الحالة (${client.scheduleDescriptionArabic})',
-                recordedBy: client.createdBy,
-                createdAt: client.createdAt,
-              ));
+              // قاعدة الـ 24 ساعة: إذا كان اليوم هو اليوم الحالي (today) وكانت وردية أمس (24 ساعة) لا تزال جارية ولم تكمل 24 ساعة بعد، لا نولّد يوماً جديداً قبل موعد انتهائها!
+              bool blockEarlyToday = false;
+              if (client.serviceType == 'hours24' &&
+                  cur.year == today.year &&
+                  cur.month == today.month &&
+                  cur.day == today.day &&
+                  inherited24hStartMins != null) {
+                final todayShiftStart = DateTime(
+                  today.year,
+                  today.month,
+                  today.day,
+                  inherited24hStartMins ~/ 60,
+                  inherited24hStartMins % 60,
+                );
+                if (now.isBefore(todayShiftStart)) {
+                  blockEarlyToday = true;
+                }
+              }
+              if (!blockEarlyToday) {
+                effective.add(ServiceDayModel(
+                  id: 'calc_${client.id}_$key',
+                  clientId: client.id,
+                  clientName: client.name,
+                  date: cur,
+                  nurseName: defaultNurse,
+                  shiftType: client.serviceType,
+                  clientPrice: client.dailyPrice,
+                  nursePrice: client.nurseDailyPrice,
+                  startTime: inherited24hStartTime,
+                  endTime: inherited24hStartTime,
+                  notes: 'محسوب تلقائياً من عقد الحالة (${client.scheduleDescriptionArabic})',
+                  recordedBy: client.createdBy,
+                  createdAt: client.createdAt,
+                ));
+              }
             }
           }
           cur = cur.add(const Duration(days: 1));
@@ -6689,16 +6729,48 @@ class AppProvider extends ChangeNotifier {
     return getNurseTotalEarned(nurseName) - getNurseTotalReceived(nurseName);
   }
 
-  /// الورديات المنقضية المنفذة حتى تاريخ اليوم أو تاريخ محدد لمقدم الخدمة (من المصدر الموحد بدون ازدواجية)
+  /// هل اكتملت الـ 24 ساعة الكاملة لوردية إقامة 24 ساعة ذات وقت استلام محدد؟
+  /// - أي وردية 24 ساعة لها وقت بداية (مثل الأربعاء 06:30 م) تكتمل وتستحق الصرف بعد مرور 24 ساعة كاملة (الخميس 06:30 م).
+  /// - الورديات التي لها وقت انصراف فعلي مسجل (checkOutAt) أو بدون وقت استلام محدد (عقود قديمة) تُحتسب بالتاريخ مباشرة.
+  bool isShift24hMatured(ServiceDayModel d, DateTime now) {
+    if (d.shiftType != 'hours24') return true;
+    if (d.checkOutAt != null) return true;
+    final startMins = parseTimeLabelToMinutes(d.startTime);
+    if (startMins == null) return true;
+    final dLocal = d.date.toLocal();
+    final shiftStart = DateTime(dLocal.year, dLocal.month, dLocal.day, startMins ~/ 60, startMins % 60);
+    final shiftEnd24h = shiftStart.add(const Duration(hours: 24));
+    return !now.isBefore(shiftEnd24h);
+  }
+
+  /// الورديات المنقضية المكتملة (باحترام قاعدة كل 24 ساعة = يوم) حتى الآن أو حتى تاريخ محدد
   List<ServiceDayModel> getNurseElapsedShifts(String nurseName, {DateTime? asOfDate}) {
-    final cutoff = asOfDate ?? DateTime.now();
+    final now = DateTime.now();
+    final cutoff = asOfDate ?? now;
     final cutoffDate = DateTime(cutoff.year, cutoff.month, cutoff.day);
     return getNurseShifts(nurseName).where((d) {
       final dLocal = d.date.toLocal();
       final dNorm = DateTime(dLocal.year, dLocal.month, dLocal.day);
-      return !dNorm.isAfter(cutoffDate);
+      if (dNorm.isAfter(cutoffDate)) return false;
+      // عند الحساب اللحظي الآن (بدون asOfDate تاريخي): أي وردية 24 ساعة لها وقت بداية لا تدخل المستحق القابل للصرف قبل اكتمال الـ 24 ساعة!
+      if (asOfDate == null && !isShift24hMatured(d, now)) return false;
+      return true;
     }).toList();
   }
+
+  /// ورديات الـ 24 ساعة الجارية حالياً ولم تكمل 24 ساعة بعد (تظهر كمعلومة «قيد الاكتمال» لمقدم الخدمة والإدارة)
+  List<ServiceDayModel> getNurseInProgress24hShifts(String nurseName) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return getNurseShifts(nurseName).where((d) {
+      final dLocal = d.date.toLocal();
+      final dNorm = DateTime(dLocal.year, dLocal.month, dLocal.day);
+      return !dNorm.isAfter(today) && !isShift24hMatured(d, now);
+    }).toList();
+  }
+
+  double getNurseInProgress24hAmount(String nurseName) =>
+      getNurseInProgress24hShifts(nurseName).fold(0.0, (s, d) => s + d.nursePrice);
 
   /// إجمالي أجر مقدم الخدمة عن الأيام المنقضية المنفذة حتى تاريخ اليوم
   double getNurseElapsedEarned(String nurseName, {DateTime? asOfDate}) {
