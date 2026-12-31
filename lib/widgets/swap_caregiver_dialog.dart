@@ -28,6 +28,10 @@ class SwapCaregiverDialog extends StatefulWidget {
 class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
   late DateTime _effectiveDate;
   late TimeOfDay _swapTime;
+  late TimeOfDay _outgoingStartTime;
+  late TimeOfDay _incomingEndTime;
+  bool _splitHandoverDay = true;
+  bool _incomingEndManuallyChanged = false;
   late DateTime _clientPriceEffectiveDate;
   bool _clientPriceDateManuallyChanged = false;
   final TextEditingController _searchCtrl = TextEditingController();
@@ -37,6 +41,8 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
   late TextEditingController _newNurseQualCtrl;
   late TextEditingController _newNursePriceCtrl;
   late TextEditingController _newClientPriceCtrl;
+  late TextEditingController _outgoingPayOverrideCtrl;
+  late TextEditingController _incomingPayOverrideCtrl;
   late TextEditingController _reasonCtrl;
 
   CaregiverModel? _selectedCaregiver;
@@ -57,6 +63,12 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     final now = DateTime.now();
     _effectiveDate = DateTime(now.year, now.month, now.day);
     _swapTime = TimeOfDay.fromDateTime(now);
+    _outgoingStartTime = const TimeOfDay(hour: 8, minute: 0);
+    _incomingEndTime = widget.client.serviceType == 'hours24'
+        ? const TimeOfDay(hour: 8, minute: 0)
+        : const TimeOfDay(hour: 20, minute: 0);
+    final oldName = effectiveOldNurseName;
+    _splitHandoverDay = oldName != 'غير محدد' && oldName != 'متغير';
     _clientPriceEffectiveDate = _effectiveDate;
     _newNurseNameCtrl = TextEditingController();
     _newNursePhoneCtrl = TextEditingController();
@@ -68,6 +80,8 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _newClientPriceCtrl = TextEditingController(
       text: widget.client.dailyPrice > 0 ? widget.client.dailyPrice.toStringAsFixed(0) : '',
     );
+    _outgoingPayOverrideCtrl = TextEditingController();
+    _incomingPayOverrideCtrl = TextEditingController();
     _reasonCtrl = TextEditingController();
   }
 
@@ -80,8 +94,18 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _newNurseQualCtrl.dispose();
     _newNursePriceCtrl.dispose();
     _newClientPriceCtrl.dispose();
+    _outgoingPayOverrideCtrl.dispose();
+    _incomingPayOverrideCtrl.dispose();
     _reasonCtrl.dispose();
     super.dispose();
+  }
+
+  double _hoursBetween(TimeOfDay start, TimeOfDay end) {
+    final sMin = start.hour * 60 + start.minute;
+    final eMin = end.hour * 60 + end.minute;
+    int diff = eMin - sMin;
+    if (diff <= 0) diff += 24 * 60;
+    return (diff / 60.0).clamp(0.5, 24.0);
   }
 
   String _formatSwapTime(TimeOfDay t) {
@@ -335,6 +359,195 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                                 ),
                               ],
                             ),
+                            if (oldNurse != 'غير محدد' && oldNurse != 'متغير') ...[
+                              const SizedBox(height: 10),
+                              Builder(builder: (_) {
+                                final fullShiftHrs = AppProvider.standardShiftHoursForType(widget.client.serviceType);
+                                final outHrs = _hoursBetween(_outgoingStartTime, _swapTime).clamp(0.5, fullShiftHrs - 0.5);
+                                final inHrs = _incomingEndManuallyChanged
+                                    ? _hoursBetween(_swapTime, _incomingEndTime).clamp(0.5, fullShiftHrs)
+                                    : (fullShiftHrs - outHrs).clamp(0.5, fullShiftHrs);
+                                final autoOutWage = (oldNurseRate * (outHrs / fullShiftHrs)).roundToDouble();
+                                final autoInWage = (parsedNewNursePrice * (inHrs / fullShiftHrs)).roundToDouble();
+                                final shownOutWage = double.tryParse(_outgoingPayOverrideCtrl.text.trim()) ?? autoOutWage;
+                                final shownInWage = double.tryParse(_incomingPayOverrideCtrl.text.trim()) ?? autoInWage;
+
+                                return Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: _splitHandoverDay ? const Color(0xFFF5F3FF) : Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: _splitHandoverDay ? const Color(0xFFA78BFA) : const Color(0xFFCBD5E1),
+                                      width: _splitHandoverDay ? 1.4 : 1.0,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Switch(
+                                            value: _splitHandoverDay,
+                                            activeColor: const Color(0xFF6D28D9),
+                                            onChanged: (v) => setState(() => _splitHandoverDay = v),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Expanded(
+                                            child: Text(
+                                              '🔄 إظهار الممرضتين في يوم التبديل وحساب أجر كل بنت أوتوماتيك بالساعة',
+                                              style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (_splitHandoverDay) ...[
+                                        const SizedBox(height: 6),
+                                        // Outgoing nurse timing & auto wage
+                                        Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: const Color(0xFFFCD34D)),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      '1) المغادرة: $oldNurse (${outHrs % 1 == 0 ? outHrs.toStringAsFixed(0) : outHrs.toStringAsFixed(1)} س)',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    'أوتوماتيك: ${autoOutWage.toStringAsFixed(0)} ج',
+                                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB45309)),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 5),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment: WrapCrossAlignment.center,
+                                                children: [
+                                                  OutlinedButton.icon(
+                                                    icon: const Icon(Icons.play_arrow_rounded, size: 13),
+                                                    label: Text('استلمت: ${_formatSwapTime(_outgoingStartTime)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), minimumSize: const Size(0, 26)),
+                                                    onPressed: () async {
+                                                      final p = await showTimePicker(context: context, initialTime: _outgoingStartTime);
+                                                      if (p != null) setState(() => _outgoingStartTime = p);
+                                                    },
+                                                  ),
+                                                  Text('← سلمت: ${_formatSwapTime(_swapTime)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF78350F))),
+                                                  SizedBox(
+                                                    width: 110,
+                                                    height: 28,
+                                                    child: TextField(
+                                                      controller: _outgoingPayOverrideCtrl,
+                                                      keyboardType: TextInputType.number,
+                                                      onChanged: (_) => setState(() {}),
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+                                                      decoration: InputDecoration(
+                                                        hintText: '${autoOutWage.toStringAsFixed(0)} ج (تلقائي)',
+                                                        isDense: true,
+                                                        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        // Incoming nurse timing & auto wage
+                                        Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: const Color(0xFF6EE7B7)),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      '2) المستلمة: ${_newNurseNameCtrl.text.trim().isEmpty ? "الممرضة الجديدة" : _newNurseNameCtrl.text.trim()} (${inHrs % 1 == 0 ? inHrs.toStringAsFixed(0) : inHrs.toStringAsFixed(1)} س)',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    'أوتوماتيك: ${autoInWage.toStringAsFixed(0)} ج',
+                                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 5),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment: WrapCrossAlignment.center,
+                                                children: [
+                                                  Text('استلمت: ${_formatSwapTime(_swapTime)} ←', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF065F46))),
+                                                  OutlinedButton.icon(
+                                                    icon: const Icon(Icons.flag_rounded, size: 13),
+                                                    label: Text('نهاية الوردية: ${_formatSwapTime(_incomingEndTime)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), minimumSize: const Size(0, 26)),
+                                                    onPressed: () async {
+                                                      final p = await showTimePicker(context: context, initialTime: _incomingEndTime);
+                                                      if (p != null) {
+                                                        setState(() {
+                                                          _incomingEndTime = p;
+                                                          _incomingEndManuallyChanged = true;
+                                                        });
+                                                      }
+                                                    },
+                                                  ),
+                                                  SizedBox(
+                                                    width: 110,
+                                                    height: 28,
+                                                    child: TextField(
+                                                      controller: _incomingPayOverrideCtrl,
+                                                      keyboardType: TextInputType.number,
+                                                      onChanged: (_) => setState(() {}),
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+                                                      decoration: InputDecoration(
+                                                        hintText: '${autoInWage.toStringAsFixed(0)} ج (تلقائي)',
+                                                        isDense: true,
+                                                        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          '✅ العميل يتحسب عليه يوم واحد فقط (${parsedNewClientPrice.toStringAsFixed(0)} ج) • مجموع أجر الممرضتين في يوم التبديل: ${(shownOutWage + shownInWage).toStringAsFixed(0)} ج',
+                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
                             const SizedBox(height: 6),
                             Text(
                               'سيتم تجميد وحفظ الأيام السابقة (${elapsedShifts.length} يوم) باسم «$oldNurse» وبالأسعار القديمة (${oldClientRate.toStringAsFixed(0)} ج عميل / ${oldNurseRate.toStringAsFixed(0)} ج تمريض) دون أي تعديل رجعي.',
@@ -910,6 +1123,14 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
 
     try {
       final provider = context.read<AppProvider>();
+      final fullShiftHrs = AppProvider.standardShiftHoursForType(widget.client.serviceType);
+      final outHrs = _hoursBetween(_outgoingStartTime, _swapTime).clamp(0.5, fullShiftHrs - 0.5);
+      final inHrs = _incomingEndManuallyChanged
+          ? _hoursBetween(_swapTime, _incomingEndTime).clamp(0.5, fullShiftHrs)
+          : (fullShiftHrs - outHrs).clamp(0.5, fullShiftHrs);
+      final outOverride = double.tryParse(_outgoingPayOverrideCtrl.text.trim());
+      final inOverride = double.tryParse(_incomingPayOverrideCtrl.text.trim());
+
       await provider.swapCaregiverMidWeek(
         clientId: widget.client.id,
         oldNurseName: effectiveOldNurseName,
@@ -924,6 +1145,15 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
         newNurseQualification: _newNurseQualCtrl.text.trim(),
         createCaregiverIfMissing: _createCaregiverIfMissing,
         reason: _reasonCtrl.text.trim(),
+        splitHandoverDay: _splitHandoverDay,
+        outgoingStartTime: _formatSwapTime(_outgoingStartTime),
+        outgoingEndTime: _formatSwapTime(_swapTime),
+        incomingStartTime: _formatSwapTime(_swapTime),
+        incomingEndTime: _formatSwapTime(_incomingEndTime),
+        outgoingHours: outHrs,
+        incomingHours: inHrs,
+        outgoingNursePriceOverride: outOverride,
+        incomingNursePriceOverride: inOverride,
       );
 
       if (mounted) {

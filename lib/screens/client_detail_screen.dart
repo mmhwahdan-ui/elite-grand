@@ -957,22 +957,40 @@ class ClientDetailScreen extends StatelessWidget {
                           ),
                         )
                       else ...[
-                        // List of logged service days
+                        // List of logged service days (including split handover days showing both outgoing & incoming nurses!)
                         ...clientDays.map((day) {
+                          final isSplit = day.isHandoverSplit;
+                          final isIncoming = day.handoverRole == 'incoming';
+                          final isOutgoing = day.handoverRole == 'outgoing';
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
+                              color: isSplit
+                                  ? (isIncoming ? const Color(0xFFF5F3FF) : const Color(0xFFFFFBEB))
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                color: isSplit
+                                    ? (isIncoming ? const Color(0xFFA78BFA) : const Color(0xFFF59E0B))
+                                    : const Color(0xFFE2E8F0),
+                                width: isSplit ? 1.4 : 1.0,
+                              ),
                             ),
                             child: Row(
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-                                  child: const Icon(Icons.event_available, color: AppTheme.primary, size: 20),
+                                  backgroundColor: isSplit
+                                      ? (isIncoming ? const Color(0xFFEDE9FE) : const Color(0xFFFEF3C7))
+                                      : AppTheme.primary.withValues(alpha: 0.1),
+                                  child: Icon(
+                                    isSplit ? Icons.swap_horiz_rounded : Icons.event_available,
+                                    color: isSplit
+                                        ? (isIncoming ? const Color(0xFF6D28D9) : const Color(0xFFB45309))
+                                        : AppTheme.primary,
+                                    size: 20,
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -988,6 +1006,20 @@ class ClientDetailScreen extends StatelessWidget {
                                             dateFormat.format(day.date),
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Cairo'),
                                           ),
+                                          if (isSplit)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: isIncoming ? const Color(0xFF6D28D9) : const Color(0xFFB45309),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                isIncoming
+                                                    ? '🔄 يوم تبديل • استلام جديد'
+                                                    : (isOutgoing ? '🔄 يوم تبديل • تسليم/انصراف' : '🔄 يوم تبديل'),
+                                                style: const TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                              ),
+                                            ),
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(

@@ -25,6 +25,10 @@ class ServiceDayModel {
   final double? checkOutLongitude;
   final DateTime? checkOutAt;
 
+  // يوم تبديل مشترك بين ممرضتين (تسليم + استلام في نفس اليوم بحساب ساعات أوتوماتيك)
+  final bool isHandoverSplit;
+  final String? handoverRole; // 'outgoing' (تسليم/انصراف) | 'incoming' (استلام جديد) | null
+
   ServiceDayModel({
     required this.id,
     required this.clientId,
@@ -47,7 +51,31 @@ class ServiceDayModel {
     this.checkOutLatitude,
     this.checkOutLongitude,
     this.checkOutAt,
+    this.isHandoverSplit = false,
+    this.handoverRole,
   });
+
+  /// الساعات القياسية للوردية الكاملة
+  double get fullShiftHours {
+    switch (shiftType) {
+      case 'hours24':
+        return 24.0;
+      case 'hours12':
+        return 12.0;
+      case 'hours10':
+        return 10.0;
+      case 'hours8':
+        return 8.0;
+      default:
+        return 12.0;
+    }
+  }
+
+  /// نسبة اليوم المنفذ (1.0 لليوم الكامل، أو جزء اليوم في يوم التبديل)
+  double get dayFraction {
+    if (!isHandoverSplit || hoursCount == null || hoursCount! <= 0) return 1.0;
+    return (hoursCount! / fullShiftHours).clamp(0.05, 1.0);
+  }
 
   // Gross profit for this specific day
   double get companyDayProfit => clientPrice - nursePrice;
@@ -94,14 +122,17 @@ class ServiceDayModel {
   String get timeRangeDisplay {
     final hasStart = startTime != null && startTime!.trim().isNotEmpty;
     final hasEnd = endTime != null && endTime!.trim().isNotEmpty;
+    final hrsSuffix = (isHandoverSplit && hoursCount != null && hoursCount! > 0)
+        ? ' (${hoursCount! % 1 == 0 ? hoursCount!.toStringAsFixed(0) : hoursCount!.toStringAsFixed(1)} س)'
+        : '';
     if (hasStart && hasEnd) {
-      return 'من $startTime إلى $endTime';
+      return 'من $startTime إلى $endTime$hrsSuffix';
     } else if (hasStart) {
-      return 'استلام: $startTime';
+      return 'استلام: $startTime$hrsSuffix';
     } else if (hasEnd) {
-      return 'إنهاء: $endTime';
+      return 'إنهاء: $endTime$hrsSuffix';
     }
-    return '';
+    return hrsSuffix.trim();
   }
 
   ServiceDayModel copyWith({
@@ -126,6 +157,8 @@ class ServiceDayModel {
     double? checkOutLatitude,
     double? checkOutLongitude,
     DateTime? checkOutAt,
+    bool? isHandoverSplit,
+    String? handoverRole,
   }) {
     return ServiceDayModel(
       id: id ?? this.id,
@@ -149,6 +182,8 @@ class ServiceDayModel {
       checkOutLatitude: checkOutLatitude ?? this.checkOutLatitude,
       checkOutLongitude: checkOutLongitude ?? this.checkOutLongitude,
       checkOutAt: checkOutAt ?? this.checkOutAt,
+      isHandoverSplit: isHandoverSplit ?? this.isHandoverSplit,
+      handoverRole: handoverRole ?? this.handoverRole,
     );
   }
 
@@ -179,6 +214,8 @@ class ServiceDayModel {
         'checkOutLongitude': checkOutLongitude,
         if (checkOutAt != null) 'checkOutAt': checkOutAt!.toIso8601String(),
       },
+      if (isHandoverSplit) 'isHandoverSplit': true,
+      if (handoverRole != null && handoverRole!.isNotEmpty) 'handoverRole': handoverRole,
     };
   }
 
@@ -221,6 +258,8 @@ class ServiceDayModel {
       checkOutLatitude: hasOut ? safeOutLat : null,
       checkOutLongitude: hasOut ? safeOutLng : null,
       checkOutAt: hasOut && map['checkOutAt'] != null ? DateTime.tryParse(map['checkOutAt']) : null,
+      isHandoverSplit: map['isHandoverSplit'] == true,
+      handoverRole: map['handoverRole']?.toString(),
     );
   }
 }

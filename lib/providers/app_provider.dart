@@ -478,15 +478,34 @@ class AppProvider extends ChangeNotifier {
 
     final List<ServiceDayModel> effective = [];
 
-    // 1. Add explicitly logged working shifts (skip day_off markers; deduplicate accidental duplicates on same date)
+    // 1. Add explicitly logged working shifts (skip day_off markers; preserve both nurses on handover split days!)
     for (final entry in loggedByDate.entries) {
       final daysOnDate = entry.value;
       if (daysOnDate.any((d) => d.shiftType == 'day_off')) {
         continue;
       }
-      // Keep the most recently created record if duplicate entries exist for the exact same client & date
-      daysOnDate.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      effective.add(daysOnDate.first);
+      final hasHandoverSplit = daysOnDate.any((d) => d.isHandoverSplit);
+      if (hasHandoverSplit && daysOnDate.length > 1) {
+        // Deduplicate by canonical nurse name so each nurse on a handover day appears once (outgoing + incoming)
+        final Map<String, ServiceDayModel> byNurse = {};
+        daysOnDate.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        for (final d in daysOnDate) {
+          final key = getCanonicalNurseName(d.nurseName).toLowerCase();
+          byNurse.putIfAbsent(key, () => d);
+        }
+        final splitList = byNurse.values.toList();
+        // Show incoming (latest) above outgoing on the same date
+        splitList.sort((a, b) {
+          final aOrd = a.handoverRole == 'incoming' ? 0 : 1;
+          final bOrd = b.handoverRole == 'incoming' ? 0 : 1;
+          return aOrd.compareTo(bOrd);
+        });
+        effective.addAll(splitList);
+      } else {
+        // Keep the most recently created record if accidental duplicate entries exist for the exact same client & date
+        daysOnDate.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        effective.add(daysOnDate.first);
+      }
     }
 
     // 2. Fill remaining contractual working days that were not explicitly overridden
@@ -598,9 +617,12 @@ class AppProvider extends ChangeNotifier {
     return list;
   }
 
-  /// حساب عدد أيام الخدمة الفعلية للعميل (بالمصدر الموحد يوم بيوم بدون ازدواجية)
+  /// حساب عدد أيام الخدمة الفعلية للعميل (بالمصدر الموحد يوم بيوم بدون ازدواجية؛ يوم التبديل المشترك يُحسب يوماً واحداً للعميل)
   int getClientServedDaysCount(ClientModel client) {
-    return getEffectiveClientServiceDays(client).length;
+    return getEffectiveClientServiceDays(client)
+        .map((d) => _dateKey(d.date))
+        .toSet()
+        .length;
   }
 
   /// إجمالي المستحق على العميل للخدمة (إيرادات العميل الفعلية)
@@ -3428,6 +3450,136 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
+  /// حساب الساعات القياسية للوردية حسب نوع الخدمة
+  static double standardShiftHoursForType(String shiftType) {
+    switch (shiftType) {
+      case 'hours24':
+        return 24.0;
+      case 'hours12':
+        return 12.0;
+      case 'hours10':
+        return 10.0;
+      case 'hours8':
+        return 8.0;
+      default:
+        return 12.0;
+    }
+  }
+
+  /// تحويل نص توقيت عربي أو إنجليزي (مثل 08:00 ص / 08:00 م / 08:00 PM / 20:00) إلى دقائق منذ منتصف الليل
+  static int? parseTimeLabelToMinutes(String? raw) {
+    if (raw == null) return null;
+    final s = _toWesternDigits(raw).trim().toLowerCase();
+    if (s.isEmpty) return null;
+    final match = RegExp(r'(\d{1,2})\s*:\s*(\d{1,2})').firstMatch(s);
+    if (match == null) return null;
+    int h = int.tryParse(match.group(1)!) ?? 0;
+    final m = int.tryParse(match.group(2)!) ?? 0;
+    final isPm = s.contains('م') || s.contains('pm');
+    final isAm = s.contains('ص') || s.contains('am');
+    if (isPm && h < 12) h += 12;
+    if (isAm && h == 12) h = 0;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  }
+
+  /// حساب مدة الشغل بالساعات بين وقت البداية والنهاية (مع دعم عبور منتصف الليل)
+  static double computeDurationHoursFromLabels(String? startLabel, String? endLabel, {double fallbackHours = 12.0}) {
+    final sMin = parseTimeLabelToMinutes(startLabel);
+    final eMin = parseTimeLabelToMinutes(endLabel);
+    if (sMin == null || eMin == null) return fallbackHours;
+    int diff = eMin - sMin;
+    if (diff <= 0) diff += 24 * 60;
+    return (diff / 60.0).clamp(0.5, 24.0);
+  }
+
+  /// إدراج أو تحديث سجل وردية مع دعم يوم التبديل المشترك بين ممرضتين في نفس اليوم
+  ServiceDayModel _upsertHandoverShiftForNurse(ServiceDayModel incoming) {
+    final targetKey = _dateKey(incoming.date);
+    final existingIdx = _serviceDays.indexWhere((d) =>
+        d.clientId == incoming.clientId &&
+        _dateKey(d.date) == targetKey &&
+        isNurseNameMatch(d.nurseName, incoming.nurseName));
+    if (existingIdx != -1) {
+      final keptId = _serviceDays[existingIdx].id;
+      final normalized = incoming.copyWith(id: keptId);
+      _serviceDays[existingIdx] = normalized;
+      return normalized;
+    } else {
+      final concrete = incoming.id.startsWith('calc_')
+          ? incoming.copyWith(id: 'day_${_uuid.v4().substring(0, 8)}')
+          : incoming;
+      _serviceDays.insert(0, concrete);
+      return concrete;
+    }
+  }
+
+  /// إعادة حساب يوم تبديل مشترك (سجلين لممرضتين في نفس اليوم) تلقائياً بالساعة بدون مضاعفة سعر العميل
+  void _recalculateHandoverSplitPair(String clientId, DateTime date) {
+    final client = _clients.where((c) => c.id == clientId).firstOrNull;
+    if (client == null) return;
+    final key = _dateKey(date);
+    final indices = <int>[];
+    for (int i = 0; i < _serviceDays.length; i++) {
+      final d = _serviceDays[i];
+      if (d.clientId == clientId && _dateKey(d.date) == key && d.shiftType != 'day_off') {
+        indices.add(i);
+      }
+    }
+    if (indices.length != 2) return;
+    final a = _serviceDays[indices[0]];
+    final b = _serviceDays[indices[1]];
+    if (isNurseNameMatch(a.nurseName, b.nurseName)) return;
+
+    final int outIdx = a.handoverRole == 'outgoing'
+        ? indices[0]
+        : (b.handoverRole == 'outgoing'
+            ? indices[1]
+            : (a.createdAt.isBefore(b.createdAt) ? indices[0] : indices[1]));
+    final int inIdx = outIdx == indices[0] ? indices[1] : indices[0];
+    final outDay = _serviceDays[outIdx];
+    final inDay = _serviceDays[inIdx];
+
+    final fullHours = standardShiftHoursForType(client.serviceType);
+    double outHours = outDay.hoursCount ??
+        computeDurationHoursFromLabels(outDay.startTime, outDay.endTime ?? inDay.startTime, fallbackHours: fullHours / 2);
+    outHours = outHours.clamp(0.5, fullHours - 0.5);
+    double inHours = inDay.hoursCount ??
+        (fullHours - outHours).clamp(0.5, fullHours);
+    if ((outHours + inHours) > fullHours + 0.1) {
+      inHours = (fullHours - outHours).clamp(0.5, fullHours);
+    }
+
+    final outCg = findCaregiverByName(outDay.nurseName);
+    final inCg = findCaregiverByName(inDay.nurseName);
+    final double fullOutNurseRate = (outCg != null && outCg.dailyPrice > 0) ? outCg.dailyPrice : client.nurseDailyPrice;
+    final double fullInNurseRate = client.nurseDailyPrice > 0
+        ? client.nurseDailyPrice
+        : ((inCg != null && inCg.dailyPrice > 0) ? inCg.dailyPrice : fullOutNurseRate);
+
+    final double outNursePay = (fullOutNurseRate * (outHours / fullHours)).roundToDouble();
+    final double inNursePay = (fullInNurseRate * (inHours / fullHours)).roundToDouble();
+    final double totalHrs = (outHours + inHours) > 0 ? (outHours + inHours) : fullHours;
+    final double outClientShare = (client.dailyPrice * (outHours / totalHrs)).roundToDouble();
+    final double inClientShare = (client.dailyPrice - outClientShare).clamp(0.0, client.dailyPrice);
+
+    _serviceDays[outIdx] = outDay.copyWith(
+      isHandoverSplit: true,
+      handoverRole: 'outgoing',
+      endTime: outDay.endTime ?? inDay.startTime,
+      hoursCount: double.parse(outHours.toStringAsFixed(1)),
+      nursePrice: outNursePay,
+      clientPrice: outClientShare,
+    );
+    _serviceDays[inIdx] = inDay.copyWith(
+      isHandoverSplit: true,
+      handoverRole: 'incoming',
+      hoursCount: double.parse(inHours.toStringAsFixed(1)),
+      nursePrice: inNursePay,
+      clientPrice: inClientShare,
+    );
+  }
+
   /// ضمان وجود سجل واحد فقط لكل (عميل + تاريخ) لمنع الازدواجية المحاسبية نهائياً
   ServiceDayModel _upsertSingleShiftForDate(ServiceDayModel incoming) {
     final targetKey = _dateKey(incoming.date);
@@ -3802,23 +3954,40 @@ class AppProvider extends ChangeNotifier {
     final idx = _serviceDays.indexWhere((d) => d.id == targetId);
     if (idx != -1) {
       final old = _serviceDays[idx];
+      final nowDt = checkOutAt ?? DateTime.now();
+      double? computedHours = hoursCount;
+      if (computedHours == null) {
+        if (old.checkInAt != null) {
+          final mins = nowDt.difference(old.checkInAt!).inMinutes;
+          if (mins >= 15) {
+            computedHours = double.parse((mins / 60.0).clamp(0.5, 24.0).toStringAsFixed(1));
+          }
+        } else if (old.startTime != null && old.startTime!.trim().isNotEmpty) {
+          computedHours = double.parse(
+            computeDurationHoursFromLabels(old.startTime, effectiveEndTime, fallbackHours: old.fullShiftHours)
+                .toStringAsFixed(1),
+          );
+        }
+      }
       _serviceDays[idx] = old.copyWith(
         endTime: effectiveEndTime,
-        hoursCount: hoursCount ?? old.hoursCount,
+        hoursCount: computedHours ?? old.hoursCount,
         checkOutLatitude: checkOutLatitude,
         checkOutLongitude: checkOutLongitude,
-        checkOutAt: checkOutAt ?? DateTime.now(),
+        checkOutAt: nowDt,
         notes: notes != null && notes.trim().isNotEmpty
             ? '${old.notes.isNotEmpty ? "${old.notes} • " : ""}$notes'
             : old.notes,
       );
+      // إذا كان هناك ممرضة أخرى استلمت في نفس اليوم (يوم تبديل)، نعيد حساب أجر كل ممرضة بالساعة تلقائياً
+      _recalculateHandoverSplitPair(old.clientId, old.date);
       if (checkOutLatitude != null && checkOutLongitude != null) {
         final cgIdx = _caregivers.indexWhere((c) => isNurseNameMatch(c.name, old.nurseName));
         if (cgIdx != -1) {
           _caregivers[cgIdx] = _caregivers[cgIdx].copyWith(
             lastLatitude: checkOutLatitude,
             lastLongitude: checkOutLongitude,
-            lastLocationUpdate: checkOutAt ?? DateTime.now(),
+            lastLocationUpdate: nowDt,
             lastLocationSource: 'shift_checkout',
           );
           _invalidateDerivedCaches();
@@ -3826,10 +3995,9 @@ class AppProvider extends ChangeNotifier {
         }
       }
       final gpsStr = checkOutLatitude != null ? ' [موقع جغرافي مثبت 📍]' : '';
-      final nowDt = checkOutAt ?? DateTime.now();
       final elapsedHours = old.checkInAt != null
           ? nowDt.difference(old.checkInAt!).inMinutes / 60.0
-          : (hoursCount ?? old.hoursCount ?? 0.0);
+          : (computedHours ?? old.hoursCount ?? 0.0);
       final exceeded12h = old.shiftType == 'hours12' && elapsedHours >= 12.0;
 
       // تشغيل رادار تسريب الحالات فوراً عند إنهاء الخدمة (سواء بعد الـ 12 ساعة أو بصفة عامة) + إشعار قوي لطقم الإدارة
@@ -6282,6 +6450,7 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// تبديل مقدم الخدمة لحالة في وسط الأسبوع بسلاسة مع تسوية المنقضي وتحويل المتبقي
+  /// ويدعم تقسيم يوم التبديل بين الممرضتين (تسليم + استلام) بحساب أوتوماتيك بالساعة دون مضاعفة سعر العميل
   Future<int> swapCaregiverMidWeek({
     required String clientId,
     required String oldNurseName,
@@ -6296,6 +6465,15 @@ class AppProvider extends ChangeNotifier {
     String? newNurseQualification,
     bool createCaregiverIfMissing = false,
     String reason = 'تبديل مقدم الخدمة',
+    bool splitHandoverDay = false,
+    String? outgoingStartTime,
+    String? outgoingEndTime,
+    String? incomingStartTime,
+    String? incomingEndTime,
+    double? outgoingHours,
+    double? incomingHours,
+    double? outgoingNursePriceOverride,
+    double? incomingNursePriceOverride,
   }) async {
     final clientIndex = _clients.indexWhere((c) => c.id == clientId);
     if (clientIndex == -1) return 0;
@@ -6367,10 +6545,15 @@ class AppProvider extends ChangeNotifier {
     int modifiedDaysCount = 0;
     final dateFmt = DateFormat('yyyy/MM/dd');
     final bool oldWasUnassigned = cleanOldNurse == 'غير محدد' || cleanOldNurse == 'متغير';
+    final bool shouldSplitToday = splitHandoverDay && !oldWasUnassigned && !isNurseNameMatch(cleanOldNurse, cleanNewNurse);
+
     for (int i = 0; i < _serviceDays.length; i++) {
       final day = _serviceDays[i];
       if (day.clientId == clientId && day.shiftType != 'day_off') {
         final dNorm = DateTime(day.date.year, day.date.month, day.date.day);
+        if (shouldSplitToday && dNorm == effectiveNorm) {
+          continue; // سيتم إنشاء سجلي التسليم والاستلام المشتركين ليوم التبديل بالأسفل
+        }
         final bool applyNurse = !dNorm.isBefore(effectiveNorm) &&
             (oldWasUnassigned || day.nurseName.trim().isEmpty || isNurseNameMatch(day.nurseName, cleanOldNurse));
         final bool applyClientPrice = clientPriceChanged && !dNorm.isBefore(effectiveClientPriceNorm);
@@ -6389,6 +6572,86 @@ class AppProvider extends ChangeNotifier {
           modifiedDaysCount++;
         }
       }
+    }
+
+    // 2.5. في حالة «يوم تبديل مشترك بين ممرضتين»: إنشاء سجلين في نفس اليوم (تسليم المغادرة + استلام الجديدة) بحساب أوتوماتيك بالساعة
+    if (shouldSplitToday) {
+      // إزالة أي سجلات قديمة غير مقسّمة في نفس يوم التبديل لمنع التضارب
+      for (int i = _serviceDays.length - 1; i >= 0; i--) {
+        final d = _serviceDays[i];
+        if (d.clientId == clientId && _dateKey(d.date) == _dateKey(effectiveNorm)) {
+          if (!_deletedIds.contains(d.id)) _deletedIds.add(d.id);
+          _serviceDays.removeAt(i);
+        }
+      }
+      final double fullHours = standardShiftHoursForType(client.serviceType);
+      final String outStart = (outgoingStartTime ?? '').trim().isNotEmpty ? outgoingStartTime!.trim() : '08:00 ص';
+      final String outEnd = (outgoingEndTime ?? '').trim().isNotEmpty
+          ? outgoingEndTime!.trim()
+          : (cleanSwapTime.isNotEmpty ? cleanSwapTime : '08:00 م');
+      final String inStart = (incomingStartTime ?? '').trim().isNotEmpty ? incomingStartTime!.trim() : outEnd;
+      final String inEnd = (incomingEndTime ?? '').trim().isNotEmpty ? incomingEndTime!.trim() : outStart;
+
+      final double calcOutHrs = (outgoingHours != null && outgoingHours > 0)
+          ? outgoingHours.clamp(0.5, fullHours)
+          : computeDurationHoursFromLabels(outStart, outEnd, fallbackHours: fullHours / 2);
+      final double calcInHrs = (incomingHours != null && incomingHours > 0)
+          ? incomingHours.clamp(0.5, fullHours)
+          : (fullHours - calcOutHrs).clamp(0.5, fullHours);
+
+      final double dayClientPrice = (clientPriceChanged && !effectiveNorm.isBefore(effectiveClientPriceNorm))
+          ? effectiveNewClientPrice
+          : client.dailyPrice;
+      final double totalSplitHrs = (calcOutHrs + calcInHrs) > 0 ? (calcOutHrs + calcInHrs) : fullHours;
+      final double outClientShare = (dayClientPrice * (calcOutHrs / totalSplitHrs)).roundToDouble();
+      final double inClientShare = (dayClientPrice - outClientShare).clamp(0.0, dayClientPrice);
+
+      final double outNursePay = outgoingNursePriceOverride ??
+          (client.nurseDailyPrice * (calcOutHrs / fullHours)).roundToDouble();
+      final double inNursePay = incomingNursePriceOverride ??
+          (effectiveNewNursePrice * (calcInHrs / fullHours)).roundToDouble();
+
+      final nowStamp = DateTime.now();
+      final outgoingRecord = ServiceDayModel(
+        id: 'day_${_uuid.v4().substring(0, 8)}',
+        clientId: clientId,
+        clientName: client.name,
+        date: effectiveNorm,
+        nurseName: getCanonicalNurseName(cleanOldNurse),
+        shiftType: client.serviceType,
+        clientPrice: outClientShare,
+        nursePrice: outNursePay,
+        startTime: outStart,
+        endTime: outEnd,
+        hoursCount: double.parse(calcOutHrs.toStringAsFixed(1)),
+        isHandoverSplit: true,
+        handoverRole: 'outgoing',
+        notes: '🔄 يوم تبديل (تسليم إلى $cleanNewNurse) • ${calcOutHrs.toStringAsFixed(calcOutHrs % 1 == 0 ? 0 : 1)} ساعة${reason.trim().isNotEmpty ? ' | $reason' : ''}',
+        recordedBy: _currentUser?.username ?? 'wahdan',
+        createdAt: nowStamp,
+      );
+      final incomingRecord = ServiceDayModel(
+        id: 'day_${_uuid.v4().substring(0, 8)}',
+        clientId: clientId,
+        clientName: client.name,
+        date: effectiveNorm,
+        nurseName: cleanNewNurse,
+        shiftType: client.serviceType,
+        clientPrice: inClientShare,
+        nursePrice: inNursePay,
+        startTime: inStart,
+        endTime: inEnd,
+        hoursCount: double.parse(calcInHrs.toStringAsFixed(1)),
+        isHandoverSplit: true,
+        handoverRole: 'incoming',
+        notes: '🔄 يوم تبديل (استلام من $cleanOldNurse) • ${calcInHrs.toStringAsFixed(calcInHrs % 1 == 0 ? 0 : 1)} ساعة${reason.trim().isNotEmpty ? ' | $reason' : ''}',
+        recordedBy: _currentUser?.username ?? 'wahdan',
+        createdAt: nowStamp.add(const Duration(milliseconds: 50)),
+      );
+      _serviceDays.insert(0, outgoingRecord);
+      _serviceDays.insert(0, incomingRecord);
+      modifiedDaysCount += 2;
+      await storageService.saveDeletedIds(_deletedIds);
     }
 
     // 3. تحديث بيانات عقد الحالة اعتباراً من التبديل
@@ -9605,6 +9868,74 @@ class AppProvider extends ChangeNotifier {
         _invalidateDerivedCaches();
     await storageService.saveCaregivers(_caregivers);
       }
+    }
+
+    // فحص ذكي ليوم التبديل التلقائي: هل يوجد ممرض آخر مسجل على نفس الحالة في نفس اليوم؟
+    final dateKey = _dateKey(date);
+    final existingOtherIdx = _serviceDays.indexWhere((d) =>
+        d.clientId == clientId &&
+        _dateKey(d.date) == dateKey &&
+        d.shiftType != 'day_off' &&
+        !isNurseNameMatch(d.nurseName, cg.name));
+
+    if (existingOtherIdx != -1) {
+      // يوم تبديل تلقائي بالحضور والانصراف: لا نمسح سجل الممرضة الأولى بل نقسم اليوم بينهما أوتوماتيك بالساعة!
+      final other = _serviceDays[existingOtherIdx];
+      final fullHours = standardShiftHoursForType(client.serviceType);
+      final cleanStart = startTime.trim().isNotEmpty ? startTime.trim() : DateFormat('hh:mm a').format(checkInAt ?? DateTime.now());
+      final cleanEnd = endTime.trim().isNotEmpty ? endTime.trim() : (other.startTime ?? '08:00 ص');
+      final otherStart = (other.startTime ?? '').trim().isNotEmpty ? other.startTime!.trim() : '08:00 ص';
+      final otherEnd = (other.endTime ?? '').trim().isNotEmpty ? other.endTime!.trim() : cleanStart;
+      final outHours = other.hoursCount ??
+          computeDurationHoursFromLabels(otherStart, otherEnd, fallbackHours: fullHours / 2);
+      final inHours = hoursCount ??
+          (fullHours - outHours).clamp(0.5, fullHours);
+
+      _serviceDays[existingOtherIdx] = other.copyWith(
+        startTime: otherStart,
+        endTime: otherEnd,
+        hoursCount: double.parse(outHours.clamp(0.5, fullHours).toStringAsFixed(1)),
+        isHandoverSplit: true,
+        handoverRole: 'outgoing',
+        notes: other.notes.contains('يوم تبديل')
+            ? other.notes
+            : '${other.notes.isNotEmpty ? "${other.notes} | " : ""}🔄 يوم تبديل تلقائي (تسليم إلى ${cg.name})',
+      );
+
+      final incomingDay = ServiceDayModel(
+        id: 'day_${_uuid.v4().substring(0, 8)}',
+        clientId: clientId,
+        clientName: client.name,
+        date: DateTime(date.year, date.month, date.day),
+        nurseName: getCanonicalNurseName(cg.name),
+        shiftType: shiftType,
+        clientPrice: clientRate,
+        nursePrice: nurseRate,
+        notes: '${notes.trim().isNotEmpty ? "${notes.trim()} | " : ""}🔄 يوم تبديل تلقائي (استلام من ${other.nurseName})',
+        recordedBy: cg.name,
+        createdAt: DateTime.now(),
+        startTime: cleanStart,
+        endTime: cleanEnd,
+        hoursCount: double.parse(inHours.clamp(0.5, fullHours).toStringAsFixed(1)),
+        checkInLatitude: hasValidCheckIn ? checkInLatitude : null,
+        checkInLongitude: hasValidCheckIn ? checkInLongitude : null,
+        checkInAccuracy: hasValidCheckIn ? checkInAccuracy : null,
+        checkInAt: hasValidCheckIn ? checkInAt : null,
+        isHandoverSplit: true,
+        handoverRole: 'incoming',
+      );
+      _upsertHandoverShiftForNurse(incomingDay);
+      _recalculateHandoverSplitPair(clientId, date);
+
+      await _logAction(
+        title: '🔄 تبديل وردية تلقائي بالحضور والانصراف',
+        description: 'تم إثبات حضور (${cg.name}) الساعة $cleanStart بعد (${other.nurseName}) على حالة ${client.name} — وتم تقسيم أجر اليوم بينهما تلقائياً بالساعة دون مضاعفة سعر العميل',
+        actionType: 'swap_caregiver',
+        metadata: {'clientId': clientId, 'clientName': client.name, 'oldNurse': other.nurseName, 'newNurse': cg.name},
+      );
+      _invalidateDerivedCaches();
+      await _persistAndSync();
+      return;
     }
 
     await recordServiceDay(
