@@ -2,6 +2,7 @@ import '../widgets/manual_adjust_client_balance_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
+import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/location_service.dart';
@@ -957,265 +958,503 @@ class ClientDetailScreen extends StatelessWidget {
                           ),
                         )
                       else ...[
-                        // List of logged service days (including split handover days showing both outgoing & incoming nurses!)
-                        ...clientDays.map((day) {
-                          final isSplit = day.isHandoverSplit;
-                          final isIncoming = day.handoverRole == 'incoming';
-                          final isOutgoing = day.handoverRole == 'outgoing';
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: isSplit
-                                  ? (isIncoming ? const Color(0xFFF5F3FF) : const Color(0xFFFFFBEB))
-                                  : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isSplit
-                                    ? (isIncoming ? const Color(0xFFA78BFA) : const Color(0xFFF59E0B))
-                                    : const Color(0xFFE2E8F0),
-                                width: isSplit ? 1.4 : 1.0,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: isSplit
-                                      ? (isIncoming ? const Color(0xFFEDE9FE) : const Color(0xFFFEF3C7))
-                                      : AppTheme.primary.withValues(alpha: 0.1),
-                                  child: Icon(
-                                    isSplit ? Icons.swap_horiz_rounded : Icons.event_available,
-                                    color: isSplit
-                                        ? (isIncoming ? const Color(0xFF6D28D9) : const Color(0xFFB45309))
-                                        : AppTheme.primary,
-                                    size: 20,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Wrap(
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        children: [
-                                          Text(
-                                            dateFormat.format(day.date),
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Cairo'),
-                                          ),
-                                          if (isSplit)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: isIncoming ? const Color(0xFF6D28D9) : const Color(0xFFB45309),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                isIncoming
-                                                    ? '🔄 يوم تبديل • استلام جديد'
-                                                    : (isOutgoing ? '🔄 يوم تبديل • تسليم/انصراف' : '🔄 يوم تبديل'),
-                                                style: const TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                              ),
+                        // تجميع أيام الخدمة حسب التاريخ لإظهار الممرضتين معاً في كارت واحد واضح في أي يوم تبديل + زر تعديل مباشر للاثنين!
+                        Builder(
+                          builder: (context) {
+                            final canEditDay = provider.canEditAnyData ||
+                                provider.isManager ||
+                                provider.isAccountant ||
+                                provider.isFollowup;
+                            final Map<String, List<ServiceDayModel>> byDateMap = {};
+                            for (final d in clientDays) {
+                              final dk =
+                                  '${d.date.year}-${d.date.month.toString().padLeft(2, '0')}-${d.date.day.toString().padLeft(2, '0')}';
+                              byDateMap.putIfAbsent(dk, () => []).add(d);
+                            }
+                            final dateKeys = byDateMap.keys.toList()..sort((a, b) => b.compareTo(a));
+
+                            String endingNurseForKey(String dk) {
+                              final list = byDateMap[dk]!;
+                              if (list.length > 1) {
+                                final inc = list.where((x) => x.handoverRole == 'incoming').firstOrNull;
+                                if (inc != null) return inc.nurseName;
+                              }
+                              return list.first.nurseName;
+                            }
+
+                            return Column(
+                              children: List.generate(dateKeys.length, (gIdx) {
+                                final dk = dateKeys[gIdx];
+                                final group = byDateMap[dk]!;
+                                final prevDateKey = (gIdx + 1 < dateKeys.length) ? dateKeys[gIdx + 1] : null;
+                                final prevDayNurse = prevDateKey != null ? endingNurseForKey(prevDateKey) : null;
+
+                                // CASE 1: Explicit 2-nurse split handover day (outgoing + incoming on same date)
+                                if (group.length >= 2) {
+                                  final outDay = group.where((x) => x.handoverRole == 'outgoing').firstOrNull ?? group.last;
+                                  final inDay = group.where((x) => x.handoverRole == 'incoming').firstOrNull ?? group.first;
+                                  final totalClientPrice = outDay.clientPrice + inDay.clientPrice;
+                                  final totalNursesPay = outDay.nursePrice + inDay.nursePrice;
+                                  final totalProfit = totalClientPrice - totalNursesPay;
+
+                                  return Container(
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF5F3FF),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: const Color(0xFF8B5CF6), width: 1.6),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const CircleAvatar(
+                                              radius: 17,
+                                              backgroundColor: Color(0xFFEDE9FE),
+                                              child: Icon(Icons.swap_horiz_rounded, color: Color(0xFF6D28D9), size: 20),
                                             ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: Colors.blue.shade50,
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: Colors.blue.shade200),
-                                            ),
-                                            child: Text(
-                                              day.shiftTypeArabic,
-                                              style: TextStyle(fontSize: 10, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                            ),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: Colors.teal.shade50,
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: Colors.teal.shade200),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(Icons.badge, size: 10, color: Colors.teal),
-                                                const SizedBox(width: 3),
-                                                Text(
-                                                  day.nurseName,
-                                                  style: const TextStyle(fontSize: 10, color: Colors.teal, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          if (day.timeRangeDisplay.isNotEmpty)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.purple.shade50,
-                                                borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: Colors.purple.shade200),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment: WrapCrossAlignment.center,
                                                 children: [
-                                                  const Icon(Icons.access_time_rounded, size: 10, color: Colors.purple),
-                                                  const SizedBox(width: 3),
                                                   Text(
-                                                    day.timeRangeDisplay,
-                                                    style: const TextStyle(fontSize: 10, color: Colors.purple, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                    dateFormat.format(inDay.date),
+                                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, fontFamily: 'Cairo'),
+                                                  ),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFF6D28D9),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: const Text(
+                                                      '🔄 يوم تبديل (ممرضتان في نفس اليوم)',
+                                                      style: TextStyle(fontSize: 10.5, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                                    ),
+                                                  ),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.blue.shade50,
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: Colors.blue.shade200),
+                                                    ),
+                                                    child: Text(
+                                                      inDay.shiftTypeArabic,
+                                                      style: TextStyle(fontSize: 10, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                    ),
                                                   ),
                                                 ],
                                               ),
                                             ),
-                                          if (day.hasGpsCheckIn)
-                                            InkWell(
-                                              onTap: () => LocationService.openMapUrl(day.checkInMapsUrl!),
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.green.shade50,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(color: Colors.green.shade300),
-                                                ),
-                                                child: const Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(Icons.location_on, size: 11, color: Colors.green),
-                                                    SizedBox(width: 3),
-                                                    Text(
-                                                      'حضور GPS 📍',
-                                                      style: TextStyle(fontSize: 10, color: Colors.green, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                            if (canEditDay) ...[
+                                              TextButton.icon(
+                                                onPressed: () {
+                                                  showDialog(
+                                                    context: context,
+                                                    builder: (_) => EditServiceDayDialog(
+                                                      serviceDay: inDay,
+                                                      client: client,
+                                                      initialEnableHandoverSplit: true,
+                                                      pairedOutgoingDay: outDay,
+                                                      pairedIncomingDay: inDay,
                                                     ),
-                                                  ],
+                                                  );
+                                                },
+                                                icon: const Icon(Icons.edit_rounded, size: 15, color: Color(0xFF6D28D9)),
+                                                label: const Text('تعديل التبديل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF6D28D9))),
+                                                style: TextButton.styleFrom(
+                                                  backgroundColor: Colors.white,
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  minimumSize: Size.zero,
                                                 ),
                                               ),
-                                            ),
-                                          if (day.hasGpsCheckOut)
-                                            InkWell(
-                                              onTap: () => LocationService.openMapUrl(day.checkOutMapsUrl!),
-                                              child: Container(
+                                              IconButton(
+                                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                                tooltip: 'إلغاء هذا اليوم',
+                                                onPressed: () async {
+                                                  final action = await showDeleteServiceDayDialog(
+                                                    context: context,
+                                                    provider: provider,
+                                                    client: client,
+                                                    date: inDay.date,
+                                                    clientPrice: totalClientPrice,
+                                                    nursePrice: totalNursesPay,
+                                                    nurseName: '${outDay.nurseName} / ${inDay.nurseName}',
+                                                    isExplicitManualRecord: true,
+                                                  );
+                                                  if (action == null || action == DeleteServiceDayAction.cancel) return;
+                                                  if (action == DeleteServiceDayAction.markDayOffRefund) {
+                                                    await provider.markClientDayOff(
+                                                      clientId: client.id,
+                                                      date: inDay.date,
+                                                      notes: 'إلغاء يوم تبديل وردية (رد ${totalClientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
+                                                    );
+                                                  } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                                                    await provider.deleteServiceDay(outDay.id, markAsDayOff: false);
+                                                    await provider.deleteServiceDay(inDay.id, markAsDayOff: false);
+                                                  }
+                                                },
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        // 1) Outgoing Nurse Box
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFFFBEB),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: const Color(0xFFFCD34D)),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.blue.shade50,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(color: Colors.blue.shade300),
-                                                ),
-                                                child: const Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(Icons.flag_rounded, size: 11, color: Colors.blue),
-                                                    SizedBox(width: 3),
-                                                    Text(
-                                                      'انصراف GPS 🏁',
-                                                      style: TextStyle(fontSize: 10, color: Colors.blue, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                                    ),
-                                                  ],
+                                                decoration: BoxDecoration(color: const Color(0xFFB45309), borderRadius: BorderRadius.circular(5)),
+                                                child: const Text('1) تسليم (المغادرة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  '${outDay.nurseName}${outDay.timeRangeDisplay.isNotEmpty ? "  •  🕒 ${outDay.timeRangeDisplay}" : ""}',
+                                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF78350F)),
                                                 ),
                                               ),
-                                            ),
-                                        ],
+                                              Text(
+                                                'أجرها: ${outDay.nursePrice.toStringAsFixed(0)} ج.م',
+                                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFB45309)),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        // 2) Incoming Nurse Box
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFECFDF5),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: const Color(0xFF6EE7B7)),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(color: const Color(0xFF047857), borderRadius: BorderRadius.circular(5)),
+                                                child: const Text('2) استلام (الجديدة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  '${inDay.nurseName}${inDay.timeRangeDisplay.isNotEmpty ? "  •  🕒 ${inDay.timeRangeDisplay}" : ""}',
+                                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                                                ),
+                                              ),
+                                              Text(
+                                                'أجرها: ${inDay.nursePrice.toStringAsFixed(0)} ج.م',
+                                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 12,
+                                          runSpacing: 4,
+                                          children: [
+                                            Text('سعر العميل (يوم واحد): ${totalClientPrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo')),
+                                            Text('إجمالي أجر الممرضتين: ${totalNursesPay.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Cairo')),
+                                            Text('مكسب اليوم: ${totalProfit.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: totalProfit >= 0 ? const Color(0xFF047857) : Colors.red, fontFamily: 'Cairo')),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                // CASE 2 & 3: Single record on date (auto-detects transition from previous day!)
+                                final day = group.first;
+                                final bool isTransitionDay = prevDayNurse != null &&
+                                    prevDayNurse.trim().isNotEmpty &&
+                                    day.nurseName.trim().isNotEmpty &&
+                                    !provider.isNurseNameMatch(prevDayNurse, day.nurseName);
+
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: isTransitionDay ? const Color(0xFFFFFBEB) : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: isTransitionDay ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
+                                      width: isTransitionDay ? 1.4 : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 18,
+                                        backgroundColor: isTransitionDay
+                                            ? const Color(0xFFFEF3C7)
+                                            : AppTheme.primary.withValues(alpha: 0.1),
+                                        child: Icon(
+                                          isTransitionDay ? Icons.swap_horiz_rounded : Icons.event_available,
+                                          color: isTransitionDay ? const Color(0xFFB45309) : AppTheme.primary,
+                                          size: 20,
+                                        ),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            'سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo'),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            'يومية الممرض: ${day.nursePrice.toStringAsFixed(0)} ج.م',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Cairo'),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            'مكسب اليوم: ${day.companyDayProfit.toStringAsFixed(0)} ج.م',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: day.companyDayProfit >= 0 ? const Color(0xFF047857) : Colors.red,
-                                              fontFamily: 'Cairo',
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Wrap(
+                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              spacing: 6,
+                                              runSpacing: 4,
+                                              children: [
+                                                Text(
+                                                  dateFormat.format(day.date),
+                                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Cairo'),
+                                                ),
+                                                if (isTransitionDay)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFB45309),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: const Text(
+                                                      '🔄 يوم تبديل',
+                                                      style: TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                                    ),
+                                                  ),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.blue.shade50,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: Colors.blue.shade200),
+                                                  ),
+                                                  child: Text(
+                                                    day.shiftTypeArabic,
+                                                    style: TextStyle(fontSize: 10, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                  ),
+                                                ),
+                                                if (isTransitionDay) ...[
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFFEF3C7),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: const Color(0xFFF59E0B)),
+                                                    ),
+                                                    child: Text(
+                                                      'تسليم: $prevDayNurse',
+                                                      style: const TextStyle(fontSize: 10, color: Color(0xFF92400E), fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                                    ),
+                                                  ),
+                                                  const Text('←', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                                ],
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.teal.shade50,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: Colors.teal.shade200),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      const Icon(Icons.badge, size: 10, color: Colors.teal),
+                                                      const SizedBox(width: 3),
+                                                      Text(
+                                                        isTransitionDay ? 'استلام: ${day.nurseName}' : day.nurseName,
+                                                        style: const TextStyle(fontSize: 10, color: Colors.teal, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                if (day.timeRangeDisplay.isNotEmpty)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.purple.shade50,
+                                                      borderRadius: BorderRadius.circular(6),
+                                                      border: Border.all(color: Colors.purple.shade200),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(Icons.access_time_rounded, size: 10, color: Colors.purple),
+                                                        const SizedBox(width: 3),
+                                                        Text(
+                                                          day.timeRangeDisplay,
+                                                          style: const TextStyle(fontSize: 10, color: Colors.purple, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                if (day.hasGpsCheckIn)
+                                                  InkWell(
+                                                    onTap: () => LocationService.openMapUrl(day.checkInMapsUrl!),
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.green.shade50,
+                                                        borderRadius: BorderRadius.circular(6),
+                                                        border: Border.all(color: Colors.green.shade300),
+                                                      ),
+                                                      child: const Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          Icon(Icons.location_on, size: 11, color: Colors.green),
+                                                          SizedBox(width: 3),
+                                                          Text('حضور GPS 📍', style: TextStyle(fontSize: 10, color: Colors.green, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                if (day.hasGpsCheckOut)
+                                                  InkWell(
+                                                    onTap: () => LocationService.openMapUrl(day.checkOutMapsUrl!),
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.blue.shade50,
+                                                        borderRadius: BorderRadius.circular(6),
+                                                        border: Border.all(color: Colors.blue.shade300),
+                                                      ),
+                                                      child: const Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          Icon(Icons.flag_rounded, size: 11, color: Colors.blue),
+                                                          SizedBox(width: 3),
+                                                          Text('انصراف GPS 🏁', style: TextStyle(fontSize: 10, color: Colors.blue, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Wrap(
+                                              spacing: 12,
+                                              runSpacing: 4,
+                                              children: [
+                                                Text('سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo')),
+                                                Text('يومية الممرض: ${day.nursePrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Cairo')),
+                                                Text(
+                                                  'مكسب اليوم: ${day.companyDayProfit.toStringAsFixed(0)} ج.م',
+                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: day.companyDayProfit >= 0 ? const Color(0xFF047857) : Colors.red, fontFamily: 'Cairo'),
+                                                ),
+                                              ],
+                                            ),
+                                            if (day.notes.isNotEmpty) ...[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'ملاحظة: ${day.notes}',
+                                                style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      if (canEditDay) ...[
+                                        if (isTransitionDay)
+                                          TextButton.icon(
+                                            onPressed: () {
+                                              showDialog(
+                                                context: context,
+                                                builder: (_) => EditServiceDayDialog(
+                                                  serviceDay: day,
+                                                  client: client,
+                                                  initialEnableHandoverSplit: true,
+                                                  initialOutgoingNurseName: prevDayNurse,
+                                                  initialIncomingNurseName: day.nurseName,
+                                                ),
+                                              );
+                                            },
+                                            icon: const Icon(Icons.swap_horiz_rounded, size: 15, color: Color(0xFFB45309)),
+                                            label: const Text('تعديل التبديل والساعات', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                            style: TextButton.styleFrom(
+                                              backgroundColor: Colors.white,
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              minimumSize: Size.zero,
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                      if (day.notes.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'ملاحظة: ${day.notes}',
-                                          style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                        IconButton(
+                                          icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
+                                          tooltip: 'تعديل الوردية أو تبديل الممرض',
+                                          onPressed: () {
+                                            showDialog(
+                                              context: context,
+                                              builder: (_) => EditServiceDayDialog(
+                                                serviceDay: day,
+                                                client: client,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                          tooltip: 'حذف / إلغاء هذا اليوم',
+                                          onPressed: () async {
+                                            final action = await showDeleteServiceDayDialog(
+                                              context: context,
+                                              provider: provider,
+                                              client: client,
+                                              date: day.date,
+                                              clientPrice: day.clientPrice,
+                                              nursePrice: day.nursePrice,
+                                              nurseName: day.nurseName,
+                                              isExplicitManualRecord: true,
+                                            );
+                                            if (action == null || action == DeleteServiceDayAction.cancel) return;
+                                            if (action == DeleteServiceDayAction.markDayOffRefund) {
+                                              await provider.deleteServiceDay(day.id, markAsDayOff: true);
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'تم إلغاء يوم ${dateFormat.format(day.date)} ← زاد رصيد ${client.name} بمبلغ +${day.clientPrice.toStringAsFixed(0)} ج.م وخُصم ${day.nursePrice.toStringAsFixed(0)} ج.م من ${day.nurseName}',
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                    ),
+                                                    backgroundColor: const Color(0xFF059669),
+                                                  ),
+                                                );
+                                              }
+                                            } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
+                                              await provider.deleteServiceDay(day.id, markAsDayOff: false);
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'تم حذف التعديل اليدوي فقط ليوم ${dateFormat.format(day.date)} (يبقى اليوم محسوباً تلقائياً في العقد بدون زيادة الرصيد)',
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                    ),
+                                                    backgroundColor: Colors.blueGrey.shade700,
+                                                  ),
+                                                );
+                                              }
+                                            }
+                                          },
                                         ),
                                       ],
                                     ],
                                   ),
-                                ),
-                                if (provider.canEditAnyData || provider.isManager || provider.isAccountant || provider.isFollowup) ...[
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
-                                    tooltip: 'تعديل الوردية أو تبديل الممرض',
-                                    onPressed: () {
-                                      showDialog(
-                                        context: context,
-                                        builder: (_) => EditServiceDayDialog(
-                                          serviceDay: day,
-                                          client: client,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-                                    tooltip: 'حذف / إلغاء هذا اليوم',
-                                    onPressed: () async {
-                                      final action = await showDeleteServiceDayDialog(
-                                        context: context,
-                                        provider: provider,
-                                        client: client,
-                                        date: day.date,
-                                        clientPrice: day.clientPrice,
-                                        nursePrice: day.nursePrice,
-                                        nurseName: day.nurseName,
-                                        isExplicitManualRecord: true,
-                                      );
-                                      if (action == null || action == DeleteServiceDayAction.cancel) return;
-                                      if (action == DeleteServiceDayAction.markDayOffRefund) {
-                                        await provider.deleteServiceDay(day.id, markAsDayOff: true);
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'تم إلغاء يوم ${dateFormat.format(day.date)} ← زاد رصيد ${client.name} بمبلغ +${day.clientPrice.toStringAsFixed(0)} ج.م وخُصم ${day.nursePrice.toStringAsFixed(0)} ج.م من ${day.nurseName}',
-                                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                              ),
-                                              backgroundColor: const Color(0xFF059669),
-                                            ),
-                                          );
-                                        }
-                                      } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
-                                        await provider.deleteServiceDay(day.id, markAsDayOff: false);
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'تم حذف التعديل اليدوي فقط ليوم ${dateFormat.format(day.date)} (يبقى اليوم محسوباً تلقائياً في العقد بدون زيادة الرصيد)',
-                                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                              ),
-                                              backgroundColor: Colors.blueGrey.shade700,
-                                            ),
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-                        }),
+                                );
+                              }),
+                            );
+                          },
+                        ),
                       ],
                     ],
                   ),

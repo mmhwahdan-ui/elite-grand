@@ -10,11 +10,21 @@ import 'delete_service_day_dialog.dart';
 class EditServiceDayDialog extends StatefulWidget {
   final ServiceDayModel serviceDay;
   final ClientModel client;
+  final bool initialEnableHandoverSplit;
+  final String? initialOutgoingNurseName;
+  final String? initialIncomingNurseName;
+  final ServiceDayModel? pairedOutgoingDay;
+  final ServiceDayModel? pairedIncomingDay;
 
   const EditServiceDayDialog({
     super.key,
     required this.serviceDay,
     required this.client,
+    this.initialEnableHandoverSplit = false,
+    this.initialOutgoingNurseName,
+    this.initialIncomingNurseName,
+    this.pairedOutgoingDay,
+    this.pairedIncomingDay,
   });
 
   @override
@@ -51,27 +61,52 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
   void initState() {
     super.initState();
     _date = widget.serviceDay.date;
-    _nurseNameController = TextEditingController(text: widget.serviceDay.nurseName);
+    final outDay = widget.pairedOutgoingDay;
+    final inDay = widget.pairedIncomingDay;
+    _enableHandoverSplit = widget.initialEnableHandoverSplit || (outDay != null && inDay != null);
+
+    final initOutNurse = outDay?.nurseName ?? widget.initialOutgoingNurseName ?? widget.serviceDay.nurseName;
+    final initInNurse = inDay?.nurseName ?? widget.initialIncomingNurseName ?? '';
+    final totalClientPrice = (outDay != null && inDay != null)
+        ? (outDay.clientPrice + inDay.clientPrice)
+        : widget.serviceDay.clientPrice;
+
+    _nurseNameController = TextEditingController(text: initOutNurse);
     _clientPriceController = TextEditingController(
-      text: widget.serviceDay.clientPrice > 0 ? widget.serviceDay.clientPrice.toStringAsFixed(0) : '',
+      text: totalClientPrice > 0 ? totalClientPrice.toStringAsFixed(0) : '',
     );
     _nursePriceController = TextEditingController(
-      text: widget.serviceDay.nursePrice > 0 ? widget.serviceDay.nursePrice.toStringAsFixed(0) : '',
+      text: (outDay != null && inDay != null)
+          ? (widget.client.nurseDailyPrice > 0 ? widget.client.nurseDailyPrice.toStringAsFixed(0) : '')
+          : (widget.serviceDay.nursePrice > 0 ? widget.serviceDay.nursePrice.toStringAsFixed(0) : ''),
     );
     _notesController = TextEditingController(text: widget.serviceDay.notes);
     _shiftType = widget.serviceDay.shiftType.isNotEmpty ? widget.serviceDay.shiftType : 'hours12';
     _startTime = widget.serviceDay.startTime;
     _endTime = widget.serviceDay.endTime;
     _hoursCount = widget.serviceDay.hoursCount;
-    _secondNurseCtrl = TextEditingController();
+    _secondNurseCtrl = TextEditingController(text: initInNurse);
     _secondNurseFullRateCtrl = TextEditingController(
       text: widget.client.nurseDailyPrice > 0 ? widget.client.nurseDailyPrice.toStringAsFixed(0) : '400',
     );
-    _inEndTod = _shiftType == 'hours24'
-        ? const TimeOfDay(hour: 8, minute: 0)
-        : const TimeOfDay(hour: 20, minute: 0);
-    _outPayOverrideCtrl = TextEditingController();
-    _inPayOverrideCtrl = TextEditingController();
+    _outStartTod = _parseTimeToTod(outDay?.startTime) ?? const TimeOfDay(hour: 8, minute: 0);
+    _swapTod = _parseTimeToTod(inDay?.startTime ?? outDay?.endTime) ?? const TimeOfDay(hour: 20, minute: 0);
+    _inEndTod = _parseTimeToTod(inDay?.endTime) ??
+        (_shiftType == 'hours24'
+            ? const TimeOfDay(hour: 8, minute: 0)
+            : const TimeOfDay(hour: 20, minute: 0));
+    _outPayOverrideCtrl = TextEditingController(
+      text: outDay != null ? outDay.nursePrice.toStringAsFixed(0) : '',
+    );
+    _inPayOverrideCtrl = TextEditingController(
+      text: inDay != null ? inDay.nursePrice.toStringAsFixed(0) : '',
+    );
+  }
+
+  TimeOfDay? _parseTimeToTod(String? label) {
+    final mins = AppProvider.parseTimeLabelToMinutes(label);
+    if (mins == null) return null;
+    return TimeOfDay(hour: (mins ~/ 60) % 24, minute: mins % 60);
   }
 
   @override
