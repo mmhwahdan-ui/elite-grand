@@ -3681,13 +3681,17 @@ class AppProvider extends ChangeNotifier {
         .toList();
     final savedAssignedDay = _upsertSingleShiftForDate(day);
 
-    // إذا كان تبديل مستمر وهذا التاريخ هو الأحدث أو اليوم، نُثبّت الممرض الجديد على الحالة لحين تبديله يدوياً
+    // إذا كان تبديل مستمر وهذا التاريخ هو الأحدث أو اليوم، نجمّد الأيام السابقة أولاً باسم الممرض القديم ثم نُثبّت الممرض الجديد لحين تبديله يدوياً
     if (continueFollowingDays) {
       final latestManualDate = _serviceDays
           .where((d) => d.clientId == client.id && d.shiftType != 'day_off' && !d.notes.contains('سد إجازة'))
           .map((d) => DateTime(d.date.year, d.date.month, d.date.day))
           .fold<DateTime?>(null, (prev, d) => (prev == null || d.isAfter(prev)) ? d : prev);
       if (latestManualDate == null || !normalizedDate.isBefore(latestManualDate)) {
+        final prevAssigned = (client.nurseAssigned ?? '').trim();
+        if (prevAssigned.isNotEmpty && !isNurseNameMatch(prevAssigned, cleanNurse)) {
+          _freezeUnloggedDaysBeforeDate(client, normalizedDate, prevAssigned, client.nurseDailyPrice);
+        }
         _clients[clientIdx] = client.copyWith(
           nurseAssigned: cleanNurse,
           nurseDailyPrice: nursePrice,
@@ -3779,6 +3783,13 @@ class AppProvider extends ChangeNotifier {
           .map((d) => DateTime(d.date.year, d.date.month, d.date.day))
           .fold<DateTime?>(null, (prev, d) => (prev == null || d.isAfter(prev)) ? d : prev);
       if (latestManualDate == null || !maxAssignedDate.isBefore(latestManualDate)) {
+        final minAssignedDate = dates
+            .map((d) => DateTime(d.year, d.month, d.day))
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+        final prevAssigned = (client.nurseAssigned ?? '').trim();
+        if (prevAssigned.isNotEmpty && !isNurseNameMatch(prevAssigned, cleanNurse)) {
+          _freezeUnloggedDaysBeforeDate(client, minAssignedDate, prevAssigned, client.nurseDailyPrice);
+        }
         _clients[clientIdx] = client.copyWith(
           nurseAssigned: cleanNurse,
           nurseDailyPrice: nursePrice,
@@ -3920,6 +3931,10 @@ class AppProvider extends ChangeNotifier {
           .map((d) => DateTime(d.date.year, d.date.month, d.date.day))
           .fold<DateTime?>(null, (prev, d) => (prev == null || d.isAfter(prev)) ? d : prev);
       if (latestManualDate == null || !normalizedDate.isBefore(latestManualDate)) {
+        final prevAssigned = (client.nurseAssigned ?? '').trim();
+        if (prevAssigned.isNotEmpty && !isNurseNameMatch(prevAssigned, cleanIn)) {
+          _freezeUnloggedDaysBeforeDate(client, normalizedDate, prevAssigned, client.nurseDailyPrice);
+        }
         _clients[clientIdx] = client.copyWith(
           nurseAssigned: cleanIn,
           nurseDailyPrice: incomingFullDailyRate ?? client.nurseDailyPrice,
@@ -7159,6 +7174,10 @@ class AppProvider extends ChangeNotifier {
     String? clientId,
     String? clientName,
   }) async {
+    // حارس حماية: منع حفظ أي حركة تمريض فارغة أو بدون مبلغ صحيح إطلاقاً
+    if (nurseName.trim().isEmpty || amount <= 0) {
+      return;
+    }
     // Integrity guard: ensure clientId and clientName ALWAYS match each other accurately!
     String? resolvedClientId = (clientId != null && clientId.trim().isNotEmpty) ? clientId.trim() : null;
     String? resolvedClientName = (clientName != null && clientName.trim().isNotEmpty) ? clientName.trim() : null;

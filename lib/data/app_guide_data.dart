@@ -39,7 +39,7 @@ class AppGuideTopic {
 
 class AppGuideData {
   /// رقم الإصدار الداخلي للنظام (يُستخدم للتنبيه الداخلي عند التحديث فقط — لا يُعرض داخل الدليل)
-  static const String currentAppVersion = 'v77';
+  static const String currentAppVersion = 'v78';
 
   static const List<AppGuideTopic> topics = [
     // =========================================================================

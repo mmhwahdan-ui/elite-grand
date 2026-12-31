@@ -16,7 +16,17 @@ class PartnerSettlementScreen extends StatefulWidget {
 }
 
 class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
-  DateTime _selectedSettlementDate = DateTime(DateTime.now().year, DateTime.now().month, 23);
+  static DateTime _defaultActiveCycle23Date() {
+    final now = DateTime.now();
+    if (now.day > 23) {
+      final nextMonth = now.month == 12 ? 1 : now.month + 1;
+      final nextYear = now.month == 12 ? now.year + 1 : now.year;
+      return DateTime(nextYear, nextMonth, 23);
+    }
+    return DateTime(now.year, now.month, 23);
+  }
+
+  DateTime _selectedSettlementDate = _defaultActiveCycle23Date();
   final TextEditingController _customProfitCtrl = TextEditingController();
   bool _useCustomProfit = false;
 
@@ -106,9 +116,8 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
   @override
   void initState() {
     super.initState();
-    // Default to the 23rd of current month
-    final now = DateTime.now();
-    _selectedSettlementDate = DateTime(now.year, now.month, 23);
+    // Default to active Cycle 23 (if past day 23 of current month, advance to 23rd of next month!)
+    _selectedSettlementDate = _defaultActiveCycle23Date();
   }
 
   @override
