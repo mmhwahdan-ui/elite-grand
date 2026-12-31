@@ -80,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (provider.isNurse) {
           // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة (مع بقاء شاشة الدخول ظاهرة حتى إتمام الفحص)
           final loc = await LocationService.getCurrentLocation();
-          final hasValidGps = loc != null && loc.hasValidCoordinates;
+          final hasValidGps = loc != null && loc.isPreciseEnough;
 
           if (hasValidGps) {
             final cg = provider.currentNurseCaregiver;
@@ -106,7 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
             await provider.logout();
             if (mounted) {
               setState(() => _isLoading = false);
-              _showGpsRequiredDialog(context, provider);
+              _showGpsRequiredDialog(context, provider, gpsError: loc?.errorMessage);
             }
           }
         } else {
@@ -132,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _showGpsRequiredDialog(BuildContext context, AppProvider provider) {
+  void _showGpsRequiredDialog(BuildContext context, AppProvider provider, {String? gpsError}) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -157,25 +157,41 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (gpsError != null && gpsError.trim().isNotEmpty) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFEF4444)),
+                  ),
+                  child: Text(
+                    gpsError,
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, height: 1.5, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                  ),
+                ),
+              ],
               const Text(
-                'تنبيه إداري إلزامي: تنفيذاً لتعليمات إدارة إيليت جراند، لا يُسمح بتسجيل الدخول أو الاطلاع على الحسابات وفرص الحالات إلا بعد تفعيل الـ GPS والسماح للمتصفح بالوصول لموقعك الحقيقي.',
+                'تنبيه إداري إلزامي: لا يُسمح بفتح البرنامج أو تسجيل الدخول إلا بتفعيل «الموقع الدقيق (Precise GPS)» بالظبط — الموقع التقريبي مرفوض نهائياً.',
                 style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.5, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: const Color(0xFFFFFBEB),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
                 child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('📌 خطوات تفعيل الموقع في هاتفك:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF92400E))),
+                    Text('📌 خطوات تفعيل الموقع الدقيق (وليس التقريبي):', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF92400E))),
                     SizedBox(height: 4),
-                    Text('1. اسحب شاشة هاتفك من الأعلى وتأكد من تشغيل أيقونة "الموقع / Location / GPS".', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
-                    Text('2. اضغط على الزر بالأسفل ثم اختر "سماح / Allow" عند ظهور رسالة المتصفح.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
+                    Text('1. شغّل GPS في هاتفك من الشريط العلوي.', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
+                    Text('2. في أندرويد: الإعدادات ← التطبيقات ← Chrome ← الأذونات ← الموقع ← فعّل «استخدام الموقع الدقيق (Precise)».', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
+                    Text('3. في آيفون: الإعدادات ← الخصوصية ← خدمات الموقع ← Safari ← فعّل «الموقع الدقيق (Precise Location)».', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF78350F), fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),

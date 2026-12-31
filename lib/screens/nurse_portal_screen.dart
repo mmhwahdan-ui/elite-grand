@@ -39,6 +39,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   bool _hasRecordedLoginPresence = false;
   late bool _hasGpsAccess;
   bool _isCheckingGps = false;
+  String? _gpsErrorMessage;
 
   @override
   void initState() {
@@ -123,13 +124,14 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     }
 
     final loc = await LocationService.getCurrentLocation();
-    final hasValidGps = loc != null && loc.hasValidCoordinates;
+    final hasValidGps = loc != null && loc.isPreciseEnough;
 
     if (mounted) {
       if (hasValidGps) {
         setState(() {
           _isCheckingGps = false;
           _hasGpsAccess = true;
+          _gpsErrorMessage = null;
         });
         await provider.recordCaregiverOnlinePing(
           caregiverId: caregiver.id,
@@ -143,6 +145,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
         setState(() {
           _isCheckingGps = false;
           _hasGpsAccess = false;
+          _gpsErrorMessage = loc?.errorMessage ?? 'يرجى تفعيل «الموقع الدقيق / Precise Location» في هاتفك';
         });
       }
     }
@@ -183,7 +186,14 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       _hasRecordedLoginPresence = true;
 
       final loc = await LocationService.getCurrentLocation();
-      final hasValidLoc = loc != null && loc.hasValidCoordinates;
+      final hasValidLoc = loc != null && loc.isPreciseEnough;
+      if (!hasValidLoc && mounted && loc != null && loc.isApproximateLocation) {
+        setState(() {
+          _hasGpsAccess = false;
+          _gpsErrorMessage = loc.errorMessage;
+        });
+        return;
+      }
 
       if (hasValidLoc && mounted) {
         await provider.recordCaregiverOnlinePing(
@@ -468,12 +478,12 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             LocationService.getCurrentLocation().then((loc) {
               setDlgState(() {
                 isFetchingLocation = false;
-                if (loc != null && loc.hasValidCoordinates) {
+                if (loc != null && loc.isPreciseEnough) {
                   currentLocation = loc;
                   locationStatusText = loc.accuracyDescriptionArabic;
                 } else {
                   currentLocation = null;
-                  locationStatusText = loc?.errorMessage ?? 'لم نتمكن من التقاط إشارة GPS دقيقة (تأكد من تفعيل خدمة الموقع بالهاتف)';
+                  locationStatusText = loc?.errorMessage ?? '🛑 يلزم تفعيل «الموقع الدقيق / Precise GPS» (الموقع التقريبي مرفوض)';
                 }
               });
             }).catchError((_) {
@@ -588,12 +598,12 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                 LocationService.getCurrentLocation().then((loc) {
                                   setDlgState(() {
                                     isFetchingLocation = false;
-                                    if (loc != null && loc.hasValidCoordinates) {
+                                    if (loc != null && loc.isPreciseEnough) {
                                       currentLocation = loc;
                                       locationStatusText = loc.accuracyDescriptionArabic;
                                     } else {
                                       currentLocation = null;
-                                      locationStatusText = loc?.errorMessage ?? 'تعذر التحديد التلقائي، تأكد من تفعيل GPS';
+                                      locationStatusText = loc?.errorMessage ?? '🛑 يلزم تفعيل «الموقع الدقيق / Precise GPS» (الموقع التقريبي مرفوض)';
                                     }
                                   });
                                 });
@@ -742,7 +752,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
                 ElevatedButton.icon(
-                  onPressed: isSaving
+                  onPressed: (isSaving || (!provider.isImpersonating && (currentLocation == null || !currentLocation!.isPreciseEnough)))
                       ? null
                       : () async {
                           setDlgState(() => isSaving = true);
@@ -815,12 +825,13 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           if (isFetchingLocation && currentLocation == null && locationStatusText.startsWith('جاري')) {
             LocationService.getCurrentLocation().then((loc) {
               setDlgState(() {
-                currentLocation = loc;
                 isFetchingLocation = false;
-                if (loc != null && loc.isSuccess && loc.latitude != 0.0) {
+                if (loc != null && loc.isPreciseEnough) {
+                  currentLocation = loc;
                   locationStatusText = loc.accuracyDescriptionArabic;
                 } else {
-                  locationStatusText = 'لم نتمكن من التقاط إشارة GPS دقيقة (تأكد من تفعيل خدمة الموقع بالهاتف)';
+                  currentLocation = null;
+                  locationStatusText = loc?.errorMessage ?? '🛑 يلزم تفعيل «الموقع الدقيق / Precise GPS» (الموقع التقريبي مرفوض)';
                 }
               });
             }).catchError((_) {
@@ -963,12 +974,12 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                 LocationService.getCurrentLocation().then((loc) {
                                   setDlgState(() {
                                     isFetchingLocation = false;
-                                    if (loc != null && loc.hasValidCoordinates) {
+                                    if (loc != null && loc.isPreciseEnough) {
                                       currentLocation = loc;
                                       locationStatusText = loc.accuracyDescriptionArabic;
                                     } else {
                                       currentLocation = null;
-                                      locationStatusText = loc?.errorMessage ?? 'تعذر التحديد التلقائي، تأكد من تفعيل GPS';
+                                      locationStatusText = loc?.errorMessage ?? '🛑 يلزم تفعيل «الموقع الدقيق / Precise GPS» (الموقع التقريبي مرفوض)';
                                     }
                                   });
                                 });
@@ -1053,7 +1064,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   child: const Text('إلغاء والرجوع', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
                 ElevatedButton.icon(
-                  onPressed: (isSaving || !confirmedCheckOut)
+                  onPressed: (isSaving || !confirmedCheckOut || (!provider.isImpersonating && (currentLocation == null || !currentLocation!.isPreciseEnough)))
                       ? null
                       : () async {
                           setDlgState(() => isSaving = true);
@@ -3649,10 +3660,32 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
           const SizedBox(height: 10),
 
           // Explanation
+          if (!_isCheckingGps && _gpsErrorMessage != null && _gpsErrorMessage!.trim().isNotEmpty) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF450A0A),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
+              ),
+              child: Text(
+                _gpsErrorMessage!,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12.5,
+                  height: 1.55,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFFECACA),
+                ),
+                textAlign: TextAlign.right,
+              ),
+            ),
+          ],
           Text(
             _isCheckingGps
-                ? 'يرجى الانتظار ثوانٍ معدودة للاتصال بالأقمار الصناعية وتوثيق حضورك للإدارة.'
-                : 'تنبيه إداري إلزامي: تنفيذاً لتعليمات إدارة إيليت جراند، لا يُسمح بالاطلاع على فرص الحالات أو فتح الحسابات والبيانات إلا بعد تفعيل خدمة الـ GPS والسماح للمتصفح بالوصول لموقعك الحقيقي.',
+                ? 'يرجى الانتظار ثوانٍ معدودة للاتصال بالأقمار الصناعية وتوثيق موقعك الدقيق (GPS).'
+                : 'تنبيه إداري إلزامي: لا يُسمح بفتح البرنامج أو إثبات الحضور إلا بتفعيل «الموقع الدقيق (Precise GPS)» بالظبط — الموقع التقريبي مرفوض نهائياً.',
             style: const TextStyle(
               fontFamily: 'Cairo',
               fontSize: 12,

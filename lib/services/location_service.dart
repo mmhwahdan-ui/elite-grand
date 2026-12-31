@@ -3,6 +3,10 @@ import 'location_service_stub.dart'
     if (dart.library.js_interop) 'location_service_web.dart' as platform;
 
 class GeoLocationResult {
+  /// الحد الأقصى المسموح به لدقة الموقع الجغرافي (150 متر).
+  /// أي قراءة أكبر من ذلك (مثل 2000 متر الخاصة بالموقع التقريبي في أندرويد/آيفون) مرفوضة تماماً!
+  static const double maxAllowedPreciseAccuracyMeters = 150.0;
+
   final double latitude;
   final double longitude;
   final double? accuracy;
@@ -19,10 +23,11 @@ class GeoLocationResult {
     this.errorMessage,
   }) : timestamp = timestamp ?? DateTime.now();
 
-  factory GeoLocationResult.error(String msg) {
+  factory GeoLocationResult.error(String msg, {double? accuracy}) {
     return GeoLocationResult(
       latitude: 0.0,
       longitude: 0.0,
+      accuracy: accuracy,
       isSuccess: false,
       errorMessage: msg,
     );
@@ -36,23 +41,37 @@ class GeoLocationResult {
       latitude.abs() > 0.001 &&
       longitude.abs() > 0.001;
 
+  /// هل الموقع دقيق فعلاً (GPS حقيقي <= 150 متر) ومقبول لتشغيل النظام وإثبات الحضور؟
+  bool get isPreciseEnough =>
+      hasValidCoordinates &&
+      accuracy != null &&
+      accuracy! > 0 &&
+      accuracy! <= maxAllowedPreciseAccuracyMeters;
+
+  /// هل الهاتف يرسل "موقع تقريبي / Approximate" مرفوض (> 150 متر)؟
+  bool get isApproximateLocation =>
+      accuracy != null && accuracy! > maxAllowedPreciseAccuracyMeters;
+
   /// هل دقة التحديد ممتازة (GPS أقمار صناعية <= 35 متر)
   bool get isHighPrecision => hasValidCoordinates && (accuracy != null && accuracy! <= 35.0);
 
-  /// هل دقة التحديد مقبولة (واي فاي / A-GPS)
-  bool get isModeratePrecision => hasValidCoordinates && (accuracy != null && accuracy! > 35.0 && accuracy! <= 100.0);
+  /// هل دقة التحديد مقبولة (واي فاي / A-GPS <= 150 متر)
+  bool get isModeratePrecision =>
+      hasValidCoordinates &&
+      (accuracy != null && accuracy! > 35.0 && accuracy! <= maxAllowedPreciseAccuracyMeters);
 
-  /// هل دقة التحديد تقريبية / ضعيفة (برج اتصال أو شبكة هاتف)
-  bool get isCoarsePrecision => hasValidCoordinates && (accuracy == null || accuracy! > 100.0);
+  /// هل دقة التحديد تقريبية / مرفوضة (> 150 متر)
+  bool get isCoarsePrecision =>
+      !hasValidCoordinates || accuracy == null || accuracy! > maxAllowedPreciseAccuracyMeters;
 
   /// وصف الدقة بالعربية
   String get accuracyDescriptionArabic {
-    if (!hasValidCoordinates) return errorMessage ?? 'فشل تحديد الموقع أو إحداثيات غير صالحة';
-    if (accuracy == null) return 'تم تحديد الموقع (دقة غير محددة)';
+    if (!hasValidCoordinates) return errorMessage ?? 'فشل تحديد الموقع الدقيق — يرجى تفعيل الموقع الدقيق (Precise GPS)';
+    if (accuracy == null) return '⚠️ لم يتم التحقق من دقة الـ GPS — يرجى تفعيل الموقع الدقيق';
     final acc = accuracy!.toStringAsFixed(0);
-    if (accuracy! <= 30) return '🎯 دقة ممتازة (GPS أقمار صناعية: ±$acc متر)';
-    if (accuracy! <= 80) return '🟢 دقة جيدة (±$acc متر)';
-    return '⚠️ دقة تقريبية (±$acc متر - شبكة محمول/داخل مبنى)';
+    if (accuracy! <= 35) return '🎯 دقة ممتازة (GPS أقمار صناعية: ±$acc متر)';
+    if (accuracy! <= maxAllowedPreciseAccuracyMeters) return '🟢 دقة جيدة ومقبولة (±$acc متر)';
+    return '🛑 موقع تقريبي مرفوض (±$acc متر) — يرجى تفعيل «الموقع الدقيق / Precise Location» من إعدادات الموبايل!';
   }
 
   String? get googleMapsUrl => hasValidCoordinates ? 'https://www.google.com/maps?q=$latitude,$longitude' : null;
@@ -81,7 +100,7 @@ class GeoLocationResult {
 }
 
 class LocationService {
-  /// جلب الموقع الجغرافي الحالي (GPS) بدقة عالية مع تنقية متعددة للعينات
+  /// جلب الموقع الجغرافي الدقيق فقط (GPS أقمار صناعية <= 150 متر) — يرفض الموقع التقريبي تماماً
   static Future<GeoLocationResult?> getCurrentLocation() async {
     return await platform.getPlatformLocation();
   }

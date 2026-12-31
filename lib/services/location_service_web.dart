@@ -3,101 +3,130 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 import 'location_service.dart';
 
+/// التقاط الموقع الجغرافي الدقيق فقط (GPS حقيقي <= 150 متر).
+/// - ممنوع تماماً استخدام الموقع التقريبي (enableHighAccuracy: false) أو الكاش القديم (maximumAge: 0).
+/// - يستخدم watchPosition لالتقاط أفضل قراءة خلال بضع ثوانٍ:
+///   • لو وصلت قراءة <= 60 متر يكتفي بها فوراً خلال أقل من ثانية.
+///   • لو وصلت قراءة بين 60 و 150 متر ينتظر 3.5 ثانية إضافية لتحسين الدقة ثم يعتمد أدق قراءة.
+///   • لو الموبايل بيبعت «موقع تقريبي» (> 150 متر مثل 2000 متر) يرفضه تماماً ويرجع رسالة واضحة للمستخدم لتفعيل Precise Location!
 Future<GeoLocationResult?> getPlatformLocation() async {
-  // المحاولة الأولى: دقة عالية (أقمار صناعية GPS + شبكات، مهلة 10 ثوانٍ، سماح بذاكرة تخزين 30 ثانية)
-  final highAccuracyRes = await _requestPosition(
-    enableHighAccuracy: true,
-    timeoutMs: 10000,
-    maxAgeMs: 30000,
-  );
-
-  if (highAccuracyRes != null && highAccuracyRes.hasValidCoordinates) {
-    return highAccuracyRes;
-  }
-
-  // المحاولة الثانية الاحتياطية (مهمة جداً داخل المباني والمستشفيات):
-  // الاستعانة بشبكة المحمول والواي فاي (A-GPS / Network Triangulation) بمهلة 8 ثوانٍ
-  final fallbackRes = await _requestPosition(
-    enableHighAccuracy: false,
-    timeoutMs: 8000,
-    maxAgeMs: 120000,
-  );
-
-  if (fallbackRes != null && fallbackRes.hasValidCoordinates) {
-    return fallbackRes;
-  }
-
-  // في حال فشل المحاولتين، نعيد تفاصيل الخطأ لتوجيه المستخدم
-  return fallbackRes ?? highAccuracyRes ?? GeoLocationResult.error('تعذر تحديد الموقع الجغرافي، يرجى تفعيل الـ GPS في هاتفك');
-}
-
-Future<GeoLocationResult?> _requestPosition({
-  required bool enableHighAccuracy,
-  required int timeoutMs,
-  required int maxAgeMs,
-}) {
   final completer = Completer<GeoLocationResult?>();
-  Timer? safetyTimer;
+  int? watchId;
+  Timer? hardTimer;
+  Timer? refineTimer;
 
-  safetyTimer = Timer(Duration(milliseconds: timeoutMs + 1000), () {
-    if (!completer.isCompleted) {
-      completer.complete(GeoLocationResult.error('استغرقت محاولة التقاط الـ GPS وقتاً أطول من المتوقع'));
+  GeoLocationResult? bestPrecise;
+  double? bestCoarseAcc;
+  String? lastError;
+
+  void finish(GeoLocationResult res) {
+    hardTimer?.cancel();
+    refineTimer?.cancel();
+    if (watchId != null) {
+      try {
+        web.window.navigator.geolocation.clearWatch(watchId!);
+      } catch (_) {}
+      watchId = null;
     }
-  });
+    if (!completer.isCompleted) {
+      completer.complete(res);
+    }
+  }
+
+  void finalizeBestOrReject() {
+    if (bestPrecise != null && bestPrecise!.isPreciseEnough) {
+      finish(bestPrecise!);
+      return;
+    }
+    if (bestCoarseAcc != null) {
+      final accStr = bestCoarseAcc!.toStringAsFixed(0);
+      finish(GeoLocationResult.error(
+        '🛑 هاتفك يرسل «موقع تقريبي» فقط (±$accStr متر) وهو مرفوض تماماً!\n'
+        'لتشغيل البرنامج يجب تفعيل «الموقع الدقيق / Precise Location»:\n'
+        '• أندرويد: إعدادات الموبايل ← التطبيقات ← Chrome ← الأذونات ← الموقع ← فعّل «استخدام الموقع الدقيق (Use precise location)».\n'
+        '• آيفون: الإعدادات ← الخصوصية ← خدمات الموقع ← Safari ← فعّل «الموقع الدقيق (Precise Location)».',
+        accuracy: bestCoarseAcc,
+      ));
+      return;
+    }
+    finish(GeoLocationResult.error(
+      lastError ?? 'تعذر التقاط إشارة GPS دقيقة، يرجى تفعيل الـ GPS والموقع الدقيق في هاتفك والمحاولة مرة أخرى.',
+    ));
+  }
+
+  hardTimer = Timer(const Duration(seconds: 12), finalizeBestOrReject);
 
   try {
-    web.window.navigator.geolocation.getCurrentPosition(
+    watchId = web.window.navigator.geolocation.watchPosition(
       (web.GeolocationPosition pos) {
-        safetyTimer?.cancel();
         final lat = pos.coords.latitude;
         final lng = pos.coords.longitude;
         final acc = pos.coords.accuracy;
 
-        if (!completer.isCompleted) {
-          if (lat != 0.0 && lng != 0.0 && lat.abs() > 0.001 && lng.abs() > 0.001) {
-            completer.complete(GeoLocationResult(
-              latitude: lat,
-              longitude: lng,
-              accuracy: acc,
-              timestamp: DateTime.now(),
-              isSuccess: true,
-            ));
-          } else {
-            completer.complete(GeoLocationResult.error('تم استقبال إحداثيات صفرية غير صالحة'));
+        if (lat == 0.0 || lng == 0.0 || lat.abs() <= 0.001 || lng.abs() <= 0.001) {
+          return;
+        }
+
+        if (acc > 0 && acc <= GeoLocationResult.maxAllowedPreciseAccuracyMeters) {
+          final candidate = GeoLocationResult(
+            latitude: lat,
+            longitude: lng,
+            accuracy: acc,
+            timestamp: DateTime.now(),
+            isSuccess: true,
+          );
+          if (bestPrecise == null || acc < (bestPrecise!.accuracy ?? 999999)) {
+            bestPrecise = candidate;
           }
+          // دقة ممتازة (<= 60 متر): اقبلها فوراً بدون تأخير!
+          if (acc <= 60.0) {
+            finish(bestPrecise!);
+            return;
+          }
+          // دقة مقبولة (60–150 متر): امنح القمر الصناعي 3.5 ثانية لتحسينها أكثر ثم اعتمد الأفضل
+          refineTimer ??= Timer(const Duration(milliseconds: 3500), () {
+            if (bestPrecise != null) finish(bestPrecise!);
+          });
+        } else {
+          // قراءة تقريبية مرفوضة (> 150 متر مثل 2000 متر في أندرويد/آيفون)
+          if (bestCoarseAcc == null || acc < bestCoarseAcc!) {
+            bestCoarseAcc = acc;
+          }
+          // لا ننهي فوراً في أول ثانية (أحياناً أول عينة تكون شبكة ثم يصل GPS حقيقي بعدها بثانيتين)
+          // لكن بعد 4.5 ثانية بدون قراءة دقيقة ننهي بالرفض الواضح
+          refineTimer ??= Timer(const Duration(milliseconds: 4500), () {
+            if (bestPrecise != null) {
+              finish(bestPrecise!);
+            } else {
+              finalizeBestOrReject();
+            }
+          });
         }
       }.toJS,
       (web.GeolocationPositionError err) {
-        safetyTimer?.cancel();
-        if (!completer.isCompleted) {
-          String msg = 'تعذر تحديد الموقع الجغرافي';
-          switch (err.code) {
-            case 1:
-              msg = 'تم رفض إذن الوصول للموقع الجغرافي. يرجى السماح للمتصفح بالوصول للموقع.';
-              break;
-            case 2:
-              msg = 'تعذر تحديد موقع الجهاز، يرجى التأكد من تشغيل الـ GPS.';
-              break;
-            case 3:
-              msg = 'انتهت مهلة البحث عن إشارة الـ GPS.';
-              break;
-            default:
-              if (err.message.isNotEmpty) msg = err.message;
-          }
-          completer.complete(GeoLocationResult.error(msg));
+        switch (err.code) {
+          case 1:
+            lastError = 'تم رفض إذن الوصول للموقع الجغرافي. يرجى السماح للمتصفح بالوصول للموقع وتفعيل «الموقع الدقيق / Precise Location».';
+            finish(GeoLocationResult.error(lastError!));
+            break;
+          case 2:
+            lastError = 'تعذر تحديد موقع الجهاز، يرجى التأكد من تشغيل الـ GPS والموقع الدقيق في الهاتف.';
+            break;
+          case 3:
+            lastError = 'انتهت مهلة التقاط إشارة الـ GPS الدقيقة. يرجى الاقتراب من نافذة أو التأكد من تفعيل الموقع الدقيق.';
+            break;
+          default:
+            lastError = err.message.isNotEmpty ? err.message : 'تعذر تحديد الموقع الجغرافي الدقيق.';
         }
       }.toJS,
       web.PositionOptions(
-        enableHighAccuracy: enableHighAccuracy,
-        timeout: timeoutMs,
-        maximumAge: maxAgeMs,
+        enableHighAccuracy: true,
+        timeout: 11000,
+        maximumAge: 0,
       ),
     );
   } catch (e) {
-    safetyTimer.cancel();
-    if (!completer.isCompleted) {
-      completer.complete(GeoLocationResult.error('خطأ في طلب الموقع: $e'));
-    }
+    finish(GeoLocationResult.error('خطأ في طلب الموقع الجغرافي الدقيق: $e'));
   }
 
   return completer.future;
