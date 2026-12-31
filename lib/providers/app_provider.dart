@@ -3693,6 +3693,7 @@ class AppProvider extends ChangeNotifier {
           nurseDailyPrice: nursePrice,
           updatedAt: DateTime.now(),
         );
+        _syncCaregiversWorkingStateFromActiveClients();
       }
     }
     await storageService.saveDeletedIds(_deletedIds);
@@ -3783,6 +3784,7 @@ class AppProvider extends ChangeNotifier {
           nurseDailyPrice: nursePrice,
           updatedAt: DateTime.now(),
         );
+        _syncCaregiversWorkingStateFromActiveClients();
       }
     }
 
@@ -3803,6 +3805,151 @@ class AppProvider extends ChangeNotifier {
     await _persistAndSync();
     notifyListeners();
     return appliedCount;
+  }
+
+  /// جلب جميع سجلات الوردية لعميل في تاريخ محدد (تشمل الممرضتين في يوم التبديل المشترك)
+  List<ServiceDayModel> getLoggedDaysForClientDate(String clientId, DateTime date) {
+    final key = _dateKey(date);
+    final list = _serviceDays
+        .where((d) => d.clientId == clientId && _dateKey(d.date) == key && d.shiftType != 'day_off')
+        .toList();
+    list.sort((a, b) {
+      final aOrd = a.handoverRole == 'incoming' ? 0 : 1;
+      final bOrd = b.handoverRole == 'incoming' ? 0 : 1;
+      return aOrd.compareTo(bOrd);
+    });
+    return list;
+  }
+
+  /// حفظ «يوم تبديل مشترك بين ممرضتين» من أي مكان (دفتر الورديات أو تعديل اليوم ✏️)
+  /// يظهر الاثنين معاً بوقت تسليم الأولى ووقت استلام الثانية ويحسب أجر كل بنت أوتوماتيك بالساعة دون مضاعفة سعر العميل
+  Future<void> saveHandoverSplitDay({
+    required String clientId,
+    required DateTime date,
+    required String outgoingNurseName,
+    required String outgoingStartTime,
+    required String outgoingEndTime,
+    required double outgoingHours,
+    required double outgoingNursePrice,
+    required String incomingNurseName,
+    required String incomingStartTime,
+    required String incomingEndTime,
+    required double incomingHours,
+    required double incomingNursePrice,
+    required double clientDailyPrice,
+    double? incomingFullDailyRate,
+    String? shiftType,
+    String notes = '',
+    bool continueFollowingDays = true,
+  }) async {
+    final clientIdx = _clients.indexWhere((c) => c.id == clientId);
+    if (clientIdx == -1) return;
+    final client = _clients[clientIdx];
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final key = _dateKey(normalizedDate);
+    final cleanOut = getCanonicalNurseName(outgoingNurseName.trim());
+    final cleanIn = getCanonicalNurseName(incomingNurseName.trim());
+    final effShiftType = (shiftType != null && shiftType.isNotEmpty) ? shiftType : client.serviceType;
+
+    // حفظ نسخة قبل التعديل للتراجع
+    final beforeDays = _serviceDays
+        .where((d) => d.clientId == clientId && _dateKey(d.date) == key)
+        .map((d) => d.toMap())
+        .toList();
+
+    // حذف السجل القديم الأحادي في نفس اليوم
+    for (int i = _serviceDays.length - 1; i >= 0; i--) {
+      final d = _serviceDays[i];
+      if (d.clientId == clientId && _dateKey(d.date) == key) {
+        if (!_deletedIds.contains(d.id)) _deletedIds.add(d.id);
+        _serviceDays.removeAt(i);
+      }
+    }
+
+    final totalHrs = (outgoingHours + incomingHours) > 0 ? (outgoingHours + incomingHours) : standardShiftHoursForType(effShiftType);
+    final outClientShare = (clientDailyPrice * (outgoingHours / totalHrs)).roundToDouble();
+    final inClientShare = (clientDailyPrice - outClientShare).clamp(0.0, clientDailyPrice);
+
+    final nowStamp = DateTime.now();
+    final outHrsTxt = outgoingHours % 1 == 0 ? outgoingHours.toStringAsFixed(0) : outgoingHours.toStringAsFixed(1);
+    final inHrsTxt = incomingHours % 1 == 0 ? incomingHours.toStringAsFixed(0) : incomingHours.toStringAsFixed(1);
+
+    final outRecord = ServiceDayModel(
+      id: 'day_${_uuid.v4().substring(0, 8)}',
+      clientId: clientId,
+      clientName: client.name,
+      date: normalizedDate,
+      nurseName: cleanOut,
+      shiftType: effShiftType,
+      clientPrice: outClientShare,
+      nursePrice: outgoingNursePrice,
+      startTime: outgoingStartTime,
+      endTime: outgoingEndTime,
+      hoursCount: double.parse(outgoingHours.toStringAsFixed(1)),
+      isHandoverSplit: true,
+      handoverRole: 'outgoing',
+      notes: '🔄 يوم تبديل (تسليم إلى $cleanIn) • $outHrsTxt ساعة${notes.trim().isNotEmpty ? ' | ${notes.trim()}' : ''}',
+      recordedBy: _currentUser?.username ?? 'wahdan',
+      createdAt: nowStamp,
+    );
+    final inRecord = ServiceDayModel(
+      id: 'day_${_uuid.v4().substring(0, 8)}',
+      clientId: clientId,
+      clientName: client.name,
+      date: normalizedDate,
+      nurseName: cleanIn,
+      shiftType: effShiftType,
+      clientPrice: inClientShare,
+      nursePrice: incomingNursePrice,
+      startTime: incomingStartTime,
+      endTime: incomingEndTime,
+      hoursCount: double.parse(incomingHours.toStringAsFixed(1)),
+      isHandoverSplit: true,
+      handoverRole: 'incoming',
+      notes: '🔄 يوم تبديل (استلام من $cleanOut) • $inHrsTxt ساعة${notes.trim().isNotEmpty ? ' | ${notes.trim()}' : ''}',
+      recordedBy: _currentUser?.username ?? 'wahdan',
+      createdAt: nowStamp.add(const Duration(milliseconds: 50)),
+    );
+
+    _serviceDays.insert(0, outRecord);
+    _serviceDays.insert(0, inRecord);
+
+    if (continueFollowingDays) {
+      final latestManualDate = _serviceDays
+          .where((d) => d.clientId == client.id && d.shiftType != 'day_off' && !d.notes.contains('سد إجازة'))
+          .map((d) => DateTime(d.date.year, d.date.month, d.date.day))
+          .fold<DateTime?>(null, (prev, d) => (prev == null || d.isAfter(prev)) ? d : prev);
+      if (latestManualDate == null || !normalizedDate.isBefore(latestManualDate)) {
+        _clients[clientIdx] = client.copyWith(
+          nurseAssigned: cleanIn,
+          nurseDailyPrice: incomingFullDailyRate ?? client.nurseDailyPrice,
+          updatedAt: DateTime.now(),
+        );
+        _syncCaregiversWorkingStateFromActiveClients();
+      }
+    }
+
+    await storageService.saveDeletedIds(_deletedIds);
+    await _logAction(
+      title: '🔄 تسجيل يوم تبديل مشترك بين ممرضتين',
+      description:
+          'يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) للعميل ${client.name}: تسليم ($cleanOut: $outgoingStartTime ← $outgoingEndTime = ${outgoingNursePrice.toStringAsFixed(0)} ج) • استلام ($cleanIn: $incomingStartTime ← $incomingEndTime = ${incomingNursePrice.toStringAsFixed(0)} ج)',
+      actionType: 'swap_caregiver',
+      metadata: {
+        'clientId': client.id,
+        'clientName': client.name,
+        'oldNurse': cleanOut,
+        'newNurse': cleanIn,
+        'undo': {
+          'kind': 'service_days_diff',
+          'addedIds': [outRecord.id, inRecord.id],
+          'beforeDays': beforeDays,
+        },
+      },
+    );
+    _invalidateDerivedCaches();
+    await _persistAndSync();
+    notifyListeners();
   }
 
   /// تسجيل يوم إجازة / بدون خدمة للعميل (0 ج.م على العميل و 0 ج.م للممرضة بدون أن يعيد الحساب التلقائي احتسابه)
@@ -4175,32 +4322,77 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// مزامنة حالة التسكين والفرص الجديدة تلقائياً لكل الكوادر وفق الحالات النشطة الحقيقية:
+  /// - أي مقدم خدمة مقيم حالياً في حالة نشطة -> محجوب تلقائياً عن الفرص الجديدة
+  /// - بمجرد تبديله وخروجه من الحالة (ولا يعمل بحالة نشطة أخرى) -> تتفتح له الفرص تلقائياً فوراً
+  /// - أي مقدم خدمة جديد لم يُسكّن بعد -> مفتوح له الفرص تلقائياً فوراً
+  void _syncCaregiversWorkingStateFromActiveClients() {
+    for (int i = 0; i < _caregivers.length; i++) {
+      final cg = _caregivers[i];
+      if (cg.isBlocked || cg.isBlockedOffice) continue;
+      final activeCase = getCaregiverActiveAssignedCase(cg.name);
+      if (activeCase != null) {
+        if (!cg.isCurrentlyWorking || cg.currentClientName != activeCase) {
+          _caregivers[i] = cg.copyWith(
+            isCurrentlyWorking: true,
+            currentClientName: activeCase,
+            clearWorkStopDate: true,
+          );
+        }
+      } else {
+        if (cg.isCurrentlyWorking || (cg.currentClientName != null && cg.currentClientName!.isNotEmpty)) {
+          _caregivers[i] = cg.copyWith(
+            isCurrentlyWorking: false,
+            clearCurrentClient: true,
+          );
+        }
+      }
+    }
+    storageService.saveCaregivers(_caregivers);
+  }
+
+  /// التحقق الحي المباشر: هل مقدم الخدمة مُسكّن ومقيم حالياً على حالة نشطة؟
+  /// (يعتمد على التسكين الفعلي للحالات النشطة فقط، فيفتح الفرص فوراً لحظة التبديل ويحجبها فوراً عن البديل الجديد!)
+  String? getCaregiverActiveAssignedCase(String caregiverName) {
+    final clean = caregiverName.trim();
+    if (clean.isEmpty) return null;
+    for (final client in _clients) {
+      if (client.status == 'active' &&
+          client.id != 'cli_quick_visit' &&
+          isNurseNameMatch(client.nurseAssigned, clean)) {
+        return client.name;
+      }
+    }
+    return null;
+  }
+
   /// هل الكادر محظور حالياً من رؤية واستلام الفرص الجديدة؟
-  /// - العاملون في حالات نشطة يُحجبون تلقائياً لمنع الطمع حتى تنتهي الخدمة نهائياً
-  /// - يمكن للإدارة فتح أو غلق الفرص يدوياً لأي كادر عبر offersAccessOverride
+  /// القاعدة العامة:
+  /// 1. أي مقدم خدمة مقيم حالياً عند حالة نشطة -> محجوب أوتوماتيك من الفرص الجديدة.
+  /// 2. بمجرد تبديله وخروجه من الحالة -> تتفتح له الفرص أوتوماتيك فوراً، وتُحجب عن البديل الجديد فوراً.
+  /// 3. أي مقدم خدمة جديد لم يُسكّن بعد -> مفتوح له الفرص تلقائياً (ولا يُحجب إلا لو اختارت الإدارة حظره يدوياً).
   bool isCaregiverBlockedFromOffers(CaregiverModel cg) {
     if (cg.isBlocked || cg.isBlockedOffice) return true;
-    if (cg.offersAccessOverride == false) return true;
-    if (cg.offersAccessOverride == true) return false;
-    return cg.isCurrentlyWorking || getCaregiverCurrentCase(cg.name) != null;
+    if (cg.offersAccessOverride == false) return true; // حظر يدوي من الإدارة
+    if (cg.offersAccessOverride == true) return false; // فتح يدوي استثنائي من الإدارة
+    return getCaregiverActiveAssignedCase(cg.name) != null;
   }
 
   /// سبب حظر/فتح الفرص الجديدة للكادر
   String getCaregiverOffersBlockReason(CaregiverModel cg) {
     if (cg.isBlocked || cg.isBlockedOffice) return 'محظور في البلوك العام';
-    if (cg.offersAccessOverride == false) return 'حظر يدوي من الفرص الجديدة بواسطة الإدارة';
+    if (cg.offersAccessOverride == false) return 'حجب يدوي من الفرص الجديدة بواسطة الإدارة';
     if (cg.offersAccessOverride == true) {
-      final activeCase = getCaregiverCurrentCase(cg.name) ?? cg.currentClientName;
+      final activeCase = getCaregiverActiveAssignedCase(cg.name);
       return activeCase != null && activeCase.isNotEmpty
-          ? 'مفتوح له الفرص يدوياً من الإدارة (يعمل حالياً مع: $activeCase)'
+          ? 'مفتوح له الفرص يدوياً من الإدارة (مقيم حالياً مع: $activeCase)'
           : 'مفتوح له الفرص يدوياً من الإدارة';
     }
-    final activeCase = getCaregiverCurrentCase(cg.name) ?? (cg.isCurrentlyWorking ? cg.currentClientName : null);
+    final activeCase = getCaregiverActiveAssignedCase(cg.name);
     if (activeCase != null && activeCase.isNotEmpty) {
-      return 'حظر تلقائي — يعمل حالياً على حالة نشطة: $activeCase';
+      return 'حجب تلقائي — مقيم حالياً على حالة نشطة: $activeCase';
     }
-    if (cg.isCurrentlyWorking) return 'حظر تلقائي — يعمل حالياً على حالة نشطة';
-    return 'متاح لاستلام الفرص الجديدة';
+    return 'متاح — تظهر له الفرص الجديدة تلقائياً';
   }
 
   /// هل الممرض المسجل دخوله حالياً محجوب عن الفرص الجديدة؟

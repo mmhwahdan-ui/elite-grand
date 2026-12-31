@@ -816,21 +816,21 @@ class _AddEditCaregiverDialogState extends State<AddEditCaregiverDialog> {
                                     runSpacing: 4,
                                     children: [
                                       ChoiceChip(
-                                        label: const Text('تلقائي (محجوب بحالة نشطة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                        label: const Text('مفتوح للفرص (يُحجب فقط عند التسكين)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                                         selected: _offersAccessOverride == null,
                                         selectedColor: const Color(0xFF0F766E),
                                         labelStyle: TextStyle(color: _offersAccessOverride == null ? Colors.white : Colors.grey.shade800),
                                         onSelected: (_) => setState(() => _offersAccessOverride = null),
                                       ),
                                       ChoiceChip(
-                                        label: const Text('حظر من الفرص', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                        label: const Text('حجب الفرص يدوياً', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                                         selected: _offersAccessOverride == false,
                                         selectedColor: const Color(0xFFB91C1C),
                                         labelStyle: TextStyle(color: _offersAccessOverride == false ? Colors.white : Colors.grey.shade800),
                                         onSelected: (_) => setState(() => _offersAccessOverride = false),
                                       ),
                                       ChoiceChip(
-                                        label: const Text('فتح الفرص له', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                        label: const Text('فتح دائم حتى مع التسكين', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                                         selected: _offersAccessOverride == true,
                                         selectedColor: const Color(0xFF15803D),
                                         labelStyle: TextStyle(color: _offersAccessOverride == true ? Colors.white : Colors.grey.shade800),

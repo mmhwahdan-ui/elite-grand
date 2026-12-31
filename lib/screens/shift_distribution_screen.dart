@@ -216,7 +216,28 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
     String selectedShiftType = initialShiftType == 'day_off' ? client.serviceType : initialShiftType;
     String? wageSourceHint;
     bool continueFollowingDays = true;
+    bool isHandoverSplit = false;
+    final outgoingNurseCtrl = TextEditingController(text: initialNurse);
+    final outgoingRateCtrl = TextEditingController(
+      text: initialNursePrice > 0 ? initialNursePrice.toStringAsFixed(0) : '',
+    );
+    TimeOfDay outStartTod = const TimeOfDay(hour: 8, minute: 0);
+    TimeOfDay swapTod = const TimeOfDay(hour: 20, minute: 0);
+    TimeOfDay inEndTod = selectedShiftType == 'hours24'
+        ? const TimeOfDay(hour: 8, minute: 0)
+        : const TimeOfDay(hour: 20, minute: 0);
     bool isSaving = false;
+
+    String fmtTod(TimeOfDay t) {
+      final h = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+      final m = t.minute.toString().padLeft(2, '0');
+      return '${h.toString().padLeft(2, '0')}:$m ${t.period == DayPeriod.am ? 'ص' : 'م'}';
+    }
+    double hrsDiff(TimeOfDay a, TimeOfDay b) {
+      int d = (b.hour * 60 + b.minute) - (a.hour * 60 + a.minute);
+      if (d <= 0) d += 24 * 60;
+      return (d / 60.0).clamp(0.5, 24.0);
+    }
 
     final dateFmt = DateFormat('yyyy/MM/dd');
 
@@ -625,6 +646,113 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                               ),
+                              if (isSingle) ...[
+                                const SizedBox(height: 10),
+                                Builder(builder: (_) {
+                                  final fullHrs = AppProvider.standardShiftHoursForType(selectedShiftType);
+                                  final outHrs = hrsDiff(outStartTod, swapTod).clamp(0.5, fullHrs - 0.5);
+                                  final inHrs = (fullHrs - outHrs).clamp(0.5, fullHrs);
+                                  final outFullRate = double.tryParse(outgoingRateCtrl.text.trim()) ?? client.nurseDailyPrice;
+                                  final inFullRate = double.tryParse(nursePriceCtrl.text.trim()) ?? client.nurseDailyPrice;
+                                  final autoOut = (outFullRate * (outHrs / fullHrs)).roundToDouble();
+                                  final autoIn = (inFullRate * (inHrs / fullHrs)).roundToDouble();
+
+                                  return Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: isHandoverSplit ? const Color(0xFFF5F3FF) : const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: isHandoverSplit ? const Color(0xFF8B5CF6) : const Color(0xFFCBD5E1),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        SwitchListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          dense: true,
+                                          activeColor: const Color(0xFF6D28D9),
+                                          value: isHandoverSplit,
+                                          onChanged: (v) => setDialogState(() => isHandoverSplit = v),
+                                          title: const Text(
+                                            '🔄 يوم تبديل بين ممرضتين (إظهار الاثنين بالساعات وحساب أوتوماتيك)',
+                                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                                          ),
+                                        ),
+                                        if (isHandoverSplit) ...[
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                flex: 2,
+                                                child: TextField(
+                                                  controller: outgoingNurseCtrl,
+                                                  decoration: InputDecoration(
+                                                    labelText: 'الممرضة المغادرة (اللي سلّمت)',
+                                                    isDense: true,
+                                                    filled: true,
+                                                    fillColor: Colors.white,
+                                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: TextField(
+                                                  controller: outgoingRateCtrl,
+                                                  keyboardType: TextInputType.number,
+                                                  onChanged: (_) => setDialogState(() {}),
+                                                  decoration: InputDecoration(
+                                                    labelText: 'يوميتها (ج)',
+                                                    isDense: true,
+                                                    filled: true,
+                                                    fillColor: Colors.white,
+                                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            children: [
+                                              OutlinedButton(
+                                                onPressed: () async {
+                                                  final p = await showTimePicker(context: context, initialTime: outStartTod);
+                                                  if (p != null) setDialogState(() => outStartTod = p);
+                                                },
+                                                child: Text('بداية المغادرة: ${fmtTod(outStartTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                              ),
+                                              OutlinedButton(
+                                                onPressed: () async {
+                                                  final p = await showTimePicker(context: context, initialTime: swapTod);
+                                                  if (p != null) setDialogState(() => swapTod = p);
+                                                },
+                                                child: Text('ساعة التبديل: ${fmtTod(swapTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF6D28D9))),
+                                              ),
+                                              OutlinedButton(
+                                                onPressed: () async {
+                                                  final p = await showTimePicker(context: context, initialTime: inEndTod);
+                                                  if (p != null) setDialogState(() => inEndTod = p);
+                                                },
+                                                child: Text('نهاية الجديدة: ${fmtTod(inEndTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            'حساب تلقائي: المغادرة (${outHrs.toStringAsFixed(0)} س = ${autoOut.toStringAsFixed(0)} ج) • الجديدة (${inHrs.toStringAsFixed(0)} س = ${autoIn.toStringAsFixed(0)} ج)',
+                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  );
+                                }),
+                              ],
                               const SizedBox(height: 10),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -712,7 +840,33 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
 
                                         setDialogState(() => isSaving = true);
                                         try {
-                                          if (isSingle) {
+                                          if (isSingle && isHandoverSplit && outgoingNurseCtrl.text.trim().isNotEmpty) {
+                                            final fullHrs = AppProvider.standardShiftHoursForType(selectedShiftType);
+                                            final outHrs = hrsDiff(outStartTod, swapTod).clamp(0.5, fullHrs - 0.5);
+                                            final inHrs = (fullHrs - outHrs).clamp(0.5, fullHrs);
+                                            final outFullRate = double.tryParse(outgoingRateCtrl.text.trim()) ?? client.nurseDailyPrice;
+                                            final autoOut = (outFullRate * (outHrs / fullHrs)).roundToDouble();
+                                            final autoIn = (nPrice * (inHrs / fullHrs)).roundToDouble();
+                                            await provider.saveHandoverSplitDay(
+                                              clientId: client.id,
+                                              date: singleDate,
+                                              outgoingNurseName: outgoingNurseCtrl.text.trim(),
+                                              outgoingStartTime: fmtTod(outStartTod),
+                                              outgoingEndTime: fmtTod(swapTod),
+                                              outgoingHours: outHrs,
+                                              outgoingNursePrice: autoOut,
+                                              incomingNurseName: chosenNurse,
+                                              incomingStartTime: fmtTod(swapTod),
+                                              incomingEndTime: fmtTod(inEndTod),
+                                              incomingHours: inHrs,
+                                              incomingNursePrice: autoIn,
+                                              clientDailyPrice: cPrice,
+                                              incomingFullDailyRate: nPrice,
+                                              shiftType: selectedShiftType,
+                                              notes: notesCtrl.text,
+                                              continueFollowingDays: continueFollowingDays,
+                                            );
+                                          } else if (isSingle) {
                                             await provider.assignDailyShift(
                                               clientId: client.id,
                                               date: singleDate,
@@ -1384,63 +1538,117 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
             ),
             const SizedBox(height: 8),
 
-            // Row 2: Nurse & Financial Info
+            // Row 2: Nurse & Financial Info (supports displaying BOTH nurses on a handover split day!)
             if (isManualShift || isAutoContract) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.medical_services_outlined, size: 16, color: AppTheme.primary),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            cg != null && cg.code.isNotEmpty ? '$nurseName (${cg.code})' : nurseName,
-                            style: const TextStyle(
-                              fontFamily: 'Cairo',
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primary,
+              Builder(builder: (_) {
+                final splitDays = provider.getLoggedDaysForClientDate(client.id, date);
+                if (splitDays.length > 1 && splitDays.any((d) => d.isHandoverSplit)) {
+                  return Column(
+                    children: splitDays.map((sd) {
+                      final isIn = sd.handoverRole == 'incoming';
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isIn ? const Color(0xFFF5F3FF) : const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: isIn ? const Color(0xFFA78BFA) : const Color(0xFFF59E0B)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: isIn ? const Color(0xFF6D28D9) : const Color(0xFFB45309),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    isIn ? '🔄 استلام جديد' : '🔄 تسليم/انصراف',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(sd.nurseName, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
+                                ),
+                                if (sd.timeRangeDisplay.isNotEmpty)
+                                  Text(sd.timeRangeDisplay, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF4C1D95))),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                _buildMiniMoneyPill('أجر الممرضة', '${moneyFmt.format(sd.nursePrice)} ج', const Color(0xFF047857), const Color(0xFFECFDF5)),
+                                _buildMiniMoneyPill('حصة العميل', '${moneyFmt.format(sd.clientPrice)} ج', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.medical_services_outlined, size: 16, color: AppTheme.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              cg != null && cg.code.isNotEmpty ? '$nurseName (${cg.code})' : nurseName,
+                              style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.primary,
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          isManualShift ? logged.shiftTypeArabic : client.serviceTypeArabic,
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.blueGrey,
+                          Text(
+                            isManualShift ? logged.shiftTypeArabic : client.serviceTypeArabic,
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blueGrey,
+                            ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          _buildMiniMoneyPill('أجر الممرضة', '${moneyFmt.format(nursePrice)} ج', const Color(0xFF047857), const Color(0xFFECFDF5)),
+                          _buildMiniMoneyPill('سعر العميل', '${moneyFmt.format(clientPrice)} ج', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
+                          _buildMiniMoneyPill('ربح الشركة', '${moneyFmt.format(profit)} ج', AppTheme.primary, const Color(0xFFF1F5F9)),
+                        ],
+                      ),
+                      if (isManualShift && logged.notes.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'ملاحظة: ${logged.notes}',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        _buildMiniMoneyPill('أجر الممرضة', '${moneyFmt.format(nursePrice)} ج', const Color(0xFF047857), const Color(0xFFECFDF5)),
-                        _buildMiniMoneyPill('سعر العميل', '${moneyFmt.format(clientPrice)} ج', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
-                        _buildMiniMoneyPill('ربح الشركة', '${moneyFmt.format(profit)} ج', AppTheme.primary, const Color(0xFFF1F5F9)),
-                      ],
-                    ),
-                    if (isManualShift && logged.notes.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'ملاحظة: ${logged.notes}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey),
-                      ),
                     ],
-                  ],
-                ),
-              ),
+                  ),
+                );
+              }),
             ] else if (isDayOff) ...[
               Text(
                 'تم تسجيل هذا اليوم بدون خدمة — لن يُحسب على العميل ولن يُحسب لأي ممرضة.',
