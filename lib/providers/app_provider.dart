@@ -4174,7 +4174,10 @@ class AppProvider extends ChangeNotifier {
     final cleanNurse = updatedDay.shiftType == 'day_off'
         ? ''
         : getCanonicalNurseName(updatedDay.nurseName.trim());
-    final normalized = updatedDay.copyWith(nurseName: cleanNurse);
+    final effectiveId = updatedDay.id.startsWith('calc_')
+        ? 'day_${_uuid.v4().substring(0, 8)}'
+        : updatedDay.id;
+    final normalized = updatedDay.copyWith(id: effectiveId, nurseName: cleanNurse);
 
     final beforeDaysOnUpdate = _serviceDays
         .where((d) => d.id == normalized.id || (d.clientId == normalized.clientId && _dateKey(d.date) == _dateKey(normalized.date)))

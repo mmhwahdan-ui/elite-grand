@@ -7,6 +7,7 @@ import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/delete_service_day_dialog.dart';
+import '../widgets/edit_service_day_dialog.dart';
 import '../utils/arabic_date_format.dart';
 
 class ShiftDistributionScreen extends StatefulWidget {
@@ -1640,6 +1641,28 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                           _buildMiniMoneyPill('ربح الشركة', '${moneyFmt.format(profit)} ج', AppTheme.primary, const Color(0xFFF1F5F9)),
                         ],
                       ),
+                      if (isManualShift && logged.timeRangeDisplay.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF5F3FF),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFC4B5FD)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.access_time_rounded, size: 14, color: Color(0xFF6D28D9)),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${logged.timeRangeDisplay}${logged.checkOutAt != null ? " • انصراف مثبت ✓" : ""}',
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF5B21B6)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (isManualShift && logged.notes.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -1689,6 +1712,45 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                     style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
                   ),
                 ),
+                if (!isDayOff && (isManualShift || isAutoContract) && !provider.isNurse)
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F766E),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () {
+                      final targetDay = isManualShift
+                          ? logged
+                          : ServiceDayModel(
+                              id: 'calc_${client.id}_$key',
+                              clientId: client.id,
+                              clientName: client.name,
+                              date: date,
+                              nurseName: nurseName,
+                              shiftType: client.serviceType,
+                              clientPrice: clientPrice,
+                              nursePrice: nursePrice,
+                              recordedBy: provider.currentUser?.username ?? 'wahdan',
+                              createdAt: DateTime.now(),
+                            );
+                      showDialog(
+                        context: context,
+                        builder: (_) => EditServiceDayDialog(
+                          serviceDay: targetDay,
+                          client: client,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.access_time_filled_rounded, size: 15),
+                    label: const Text(
+                      '🕒 توقيت الحضور / الانصراف',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
                 if (!isDayOff && (isManualShift || isAutoContract))
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
