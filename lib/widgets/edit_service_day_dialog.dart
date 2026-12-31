@@ -51,6 +51,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
   late String _startTime;
   late String _endTime;
   double? _hoursCount;
+  late bool _markManualCheckOut;
 
   // قسم التبديل بين ممرضتين مفعّل تلقائياً دائماً بدون سويتش — بمجرد اختيار الممرضة المستلمة يُحسب الاثنان بالساعة أوتوماتيك!
   late TextEditingController _secondNurseCtrl;
@@ -107,6 +108,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
         ? widget.serviceDay.endTime!.trim()
         : _formatTimeOfDay(initialEndTod);
     _hoursCount = widget.serviceDay.hoursCount ?? AppProvider.standardShiftHoursForType(_shiftType);
+    _markManualCheckOut = widget.serviceDay.checkOutAt != null;
 
     _secondNurseCtrl = TextEditingController(text: initInNurse);
     _secondNurseFullRateCtrl = TextEditingController(
@@ -695,6 +697,24 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                   ),
                                 ],
                               ),
+                              if (!provider.isNurse) ...[
+                                const SizedBox(height: 6),
+                                CheckboxListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  activeColor: const Color(0xFF0F766E),
+                                  value: _markManualCheckOut,
+                                  onChanged: (v) => setState(() => _markManualCheckOut = v ?? false),
+                                  title: const Text(
+                                    '🏁 اعتماد وقت الإنهاء أعلاه كـ «إثبات انصراف يدوي (إدارة)»',
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                  ),
+                                  subtitle: const Text(
+                                    'يُغلق الوردية المفتوحة بهذه الساعة ويجدول رادار التسريب بعد ساعتين منها تلقائياً',
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -1034,6 +1054,26 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                               }
                               setState(() => _isSubmitting = true);
 
+                              // تحديث checkInAt و checkOutAt الفعليين بناءً على التوقيت اليدوي الذي حددته الإدارة
+                              DateTime? syncedCheckInAt = widget.serviceDay.checkInAt;
+                              final startMins = AppProvider.parseTimeLabelToMinutes(_startTime);
+                              if (startMins != null) {
+                                syncedCheckInAt = DateTime(_date.year, _date.month, _date.day, startMins ~/ 60, startMins % 60);
+                              }
+                              DateTime? syncedCheckOutAt = widget.serviceDay.checkOutAt;
+                              if (_markManualCheckOut) {
+                                final endMins = AppProvider.parseTimeLabelToMinutes(_endTime);
+                                if (endMins != null) {
+                                  var candidateOut = DateTime(_date.year, _date.month, _date.day, endMins ~/ 60, endMins % 60);
+                                  if (syncedCheckInAt != null && !candidateOut.isAfter(syncedCheckInAt)) {
+                                    candidateOut = candidateOut.add(const Duration(days: 1));
+                                  }
+                                  syncedCheckOutAt = candidateOut;
+                                } else {
+                                  syncedCheckOutAt ??= DateTime.now();
+                                }
+                              }
+
                               final updated = widget.serviceDay.copyWith(
                                 date: _date,
                                 nurseName: _nurseNameController.text.trim(),
@@ -1044,6 +1084,8 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                 startTime: _startTime,
                                 endTime: _endTime,
                                 hoursCount: _hoursCount,
+                                checkInAt: syncedCheckInAt,
+                                checkOutAt: syncedCheckOutAt,
                               );
 
                               await provider.updateServiceDay(updated);

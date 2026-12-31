@@ -650,53 +650,101 @@ class _SendDispatchDialogState extends State<SendDispatchDialog> {
 
   void _showManualCheckInConfirm(BuildContext context, AppProvider provider, DispatchInvitationModel d) {
     final reasonCtrl = TextEditingController();
+    final now = DateTime.now();
+    DateTime arrivalDate = DateTime(now.year, now.month, now.day);
+    TimeOfDay arrivalTime = TimeOfDay.fromDateTime(now);
+
     showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('✅ إثبات حضور يدوي من الإدارة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 15.5)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'هل تأكدت من وصول «${d.nurseName}» عند حالة «${d.clientName}» وتريد إثبات حضورها يدوياً الآن؟',
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+      builder: (ctx) => StatefulBuilder(
+        builder: (c, setDlg) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('✅ إثبات حضور يدوي من الإدارة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 15.5)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'حدد تاريخ وساعة وصول «${d.nurseName}» الفعلية عند حالة «${d.clientName}»:',
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final p = await showDatePicker(
+                              context: context,
+                              initialDate: arrivalDate,
+                              firstDate: DateTime.now().subtract(const Duration(days: 7)),
+                              lastDate: DateTime.now().add(const Duration(days: 1)),
+                              locale: const Locale('ar'),
+                            );
+                            if (p != null) setDlg(() => arrivalDate = p);
+                          },
+                          icon: const Icon(Icons.calendar_today_rounded, size: 16),
+                          label: Text(ArabicDateFmt.date.format(arrivalDate), style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final p = await showTimePicker(context: context, initialTime: arrivalTime);
+                            if (p != null) setDlg(() => arrivalTime = p);
+                          },
+                          icon: const Icon(Icons.access_time_rounded, size: 16),
+                          label: Text('ساعة الوصول: ${_fmtTod(arrivalTime)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: reasonCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'سبب الإثبات اليدوي (اختياري — مثال: تأخر إثبات الحضور / شبكة)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: reasonCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'سبب الإثبات اليدوي (اختياري — مثال: مشكلة شبكة أو اتصال بالعميل)',
-                  border: OutlineInputBorder(),
-                ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+                onPressed: () async {
+                  final customArrivalDt = DateTime(
+                    arrivalDate.year,
+                    arrivalDate.month,
+                    arrivalDate.day,
+                    arrivalTime.hour,
+                    arrivalTime.minute,
+                  );
+                  Navigator.pop(ctx);
+                  await provider.adminManualCheckInDispatch(
+                    dispatchId: d.id,
+                    reason: reasonCtrl.text.trim(),
+                    checkInTime: customArrivalDt,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('✅ تم إثبات حضور «${d.nurseName}» يدوياً بتاريخ ${ArabicDateFmt.dateTime.format(customArrivalDt)}', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('تأكيد إثبات الحضور اليدوي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
               ),
             ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await provider.adminManualCheckInDispatch(
-                  dispatchId: d.id,
-                  reason: reasonCtrl.text.trim(),
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('✅ تم إثبات حضور «${d.nurseName}» يدوياً بنجاح', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                      backgroundColor: const Color(0xFF059669),
-                    ),
-                  );
-                }
-              },
-              child: const Text('تأكيد إثبات الحضور اليدوي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
-            ),
-          ],
         ),
       ),
     );

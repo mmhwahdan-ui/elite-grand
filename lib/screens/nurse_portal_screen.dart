@@ -632,102 +632,57 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       ),
                     ),
 
-                    // Date Picker
-                    ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: Colors.grey.shade300),
-                      ),
-                      leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
-                      title: const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                      subtitle: Text(
-                        ArabicDateFmt.date.format(selectedDate),
-                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                      trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary, fontWeight: FontWeight.bold)),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: selectedDate,
-                          firstDate: DateTime.now().subtract(const Duration(days: 30)),
-                          lastDate: DateTime.now().add(const Duration(days: 1)),
-                        );
-                        if (picked != null) {
-                          setDlgState(() => selectedDate = picked);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Shift Type
-                    DropdownButtonFormField<String>(
-                      value: shiftType,
-                      decoration: const InputDecoration(
-                        labelText: 'نوع الوردية',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'hours12', child: Text('وردية 12 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                        DropdownMenuItem(value: 'hours24', child: Text('إقامة 24 ساعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                        DropdownMenuItem(value: 'hours8', child: Text('وردية 8 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                        DropdownMenuItem(value: 'hours10', child: Text('وردية 10 ساعات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                        DropdownMenuItem(value: 'custom', child: Text('ساعات مخصصة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setDlgState(() {
-                            shiftType = val;
-                            if (val == 'hours24') hoursCtrl.text = '24';
-                            if (val == 'hours12') hoursCtrl.text = '12';
-                            if (val == 'hours8') hoursCtrl.text = '8';
-                            if (val == 'hours10') hoursCtrl.text = '10';
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Times
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: startCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'وقت الاستلام',
-                              hintText: '08:00 ص',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            ),
-                          ),
+                    // التوقيت والتاريخ مقفولان تلقائياً باللحظة الحالية (تعديل التوقيت صلاحية الإدارة فقط!)
+                    Builder(builder: (_) {
+                      final nowLive = DateTime.now();
+                      final stdHrs = AppProvider.standardShiftHoursForType(client.serviceType);
+                      final expectedEnd = nowLive.add(Duration(hours: stdHrs.toInt()));
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: endCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'وقت التسليم المتوقع',
-                              hintText: '08:00 م',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.lock_clock_rounded, color: AppTheme.primary, size: 19),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'التاريخ: ${ArabicDateFmt.date.format(nowLive)}',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900, color: AppTheme.primary),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  '🕒 وقت الاستلام: ${ArabicDateFmt.time.format(nowLive)}',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                ),
+                                Text(
+                                  '🏁 نهاية متوقعة: ${ArabicDateFmt.time.format(expectedEnd)} (${stdHrs.toStringAsFixed(0)} س)',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              '🔒 التاريخ وتوقيت الحضور مسجّلان تلقائياً بالوقت الفعلي — أي تعديل للتوقيت يكون من خلال الإدارة فقط.',
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Hours
-                    TextField(
-                      controller: hoursCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'عدد ساعات العمل الفعلية',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                    ),
+                      );
+                    }),
                     const SizedBox(height: 12),
 
                     // Notes / Patient Health Report
@@ -776,19 +731,22 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       : () async {
                           setDlgState(() => isSaving = true);
                           try {
-                            final hours = double.tryParse(hoursCtrl.text.trim()) ?? 12.0;
+                            final liveNow = DateTime.now();
+                            final stdHrs = AppProvider.standardShiftHoursForType(client.serviceType);
+                            final liveStart = ArabicDateFmt.time.format(liveNow);
+                            final liveEnd = ArabicDateFmt.time.format(liveNow.add(Duration(hours: stdHrs.toInt())));
                             await provider.nurseRecordShiftAttendance(
                               clientId: client.id,
-                              date: selectedDate,
-                              shiftType: shiftType,
-                              startTime: startCtrl.text.trim(),
-                              endTime: endCtrl.text.trim(),
-                              hoursCount: hours,
+                              date: DateTime(liveNow.year, liveNow.month, liveNow.day),
+                              shiftType: client.serviceType.isNotEmpty ? client.serviceType : 'hours24',
+                              startTime: liveStart,
+                              endTime: liveEnd,
+                              hoursCount: stdHrs,
                               notes: notesCtrl.text.trim(),
                               checkInLatitude: currentLocation?.latitude,
                               checkInLongitude: currentLocation?.longitude,
                               checkInAccuracy: currentLocation?.accuracy,
-                              checkInAt: DateTime.now(),
+                              checkInAt: liveNow,
                             );
                             if (context.mounted) {
                               Navigator.pop(ctx);
