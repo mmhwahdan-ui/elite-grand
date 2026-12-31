@@ -16,6 +16,7 @@ import '../models/management_instruction_model.dart';
 import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 import '../models/financial_settings_model.dart';
+import '../models/dues_request_model.dart';
 
 class StorageService {
   static const String _keyUsers = 'eg_users_data';
@@ -47,6 +48,8 @@ class StorageService {
   static const String _keyLastRemoteTs = 'eg_last_remote_ts';
   static const String _keyEstablishmentDebt = 'eg_establishment_debt_data';
   static const String _keyFinancialSettings = 'eg_financial_settings_data';
+  static const String _keyDuesRequests = 'eg_dues_requests_data';
+  static const String _keyLastSeenGuideVersion = 'eg_last_seen_guide_version';
 
   final SharedPreferences prefs;
 
@@ -548,5 +551,32 @@ class StorageService {
 
   Future<void> saveFinancialSettings(FinancialSettingsModel settings) async {
     await prefs.setString(_keyFinancialSettings, jsonEncode(settings.toMap()));
+  }
+
+  // Caregiver Dues Requests (طلبات صرف مستحقات مقدمي الخدمة + رادار الساعتين الذكي)
+  List<DuesRequestModel> loadDuesRequests() {
+    final jsonStr = prefs.getString(_keyDuesRequests);
+    if (jsonStr == null || jsonStr.isEmpty) return [];
+    try {
+      final List decoded = jsonDecode(jsonStr);
+      return decoded
+          .whereType<Map>()
+          .map((e) => DuesRequestModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveDuesRequests(List<DuesRequestModel> list) async {
+    await prefs.setString(_keyDuesRequests, jsonEncode(list.map((e) => e.toMap()).toList()));
+  }
+
+  String loadLastSeenGuideVersion() {
+    return prefs.getString(_keyLastSeenGuideVersion) ?? '';
+  }
+
+  Future<void> saveLastSeenGuideVersion(String version) async {
+    await prefs.setString(_keyLastSeenGuideVersion, version);
   }
 }

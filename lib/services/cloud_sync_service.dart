@@ -20,6 +20,7 @@ import '../models/management_instruction_model.dart';
 import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 import '../models/financial_settings_model.dart';
+import '../models/dues_request_model.dart';
 
 enum SyncStatus {
   idle,
@@ -52,6 +53,7 @@ class SyncResult {
   final Map<String, double>? openingBalances;
   final EstablishmentDebtLedger? establishmentDebt;
   final FinancialSettingsModel? financialSettings;
+  final List<DuesRequestModel>? duesRequests;
   final Map<String, dynamic>? whatsappBridge;
 
   SyncResult({
@@ -77,6 +79,7 @@ class SyncResult {
     this.openingBalances,
     this.establishmentDebt,
     this.financialSettings,
+    this.duesRequests,
     this.whatsappBridge,
   });
 }
@@ -309,6 +312,7 @@ class CloudSyncService {
     Map<String, double>? openingBalances,
     EstablishmentDebtLedger? establishmentDebt,
     FinancialSettingsModel? financialSettings,
+    List<DuesRequestModel> duesRequests = const [],
     bool isFinancialReset = false,
     bool resetServiceDays = false,
   }) async {
@@ -331,6 +335,7 @@ class CloudSyncService {
       List<AppNotificationModel> mergedNotifications = List.from(notifications);
       List<ManagementInstructionModel> mergedInstructions = List.from(managementInstructions);
       List<LeakageAlertModel> mergedLeakageAlerts = List.from(leakageAlerts);
+      List<DuesRequestModel> mergedDuesRequests = List.from(duesRequests);
       List<String> combinedDeletedIds = List.from(deletedIds);
 
       // Fetch remote first to prevent an old device with partial data from wiping cloud records.
@@ -595,6 +600,27 @@ class CloudSyncService {
           } else {
             mergedLeakageAlerts = leakageAlerts.where((a) => !delSet.contains(a.id)).toList();
           }
+
+          if (remote['duesRequests'] is List) {
+            final remoteReqs = (remote['duesRequests'] as List)
+                .whereType<Map>()
+                .map((e) => DuesRequestModel.fromMap(Map<String, dynamic>.from(e)))
+                .where((r) => !delSet.contains(r.id))
+                .toList();
+            final rMap = {for (var r in remoteReqs) r.id: r};
+            for (var r in duesRequests) {
+              if (delSet.contains(r.id)) continue;
+              final existing = rMap[r.id];
+              // Never revert an already processed (paid/rejected) or radar-activated request back to stale pending!
+              if (existing != null && !existing.isPending && r.isPending) continue;
+              if (existing != null && existing.radarActivated && !r.radarActivated) continue;
+              rMap[r.id] = r;
+            }
+            final sortedR = rMap.values.toList()..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
+            mergedDuesRequests = sortedR.take(120).toList();
+          } else {
+            mergedDuesRequests = duesRequests.where((r) => !delSet.contains(r.id)).toList();
+          }
         }
       } catch (_) {}
 
@@ -625,6 +651,7 @@ class CloudSyncService {
         'notifications': mergedNotifications.take(250).map((n) => n.toMap()).toList(),
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
         'leakageAlerts': mergedLeakageAlerts.take(80).map((a) => a.toJson()).toList(),
+        'duesRequests': mergedDuesRequests.take(120).map((r) => r.toMap()).toList(),
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
         if (effectiveFinSettings != null) 'financialSettings': effectiveFinSettings.toMap(),
         if (preservedWhatsAppBridge != null) 'whatsappBridge': preservedWhatsAppBridge,
@@ -858,6 +885,14 @@ class CloudSyncService {
           );
         }
 
+        List<DuesRequestModel>? remoteDuesRequests;
+        if (data['duesRequests'] is List) {
+          remoteDuesRequests = (data['duesRequests'] as List)
+              .whereType<Map>()
+              .map((e) => DuesRequestModel.fromMap(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+
         Map<String, dynamic>? remoteWhatsAppBridge;
         if (data['whatsappBridge'] is Map) {
           remoteWhatsAppBridge = Map<String, dynamic>.from(data['whatsappBridge'] as Map);
@@ -891,6 +926,7 @@ class CloudSyncService {
           openingBalances: remoteOpeningBalances,
           establishmentDebt: remoteEstablishmentDebt,
           financialSettings: remoteFinancialSettings,
+          duesRequests: remoteDuesRequests,
           whatsappBridge: remoteWhatsAppBridge,
         );
       } else {

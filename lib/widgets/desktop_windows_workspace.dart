@@ -33,6 +33,9 @@ import 'treasury_movements_dialog.dart';
 import 'whatsapp_groups_dialog.dart';
 import 'daily_summary_dialog.dart';
 import 'financial_control_panel_dialog.dart';
+import 'dues_requests_dialog.dart';
+import 'smart_user_guide_dialog.dart';
+import '../data/app_guide_data.dart';
 import 'searchable_entity_picker.dart';
 
 /// وحدة تحكم تتيح للشريط الجانبي في HomeScreen فتح أي قسم كشباك يملأ الشاشة بالكامل
@@ -555,6 +558,30 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                       _buildModuleTile(Icons.badge_outlined, 'سجل الكوادر ومقدمي الخدمة', const Color(0xFF0284C7), () => _openWindow('caregivers_dir')),
                       _buildModuleTile(Icons.campaign_rounded, 'جروب الفرص الجديدة', const Color(0xFF7C3AED), () => _openWindow('case_offers')),
                       _buildModuleTile(Icons.forum_rounded, 'غرفة محادثة الإدارة', const Color(0xFF0D9488), () => _openWindow('team_chat')),
+                      _buildModuleTile(
+                        Icons.request_quote_rounded,
+                        provider.pendingDuesRequestsCount > 0
+                            ? '💰 طلبات مستحقات التمريض (${provider.pendingDuesRequestsCount} جديد!)'
+                            : '💰 طلبات مستحقات التمريض',
+                        const Color(0xFFD97706),
+                        () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => const DuesRequestsDialog(),
+                          );
+                        },
+                      ),
+                      _buildModuleTile(
+                        Icons.menu_book_rounded,
+                        '📖 دليل الاستخدام الذكي (${AppGuideData.currentAppVersion})',
+                        const Color(0xFF0A2540),
+                        () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => const SmartUserGuideDialog(),
+                          );
+                        },
+                      ),
                       if (provider.canManageFinancialRules)
                         _buildModuleTile(
                           Icons.tune_rounded,

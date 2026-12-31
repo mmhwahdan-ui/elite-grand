@@ -13,6 +13,7 @@ import '../services/location_service.dart';
 import '../services/sound_service.dart';
 import '../widgets/management_instructions_dialog.dart';
 import '../widgets/font_size_dialog.dart';
+import '../widgets/smart_user_guide_dialog.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
@@ -203,6 +204,154 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     } catch (_) {
       // Quietly ignore any location ping failure to avoid disturbing the nurse
     }
+  }
+
+  void _showRequestDuesDialog(BuildContext context, AppProvider provider) {
+    final cg = provider.currentNurseCaregiver;
+    if (cg == null) return;
+    final nurseName = provider.getCanonicalNurseName(cg.name);
+    final elapsedShifts = provider.getNurseElapsedShifts(nurseName);
+    final earned = provider.getNurseElapsedEarned(nurseName);
+    final advances = provider.getNurseTotalAdvances(nurseName);
+    final payouts = provider.getNurseTotalPayouts(nurseName);
+    final remaining = provider.getNurseElapsedRemainingBalance(nurseName);
+    final existingPending = provider.duesRequests
+        .where((r) => r.isPending && provider.isNurseNameMatch(r.nurseName, nurseName))
+        .firstOrNull;
+    final noteCtrl = TextEditingController();
+    bool sending = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (c, setDlgState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: const Row(
+              children: [
+                Icon(Icons.payments_rounded, color: Color(0xFFD97706), size: 24),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '💰 طلب صرف مستحقاتي',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (existingPending != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFF59E0B)),
+                      ),
+                      child: Text(
+                        '⏳ لديك طلب قيد المراجعة بتاريخ ${DateFormat('yyyy/MM/dd hh:mm a').format(existingPending.requestedAt)} بمبلغ ${existingPending.requestedAmount.toStringAsFixed(0)} ج.م — تم إشعار الإدارة والحسابات.',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF6EE7B7)),
+                    ),
+                    child: Column(
+                      children: [
+                        const Text('صافي مستحقاتك المتاحة للصرف الآن:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF065F46))),
+                        const SizedBox(height: 4),
+                        Text(
+                          remaining > 0.5 ? '${remaining.toStringAsFixed(0)} ج.م' : '0 ج.م (لا يوجد رصيد مستحق حالياً)',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: remaining > 0.5 ? 26 : 15,
+                            fontWeight: FontWeight.w900,
+                            color: remaining > 0.5 ? const Color(0xFF047857) : const Color(0xFF64748B),
+                          ),
+                        ),
+                        const Divider(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('عدد الورديات: ${elapsedShifts.length}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                            Text('إجمالي الأجر: ${earned.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('السلف المخصومة: ${advances.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                            Text('المنصرف السابق: ${payouts.toStringAsFixed(0)} ج', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF6D28D9))),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'رقم المحفظة / إنستاباي أو ملاحظة (اختياري)',
+                      hintText: 'مثال: فودافون كاش 010... أو إنستاباي...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: sending ? null : () => Navigator.pop(ctx),
+                child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              ),
+              ElevatedButton.icon(
+                onPressed: sending || remaining <= 0.5
+                    ? null
+                    : () async {
+                        setDlgState(() => sending = true);
+                        try {
+                          await provider.submitCaregiverDuesRequest(walletOrNotes: noteCtrl.text.trim());
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('✅ تم إرسال طلب مستحقاتك بنجاح — وصل إشعار فوري للإدارة والحسابات!', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                backgroundColor: Color(0xFF059669),
+                                duration: Duration(seconds: 4),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          setDlgState(() => sending = false);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('خطأ: $e', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+                icon: sending
+                    ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.check_circle_rounded, size: 18),
+                label: const Text('✅ تأكيد طلب المستحقات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showChangePasswordDialog(BuildContext context, AppProvider provider) {
@@ -1117,10 +1266,39 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             ],
 
             // User Menu: Instructions, Install, Video, Password & Logout
+            // Quick "طلب مستحقات" button always visible in Caregiver AppBar
+            InkWell(
+              onTap: () => _showRequestDuesDialog(context, provider),
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.payments_rounded, size: 15, color: Color(0xFF060B14)),
+                    SizedBox(width: 4),
+                    Text(
+                      'طلب مستحقات',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF060B14)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: Colors.white),
               onSelected: (val) async {
-                if (val == 'instructions') {
+                if (val == 'smart_guide') {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const SmartUserGuideDialog(initialRole: 'nurse'),
+                  );
+                } else if (val == 'instructions') {
                   showDialog(
                     context: context,
                     builder: (_) => ManagementInstructionsDialog(isCaregiverView: !provider.isAdmin),
@@ -1142,6 +1320,16 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 }
               },
               itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                  value: 'smart_guide',
+                  child: Row(
+                    children: [
+                      Icon(Icons.menu_book_rounded, color: Color(0xFF0F766E), size: 18),
+                      SizedBox(width: 8),
+                      Text('📖 دليل الاستخدام الذكي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
                 if (isMobile) ...[
                   const PopupMenuItem(
                     value: 'instructions',
@@ -2719,6 +2907,24 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       ],
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _showRequestDuesDialog(context, context.read<AppProvider>()),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFF59E0B),
+                      foregroundColor: const Color(0xFF060B14),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: const Icon(Icons.request_quote_rounded, size: 19),
+                    label: const Text(
+                      '💰 طلب صرف مستحقاتي الآن',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -34,6 +34,9 @@ import '../widgets/live_presence_dialog.dart';
 import '../widgets/desktop_windows_workspace.dart';
 import '../widgets/daily_summary_dialog.dart';
 import '../widgets/financial_control_panel_dialog.dart';
+import '../widgets/dues_requests_dialog.dart';
+import '../widgets/smart_user_guide_dialog.dart';
+import '../data/app_guide_data.dart';
 import '../services/pwa_install_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -264,6 +267,91 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 6),
             ],
+
+            // Caregiver Dues Requests Alert Pill (Visible to ALL management users whenever pending requests exist!)
+            if (provider.pendingDuesRequestsCount > 0) ...[
+              Tooltip(
+                message: 'طلبات صرف مستحقات مرسلة من مقدمي الخدمة — اضغط للمراجعة والاعتماد',
+                child: InkWell(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const DuesRequestsDialog(),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white, width: 1.3),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.request_quote_rounded, size: 15, color: Color(0xFF060B14)),
+                        const SizedBox(width: 4),
+                        Text(
+                          isMobile ? '${provider.pendingDuesRequestsCount} طلب' : '💰 ${provider.pendingDuesRequestsCount} طلب مستحقات',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF060B14)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: isMobile ? 4 : 6),
+            ],
+
+            // Smart Auto-Updating User Guide Button (Always available for Wahdan, Zezo & Shimaa!)
+            Tooltip(
+              message: 'دليل الاستخدام الذكي والتحديثات التلقائية (${AppGuideData.currentAppVersion})',
+              child: InkWell(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const SmartUserGuideDialog(),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: provider.hasUnseenGuideUpdate ? const Color(0xFF00D09C) : Colors.white38,
+                      width: provider.hasUnseenGuideUpdate ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.menu_book_rounded, size: 15, color: Color(0xFF5EEAD4)),
+                      if (!isMobile) ...[
+                        const SizedBox(width: 4),
+                        const Text(
+                          '📖 الدليل',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
+                        ),
+                      ],
+                      if (provider.hasUnseenGuideUpdate) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(color: Color(0xFF00D09C), shape: BoxShape.circle),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: isMobile ? 4 : 6),
 
             // Financial Rules & Partner Loans Control Panel (Wahdan & Zezo ONLY!)
             if (provider.canManageFinancialRules) ...[
@@ -1653,7 +1741,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (hasPending) return 'معلق للمزامنة';
     switch (status) {
       case SyncStatus.success:
-        return 'سحابي متصل • v72';
+        return 'سحابي متصل • ${AppGuideData.currentAppVersion}';
       case SyncStatus.syncing:
         return 'جاري المزامنة...';
       case SyncStatus.error:
@@ -1662,7 +1750,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return 'غير متصل (أوفلاين)';
       case SyncStatus.idle:
       default:
-        return 'سحابي متصل • v72';
+        return 'سحابي متصل • ${AppGuideData.currentAppVersion}';
     }
   }
 

@@ -22,7 +22,9 @@ import '../models/settlement_report_model.dart';
 import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 import '../models/financial_settings_model.dart';
+import '../models/dues_request_model.dart';
 import '../models/whatsapp_bridge_model.dart';
+import '../data/app_guide_data.dart';
 import '../services/storage_service.dart';
 import '../services/cloud_sync_service.dart';
 
@@ -71,6 +73,8 @@ class AppProvider extends ChangeNotifier {
   Map<String, double> _openingBalances = {'bank': 0.0, 'wallet': 0.0, 'cash': 0.0};
   EstablishmentDebtLedger _establishmentDebt = EstablishmentDebtLedger.defaultSeeded();
   FinancialSettingsModel _financialSettings = FinancialSettingsModel.defaults();
+  List<DuesRequestModel> _duesRequests = [];
+  String _lastSeenGuideVersion = '';
 
   static final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   List<AppNotificationModel> _notifications = [];
@@ -168,6 +172,7 @@ class AppProvider extends ChangeNotifier {
             openingBalances: Map<String, double>.from(_openingBalances),
             establishmentDebt: _establishmentDebt,
             financialSettings: _financialSettings,
+            duesRequests: List<DuesRequestModel>.from(_duesRequests),
           );
           if (success && !_needsAnotherBackgroundPush) {
             _hasPendingOfflineSync = false;
@@ -237,6 +242,21 @@ class AppProvider extends ChangeNotifier {
   Map<String, double> get openingBalances => Map.unmodifiable(_openingBalances);
   EstablishmentDebtLedger get establishmentDebt => _establishmentDebt;
   FinancialSettingsModel get financialSettings => _financialSettings;
+  List<DuesRequestModel> get duesRequests => List.unmodifiable(_duesRequests);
+  List<DuesRequestModel> get pendingDuesRequests =>
+      _duesRequests.where((r) => r.isPending).toList()
+        ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
+  int get pendingDuesRequestsCount => _duesRequests.where((r) => r.isPending).length;
+  List<DuesRequestModel> get scheduledPostPayoutRadars =>
+      _duesRequests.where((r) => r.isRadarPendingCountdown).toList();
+  bool get hasUnseenGuideUpdate => _lastSeenGuideVersion != AppGuideData.currentAppVersion;
+
+  Future<void> markGuideVersionSeen(String version) async {
+    if (_lastSeenGuideVersion == version) return;
+    _lastSeenGuideVersion = version;
+    await storageService.saveLastSeenGuideVersion(version);
+    super.notifyListeners();
+  }
 
   /// صلاحية تعديل القواعد المالية وقروض الشركاء وتصفير الأرصدة — حصرياً لـ أ/ وهدان و أ/ زيزو
   bool get canManageFinancialRules => isManager || isAccountant;
@@ -1507,6 +1527,8 @@ class AppProvider extends ChangeNotifier {
     _openingBalances = storageService.loadOpeningBalances();
     _establishmentDebt = storageService.loadEstablishmentDebt();
     _financialSettings = storageService.loadFinancialSettings();
+    _duesRequests = storageService.loadDuesRequests();
+    _lastSeenGuideVersion = storageService.loadLastSeenGuideVersion();
     _hasPendingOfflineSync = storageService.loadPendingOfflineSync();
     _companyName = storageService.loadCompanyName();
     _companySubtitle = storageService.loadCompanySubtitle();
@@ -4857,6 +4879,7 @@ class AppProvider extends ChangeNotifier {
         openingBalances: _openingBalances,
         establishmentDebt: _establishmentDebt,
         financialSettings: _financialSettings,
+        duesRequests: _duesRequests,
       );
       notifyListeners();
     }
@@ -5465,6 +5488,7 @@ class AppProvider extends ChangeNotifier {
             openingBalances: _openingBalances,
             establishmentDebt: _establishmentDebt,
             financialSettings: _financialSettings,
+            duesRequests: _duesRequests,
           );
           if (pushSuccess) {
             _hasPendingOfflineSync = false;
@@ -5785,6 +5809,27 @@ class AppProvider extends ChangeNotifier {
           _financialSettings = result.financialSettings!;
           await storageService.saveFinancialSettings(_financialSettings);
         }
+        if (result.duesRequests != null) {
+          final remoteDelSet = _deletedIds.toSet();
+          final prevPendingIds = _duesRequests.where((r) => r.isPending).map((r) => r.id).toSet();
+          final filteredReqs = result.duesRequests!.where((r) => !remoteDelSet.contains(r.id)).toList()
+            ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
+          _duesRequests = filteredReqs;
+          await storageService.saveDuesRequests(_duesRequests);
+          if (!isNurse) {
+            for (final req in _duesRequests) {
+              if (req.isPending && !prevPendingIds.contains(req.id)) {
+                SoundService.showOsNotification(
+                  title: '💰 طلب مستحقات جديد — ${req.nurseName}',
+                  body: 'طالب مستحقاته بمبلغ ${req.requestedAmount.toStringAsFixed(0)} ج.م${req.clientName.isNotEmpty ? " (الحالة: ${req.clientName})" : ""}',
+                  tag: 'eg-dues-${req.id}',
+                  soundType: 'general',
+                );
+              }
+            }
+          }
+          await processScheduledPostPayoutRadars(silent: true);
+        }
         if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty) {
           await storageService.saveLastRemoteTimestamp(result.lastUpdated);
         }
@@ -5903,6 +5948,10 @@ class AppProvider extends ChangeNotifier {
       if (result.managementInstructions != null) _managementInstructions = result.managementInstructions!;
       if (result.establishmentDebt != null) _establishmentDebt = result.establishmentDebt!;
       if (result.financialSettings != null) _financialSettings = result.financialSettings!;
+      if (result.duesRequests != null) {
+        _duesRequests = result.duesRequests!.where((r) => !delSet.contains(r.id)).toList()
+          ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
+      }
       if (result.whatsappBridge != null) {
         _whatsappBridge = WhatsAppBridgeState.fromMap(result.whatsappBridge);
       }
@@ -5925,6 +5974,7 @@ class AppProvider extends ChangeNotifier {
         storageService.saveManagementInstructions(_managementInstructions),
         storageService.saveEstablishmentDebt(_establishmentDebt),
       storageService.saveFinancialSettings(_financialSettings),
+        storageService.saveDuesRequests(_duesRequests),
         if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty)
           storageService.saveLastRemoteTimestamp(result.lastUpdated),
       ]);
@@ -5961,6 +6011,7 @@ class AppProvider extends ChangeNotifier {
       storageService.saveOpeningBalances(_openingBalances),
       storageService.saveEstablishmentDebt(_establishmentDebt),
       storageService.saveFinancialSettings(_financialSettings),
+      storageService.saveDuesRequests(_duesRequests),
       storageService.saveNotifications(_notifications),
       storageService.saveManagementInstructions(_managementInstructions),
       storageService.savePendingOfflineSync(true),
@@ -9954,5 +10005,253 @@ class AppProvider extends ChangeNotifier {
       checkInAccuracy: hasValidCheckIn ? checkInAccuracy : null,
       checkInAt: hasValidCheckIn ? checkInAt : null,
     );
+  }
+
+  // =========================================================================
+  // --- Caregiver Dues Requests & Smart 2-Hour Post-Payout Leakage Radar ---
+  // =========================================================================
+
+  /// التشغيل الذكي: هل نفعّل رادار التسريب بعد ساعتين افتراضياً وقت صرف المستحقات؟
+  bool shouldDefaultEnablePostPayoutRadar(String nurseName, String clientId) {
+    if (clientId.isEmpty) return true;
+    final client = _clients.where((c) => c.id == clientId).firstOrNull;
+    if (client == null) return true;
+    if (client.status != 'active') return true;
+    return !isNurseNameMatch(client.nurseAssigned, nurseName);
+  }
+
+  /// إرسال طلب صرف مستحقات من شاشة مقدم الخدمة (مع إشعار فوري لكل مستخدمي الإدارة)
+  Future<DuesRequestModel> submitCaregiverDuesRequest({String walletOrNotes = ''}) async {
+    final cg = currentNurseCaregiver;
+    if (cg == null) {
+      throw 'لا يمكن التعرف على حساب مقدم الخدمة الحالي';
+    }
+    final canonicalName = getCanonicalNurseName(cg.name);
+    final elapsedShifts = getNurseElapsedShifts(canonicalName);
+    final earned = getNurseElapsedEarned(canonicalName);
+    final advances = getNurseTotalAdvances(canonicalName);
+    final payouts = getNurseTotalPayouts(canonicalName);
+    final remaining = getNurseElapsedRemainingBalance(canonicalName);
+    final requestedAmt = remaining > 0 ? remaining : 0.0;
+
+    String clientId = '';
+    String clientName = '';
+    final activeAssigned = _clients
+        .where((c) => c.status == 'active' && c.id != 'cli_quick_visit' && isNurseNameMatch(c.nurseAssigned, canonicalName))
+        .firstOrNull;
+    if (activeAssigned != null) {
+      clientId = activeAssigned.id;
+      clientName = activeAssigned.name;
+    } else if (elapsedShifts.isNotEmpty) {
+      clientId = elapsedShifts.first.clientId;
+      clientName = elapsedShifts.first.clientName;
+    } else if ((cg.currentClientName ?? '').trim().isNotEmpty) {
+      clientName = cg.currentClientName!.trim();
+      final byName = _clients.where((c) => c.name.trim() == clientName).firstOrNull;
+      if (byName != null) clientId = byName.id;
+    }
+
+    final req = DuesRequestModel(
+      id: 'dreq_${_uuid.v4().substring(0, 8)}',
+      caregiverId: cg.id,
+      nurseName: canonicalName,
+      phone: cg.phone,
+      clientId: clientId,
+      clientName: clientName,
+      requestedAmount: requestedAmt,
+      earnedAmount: earned,
+      advancesAmount: advances,
+      payoutsAmount: payouts,
+      daysCount: elapsedShifts.length,
+      walletOrNotes: walletOrNotes.trim(),
+      status: 'pending',
+      requestedAt: DateTime.now(),
+    );
+
+    _duesRequests.insert(0, req);
+    await storageService.saveDuesRequests(_duesRequests);
+
+    await _logAction(
+      title: '💰 طلب صرف مستحقات — $canonicalName',
+      description: 'مقدم الخدمة ($canonicalName) طالب مستحقاته بمبلغ ${requestedAmt.toStringAsFixed(0)} ج.م'
+          '${clientName.isNotEmpty ? " • الحالة: $clientName" : ""}'
+          '${walletOrNotes.trim().isNotEmpty ? " • ملاحظة/تحويل: ${walletOrNotes.trim()}" : ""}',
+      actionType: 'dues_request',
+      metadata: {
+        'requestId': req.id,
+        'nurseName': canonicalName,
+        'clientId': clientId,
+        'clientName': clientName,
+        'requestedAmount': requestedAmt,
+      },
+    );
+
+    await _persistAndSync();
+    return req;
+  }
+
+  /// اعتماد وإرسال مستحقات مقدم الخدمة + جدولة رادار التسريب الذكي بعد ساعتين
+  Future<void> approveAndSendDuesRequest({
+    required String requestId,
+    required double amount,
+    required String paymentChannel,
+    required bool enableTwoHourRadar,
+    String notes = '',
+  }) async {
+    final idx = _duesRequests.indexWhere((r) => r.id == requestId);
+    if (idx == -1) return;
+    final req = _duesRequests[idx];
+    final now = DateTime.now();
+
+    if (amount > 0) {
+      await recordNurseTransaction(
+        nurseName: req.nurseName,
+        amount: amount,
+        date: now,
+        type: 'payout',
+        paymentChannel: paymentChannel,
+        notes: 'صرف طلب مستحقات (${req.id})${notes.trim().isNotEmpty ? " • ${notes.trim()}" : ""}',
+        clientId: req.clientId.isNotEmpty ? req.clientId : null,
+        clientName: req.clientName.isNotEmpty ? req.clientName : null,
+      );
+    }
+
+    final scheduledRadarAt = enableTwoHourRadar ? now.add(const Duration(hours: 2)) : null;
+    _duesRequests[idx] = req.copyWith(
+      status: 'paid',
+      paidAmount: amount,
+      paymentChannel: paymentChannel,
+      processedAt: now,
+      processedBy: _currentUser?.displayName ?? 'الإدارة',
+      radarEnabled: enableTwoHourRadar,
+      radarScheduledAt: scheduledRadarAt,
+      radarActivated: false,
+    );
+
+    await storageService.saveDuesRequests(_duesRequests);
+
+    final radarTxt = enableTwoHourRadar && scheduledRadarAt != null
+        ? ' • 🛡️ رادار تسريب الحالات سيعمل تلقائياً بعد ساعتين (${DateFormat('hh:mm a').format(scheduledRadarAt)})'
+        : ' • (رادار الساعتين موقوف — استمرار طبيعي بالخدمة)';
+    await _logAction(
+      title: '✅ تم إرسال مستحقات — ${req.nurseName}',
+      description: 'تم صرف ${amount.toStringAsFixed(0)} ج.م لمقدم الخدمة (${req.nurseName}) بواسطة ${_currentUser?.displayName ?? "الإدارة"}$radarTxt',
+      actionType: 'dues_payout_approved',
+      metadata: {
+        'requestId': req.id,
+        'nurseName': req.nurseName,
+        'amount': amount,
+        'radarEnabled': enableTwoHourRadar,
+        if (scheduledRadarAt != null) 'radarScheduledAt': scheduledRadarAt.toIso8601String(),
+      },
+    );
+
+    await _persistAndSync();
+  }
+
+  /// رفض أو إغلاق طلب مستحقات مع تسجيل السبب
+  Future<void> rejectDuesRequest(String requestId, {String reason = ''}) async {
+    final idx = _duesRequests.indexWhere((r) => r.id == requestId);
+    if (idx == -1) return;
+    final req = _duesRequests[idx];
+    _duesRequests[idx] = req.copyWith(
+      status: 'rejected',
+      processedAt: DateTime.now(),
+      processedBy: _currentUser?.displayName ?? 'الإدارة',
+      walletOrNotes: reason.trim().isNotEmpty
+          ? '${req.walletOrNotes.isNotEmpty ? "${req.walletOrNotes} | " : ""}سبب الرفض: ${reason.trim()}'
+          : req.walletOrNotes,
+    );
+    await storageService.saveDuesRequests(_duesRequests);
+    await _persistAndSync();
+  }
+
+  /// فحص وتفعيل رادار تسريب الحالات أوتوماتيك بعد مرور ساعتين من إرسال المستحقات
+  Future<int> processScheduledPostPayoutRadars({bool silent = false}) async {
+    final now = DateTime.now();
+    int activatedCount = 0;
+
+    for (int i = 0; i < _duesRequests.length; i++) {
+      final req = _duesRequests[i];
+      if (!req.isPaid || !req.radarEnabled || req.radarActivated || req.radarScheduledAt == null) {
+        continue;
+      }
+      if (now.isBefore(req.radarScheduledAt!)) {
+        continue;
+      }
+
+      final matchedClient = req.clientId.isNotEmpty
+          ? _clients.where((c) => c.id == req.clientId).firstOrNull
+          : _clients.where((c) => c.name.trim() == req.clientName.trim()).firstOrNull;
+      final matchedCg = findCaregiverByName(req.nurseName);
+
+      if (matchedClient == null || !matchedClient.isLeakageMonitoringDisabled) {
+        double cLat = 30.0444;
+        double cLon = 31.2357;
+        if (matchedClient != null) {
+          final clientShifts = _serviceDays
+              .where((d) => d.clientId == matchedClient.id && d.checkInLatitude != null && d.checkInLatitude != 0.0)
+              .toList();
+          if (clientShifts.isNotEmpty) {
+            cLat = clientShifts.last.checkInLatitude!;
+            cLon = clientShifts.last.checkInLongitude!;
+          }
+        }
+        final double nLat = matchedCg?.lastLatitude ?? cLat;
+        final double nLon = matchedCg?.lastLongitude ?? cLon;
+        final double dist = (matchedCg != null && matchedCg.hasLocation)
+            ? LeakageAlertModel.calculateDistanceMeters(cLat, cLon, nLat, nLon)
+            : 0.0;
+
+        final alertId = 'payout_radar_${req.id}';
+        final alreadyExists = _leakageAlerts.any((a) => a.id == alertId);
+        if (!alreadyExists) {
+          final alert = LeakageAlertModel(
+            id: alertId,
+            clientId: matchedClient?.id ?? req.clientId,
+            clientName: matchedClient?.name ?? (req.clientName.isNotEmpty ? req.clientName : 'حالة سابقة'),
+            clientAddress: matchedClient?.address ?? '',
+            clientTerminatedAt: req.processedAt ?? now,
+            nurseId: matchedCg?.id ?? req.nurseName,
+            nurseName: req.nurseName,
+            nursePhone: matchedCg?.phone ?? req.phone,
+            clientLatitude: cLat,
+            clientLongitude: cLon,
+            nurseLatitude: nLat,
+            nurseLongitude: nLon,
+            distanceMeters: dist,
+            detectedAt: now,
+            suspicionLevel: dist <= 300 ? 'critical' : (dist <= 600 ? 'high' : 'medium'),
+            notes: '🛡️ رادار ما بعد صرف المستحقات (بعد مرور ساعتين من الصرف): تفعيل المراقبة التلقائية للتأكد من مغادرة (${req.nurseName}) لمقر الحالة',
+          );
+          _leakageAlerts.insert(0, alert);
+          _knownLeakageAlertIds.add(alertId);
+
+          if (!isNurse) {
+            SoundService.showOsNotification(
+              title: '🚨 تفعيل رادار تسريب الحالات (بعد ساعتين من الصرف)',
+              body: 'مقدم الخدمة: ${req.nurseName} • الحالة: ${alert.clientName} — رادار GPS نشط الآن للتأكد من مغادرته الحالة',
+              tag: 'eg-radar-$alertId',
+              soundType: 'leakage_alarm',
+            );
+          }
+        }
+      }
+
+      _duesRequests[i] = req.copyWith(radarActivated: true);
+      activatedCount++;
+    }
+
+    if (activatedCount > 0) {
+      await storageService.saveDuesRequests(_duesRequests);
+      await storageService.saveLeakageAlerts(_leakageAlerts);
+      if (!silent) {
+        await _persistAndSync();
+      } else {
+        _triggerBackgroundPush();
+        notifyListeners();
+      }
+    }
+    return activatedCount;
   }
 }
