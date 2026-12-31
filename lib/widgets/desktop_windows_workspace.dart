@@ -35,7 +35,6 @@ import 'daily_summary_dialog.dart';
 import 'financial_control_panel_dialog.dart';
 import 'dues_requests_dialog.dart';
 import 'smart_user_guide_dialog.dart';
-import '../data/app_guide_data.dart';
 import 'searchable_entity_picker.dart';
 
 /// وحدة تحكم تتيح للشريط الجانبي في HomeScreen فتح أي قسم كشباك يملأ الشاشة بالكامل
@@ -573,7 +572,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                       ),
                       _buildModuleTile(
                         Icons.menu_book_rounded,
-                        '📖 دليل الاستخدام الذكي (${AppGuideData.currentAppVersion})',
+                        '📖 دليل الاستخدام المصوّر بالعامية',
                         const Color(0xFF0A2540),
                         () {
                           showDialog(

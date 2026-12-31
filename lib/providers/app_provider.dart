@@ -552,23 +552,45 @@ class AppProvider extends ChangeNotifier {
       }
 
       if (!startNorm.isAfter(endLimit)) {
+        // قائمة السجلات اليدوية الدائمة (باستثناء أيام الإجازة و«سد إجازة ليوم واحد فقط») مرتبة بالتاريخ
+        // القاعدة: أي مقدم خدمة تم تبديله يدوياً يستمر تلقائياً للأيام التالية ولا يرجع للقديم أبداً إلا بتبديل يدوي!
+        final permanentManualShifts = explicitDays
+            .where((d) => d.shiftType != 'day_off' && !d.notes.contains('سد إجازة'))
+            .toList()
+          ..sort((a, b) {
+            final cmp = a.date.compareTo(b.date);
+            if (cmp != 0) return cmp;
+            return a.createdAt.compareTo(b.createdAt);
+          });
+
         DateTime cur = startNorm;
-        final defaultNurse = (client.nurseAssigned != null && client.nurseAssigned!.trim().isNotEmpty)
+        final fallbackNurse = (client.nurseAssigned != null && client.nurseAssigned!.trim().isNotEmpty)
             ? client.nurseAssigned!.trim()
             : 'ممرض غير محدد';
         while (!cur.isAfter(endLimit)) {
           if (client.isActiveOnWeekday(cur.weekday)) {
             final key = _dateKey(cur);
             if (!loggedByDate.containsKey(key)) {
+              String effectiveNurse = fallbackNurse;
+              double effectiveNursePrice = client.nurseDailyPrice;
+              for (int mIdx = permanentManualShifts.length - 1; mIdx >= 0; mIdx--) {
+                final ms = permanentManualShifts[mIdx];
+                final msNorm = DateTime(ms.date.year, ms.date.month, ms.date.day);
+                if (!msNorm.isAfter(cur)) {
+                  effectiveNurse = ms.nurseName;
+                  if (ms.nursePrice > 0) effectiveNursePrice = ms.nursePrice;
+                  break;
+                }
+              }
               effective.add(ServiceDayModel(
                 id: 'calc_${client.id}_$key',
                 clientId: client.id,
                 clientName: client.name,
                 date: cur,
-                nurseName: defaultNurse,
+                nurseName: effectiveNurse,
                 shiftType: client.serviceType,
                 clientPrice: client.dailyPrice,
-                nursePrice: client.nurseDailyPrice,
+                nursePrice: effectiveNursePrice,
                 notes: 'محسوب تلقائياً من عقد الحالة (${client.scheduleDescriptionArabic})',
                 recordedBy: client.createdBy,
                 createdAt: client.createdAt,
@@ -3638,7 +3660,8 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// توزيع أو تعديل وردية يوم واحد في «دفتر توزيع الورديات اليومي» (بأي تاريخ قديم أو حالي وبأجر مخصص للممرضة)
-  /// يضمن عدم تكرار حساب اليوم على ممرضتين إطلاقاً (يستبدل أي سجل سابق لنفس العميل في نفس اليوم).
+  /// - عند continueFollowingDays = true (الافتراضي): يستمر هذا الممرض للأيام التالية لحين تبديله يدوياً ولا يرجع للقديم تلقائياً!
+  /// - عند continueFollowingDays = false: يُسجل كـ «سد إجازة ليوم واحد فقط» دون تغيير الممرض المستمر على الحالة.
   Future<void> assignDailyShift({
     required String clientId,
     required DateTime date,
@@ -3647,6 +3670,7 @@ class AppProvider extends ChangeNotifier {
     double? clientPrice,
     String? shiftType,
     String notes = '',
+    bool continueFollowingDays = true,
   }) async {
     final clientIdx = _clients.indexWhere((c) => c.id == clientId);
     if (clientIdx == -1) return;
@@ -3655,6 +3679,9 @@ class AppProvider extends ChangeNotifier {
     final cleanNurse = getCanonicalNurseName(
       nurseName.trim().isEmpty ? (client.nurseAssigned ?? 'ممرض غير محدد') : nurseName.trim(),
     );
+    final finalNotes = !continueFollowingDays && !notes.contains('سد إجازة')
+        ? (notes.trim().isEmpty ? 'سد إجازة (يوم واحد فقط)' : '${notes.trim()} • سد إجازة (يوم واحد فقط)')
+        : notes.trim();
 
     final day = ServiceDayModel(
       id: 'day_${_uuid.v4().substring(0, 8)}',
@@ -3665,7 +3692,7 @@ class AppProvider extends ChangeNotifier {
       shiftType: (shiftType != null && shiftType.isNotEmpty) ? shiftType : client.serviceType,
       clientPrice: clientPrice ?? client.dailyPrice,
       nursePrice: nursePrice,
-      notes: notes.trim(),
+      notes: finalNotes,
       recordedBy: _currentUser?.username ?? 'zezo',
       createdAt: DateTime.now(),
     );
@@ -3675,6 +3702,21 @@ class AppProvider extends ChangeNotifier {
         .map((d) => d.toMap())
         .toList();
     final savedAssignedDay = _upsertSingleShiftForDate(day);
+
+    // إذا كان تبديل مستمر وهذا التاريخ هو الأحدث أو اليوم، نُثبّت الممرض الجديد على الحالة لحين تبديله يدوياً
+    if (continueFollowingDays) {
+      final latestManualDate = _serviceDays
+          .where((d) => d.clientId == client.id && d.shiftType != 'day_off' && !d.notes.contains('سد إجازة'))
+          .map((d) => DateTime(d.date.year, d.date.month, d.date.day))
+          .fold<DateTime?>(null, (prev, d) => (prev == null || d.isAfter(prev)) ? d : prev);
+      if (latestManualDate == null || !normalizedDate.isBefore(latestManualDate)) {
+        _clients[clientIdx] = client.copyWith(
+          nurseAssigned: cleanNurse,
+          nurseDailyPrice: nursePrice,
+          updatedAt: DateTime.now(),
+        );
+      }
+    }
     await storageService.saveDeletedIds(_deletedIds);
 
     await _logAction(
@@ -3709,6 +3751,7 @@ class AppProvider extends ChangeNotifier {
     double? clientPrice,
     String? shiftType,
     String notes = '',
+    bool continueFollowingDays = true,
   }) async {
     final clientIdx = _clients.indexWhere((c) => c.id == clientId);
     if (clientIdx == -1 || dates.isEmpty) return 0;
@@ -3718,14 +3761,21 @@ class AppProvider extends ChangeNotifier {
     );
     final effectiveClientPrice = clientPrice ?? client.dailyPrice;
     final effectiveShiftType = (shiftType != null && shiftType.isNotEmpty) ? shiftType : client.serviceType;
+    final finalNotes = !continueFollowingDays && !notes.contains('سد إجازة')
+        ? (notes.trim().isEmpty ? 'سد إجازة (مؤقت)' : '${notes.trim()} • سد إجازة (مؤقت)')
+        : notes.trim();
 
     final Set<String> seenKeys = {};
     int appliedCount = 0;
+    DateTime? maxAssignedDate;
     for (final rawDate in dates) {
       final normalizedDate = DateTime(rawDate.year, rawDate.month, rawDate.day);
       final key = _dateKey(normalizedDate);
       if (seenKeys.contains(key)) continue;
       seenKeys.add(key);
+      if (maxAssignedDate == null || normalizedDate.isAfter(maxAssignedDate)) {
+        maxAssignedDate = normalizedDate;
+      }
 
       final day = ServiceDayModel(
         id: 'day_${_uuid.v4().substring(0, 8)}',
@@ -3736,12 +3786,26 @@ class AppProvider extends ChangeNotifier {
         shiftType: effectiveShiftType,
         clientPrice: effectiveClientPrice,
         nursePrice: nursePrice,
-        notes: notes.trim(),
+        notes: finalNotes,
         recordedBy: _currentUser?.username ?? 'zezo',
         createdAt: DateTime.now(),
       );
       _upsertSingleShiftForDate(day);
       appliedCount++;
+    }
+
+    if (continueFollowingDays && maxAssignedDate != null) {
+      final latestManualDate = _serviceDays
+          .where((d) => d.clientId == client.id && d.shiftType != 'day_off' && !d.notes.contains('سد إجازة'))
+          .map((d) => DateTime(d.date.year, d.date.month, d.date.day))
+          .fold<DateTime?>(null, (prev, d) => (prev == null || d.isAfter(prev)) ? d : prev);
+      if (latestManualDate == null || !maxAssignedDate.isBefore(latestManualDate)) {
+        _clients[clientIdx] = client.copyWith(
+          nurseAssigned: cleanNurse,
+          nurseDailyPrice: nursePrice,
+          updatedAt: DateTime.now(),
+        );
+      }
     }
 
     await storageService.saveDeletedIds(_deletedIds);

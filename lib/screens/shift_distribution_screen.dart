@@ -215,6 +215,7 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
     final searchCtrl = TextEditingController();
     String selectedShiftType = initialShiftType == 'day_off' ? client.serviceType : initialShiftType;
     String? wageSourceHint;
+    bool continueFollowingDays = true;
     bool isSaving = false;
 
     final dateFmt = DateFormat('yyyy/MM/dd');
@@ -624,6 +625,36 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                               ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: continueFollowingDays ? const Color(0xFFF0FDFA) : const Color(0xFFFFFBEB),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: continueFollowingDays ? const Color(0xFF5EEAD4) : const Color(0xFFFCD34D),
+                                  ),
+                                ),
+                                child: SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  activeColor: const Color(0xFF0F766E),
+                                  value: continueFollowingDays,
+                                  onChanged: (v) => setDialogState(() => continueFollowingDays = v),
+                                  title: Text(
+                                    continueFollowingDays
+                                        ? '🔄 استمرار هذا الممرض للأيام التالية لحين تبديله يدوياً'
+                                        : '⏸️ سد إجازة مؤقت (لهذا اليوم فقط دون تغيير الممرض المستمر)',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900),
+                                  ),
+                                  subtitle: Text(
+                                    continueFollowingDays
+                                        ? 'لن يرجع النظام تلقائياً للممرض القديم أبداً إلا إذا بدّلته يدوياً'
+                                        : 'سيعود التشغيل في اليوم التالي للممرض المستمر على الحالة',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -690,6 +721,7 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                                               clientPrice: cPrice,
                                               shiftType: selectedShiftType,
                                               notes: notesCtrl.text,
+                                              continueFollowingDays: continueFollowingDays,
                                             );
                                           } else {
                                             await provider.assignBatchDailyShifts(
@@ -700,6 +732,7 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                                               clientPrice: cPrice,
                                               shiftType: selectedShiftType,
                                               notes: notesCtrl.text,
+                                              continueFollowingDays: continueFollowingDays,
                                             );
                                           }
                                           if (mounted) {

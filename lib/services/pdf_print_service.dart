@@ -1060,7 +1060,6 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
 <tr>
   <td class="num">${i + 1}</td>
   <td class="num">${_dateFmt.format(d.date)}</td>
-  <td>${_esc(d.nurseName)}</td>
   <td class="num">${_esc(d.shiftTypeArabic)}</td>
   <td class="num">${_m(d.clientPrice)}</td>
   <td>${_esc(d.notes)}</td>
@@ -1090,20 +1089,19 @@ ${_buildCaregiversTableHtml(list, titleHeading: '📋 جدول بيانات ال
   <div class="kpi ${bal < -0.01 ? 'red' : 'green'}"><div class="label">${bal < -0.01 ? 'عليه للشركة (متأخر)' : (bal > 0.01 ? 'له رصيد مقدم' : 'حسابه خالص')}</div><div class="val">${bal.abs() < 0.01 ? '0 ج.م' : _m(bal.abs())}</div></div>
 </div>
 
-<h2>📅 سجل أيام الخدمة (${days.length} يوم)</h2>
+<h2>📅 سجل أيام الخدمة التمريضية (${days.length} يوم) — تعاقد خدمة وفق النظام والسعر المتفق عليه</h2>
 <table>
   <thead>
     <tr>
       <th class="num">#</th>
       <th class="num">التاريخ</th>
-      <th>مقدم الخدمة</th>
-      <th class="num">النظام</th>
+      <th class="num">نظام الخدمة</th>
       <th class="num">تكلفة اليوم</th>
       <th>ملاحظات</th>
     </tr>
   </thead>
   <tbody>
-    ${dayRows.isEmpty ? '<tr><td colspan="6" class="num">لا توجد أيام مسجلة</td></tr>' : dayRows.toString()}
+    ${dayRows.isEmpty ? '<tr><td colspan="5" class="num">لا توجد أيام مسجلة</td></tr>' : dayRows.toString()}
   </tbody>
 </table>
 

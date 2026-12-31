@@ -305,9 +305,9 @@ class _HomeScreenState extends State<HomeScreen> {
               SizedBox(width: isMobile ? 4 : 6),
             ],
 
-            // Smart Auto-Updating User Guide Button (Always available for Wahdan, Zezo & Shimaa!)
+            // Smart Visual User Guide Button (Always available for Wahdan, Zezo & Shimaa — no version numbers shown!)
             Tooltip(
-              message: 'دليل الاستخدام الذكي والتحديثات التلقائية (${AppGuideData.currentAppVersion})',
+              message: 'دليل الاستخدام المصوّر بالعامية (شامل كل الشاشات وطرق التعديل)',
               child: InkWell(
                 onTap: () {
                   showDialog(
