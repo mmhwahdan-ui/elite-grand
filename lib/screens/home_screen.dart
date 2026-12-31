@@ -305,132 +305,8 @@ class _HomeScreenState extends State<HomeScreen> {
               SizedBox(width: isMobile ? 4 : 6),
             ],
 
-            // Smart Visual User Guide Button (Always available for Wahdan, Zezo & Shimaa — no version numbers shown!)
-            Tooltip(
-              message: 'دليل الاستخدام المصوّر بالعامية (شامل كل الشاشات وطرق التعديل)',
-              child: InkWell(
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => const SmartUserGuideDialog(),
-                  );
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 6),
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: provider.hasUnseenGuideUpdate ? const Color(0xFF00D09C) : Colors.white38,
-                      width: provider.hasUnseenGuideUpdate ? 1.5 : 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.menu_book_rounded, size: 15, color: Color(0xFF5EEAD4)),
-                      if (!isMobile) ...[
-                        const SizedBox(width: 4),
-                        const Text(
-                          '📖 الدليل',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
-                        ),
-                      ],
-                      if (provider.hasUnseenGuideUpdate) ...[
-                        const SizedBox(width: 4),
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(color: Color(0xFF00D09C), shape: BoxShape.circle),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(width: isMobile ? 4 : 6),
-
-            // Financial Rules & Partner Loans Control Panel (Wahdan & Zezo ONLY!)
-            if (provider.canManageFinancialRules) ...[
-              Tooltip(
-                message: 'لوحة ضبط القواعد المالية، قروض وأقساط الشركاء، وتصفير الأرصدة (وهدان + زيزو)',
-                child: InkWell(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => const FinancialControlPanelDialog(),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 6),
-                    margin: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F766E).withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF5EEAD4), width: 1.3),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.tune_rounded, size: 15, color: Color(0xFF5EEAD4)),
-                        if (!isMobile) ...[
-                          const SizedBox(width: 5),
-                          const Text(
-                            '⚙️ القواعد المالية',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: isMobile ? 4 : 6),
-            ],
-
-            // Exclusive Daily Summary & Audit Undo Button (Wahdan / Manager ONLY!)
-            if (provider.isManager) ...[
-              Tooltip(
-                message: 'ملخص اليوم — مين عمل إيه وإمتى + إلغاء وإعادة لأصله (حصري لـ أ/ وهدان)',
-                child: InkWell(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => const DailySummaryDialog(),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 11, vertical: 6),
-                    margin: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFC59B6D).withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFFDE68A), width: 1.3),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.fact_check_rounded, size: 15, color: Color(0xFFFDE68A)),
-                        const SizedBox(width: 5),
-                        Text(
-                          isMobile ? 'ملخص اليوم' : '📋 ملخص اليوم',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: isMobile ? 4 : 6),
-            ],
-
-            // Radar Alert Badge in AppBar (if active alerts exist)
-            if (provider.activeLeakageAlertsCount > 0)
+            // Radar Alert Badge in AppBar (always visible if active alerts exist)
+            if (provider.activeLeakageAlertsCount > 0) ...[
               InkWell(
                 onTap: () {
                   showDialog(
@@ -460,18 +336,222 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-            if (provider.activeLeakageAlertsCount > 0) SizedBox(width: isMobile ? 4 : 8),
+              SizedBox(width: isMobile ? 4 : 8),
+            ],
 
-            // Install App Button (only if not installed yet; desktop pill, compact icon on mobile)
-            if (!PwaInstallService.isStandalone()) ...[
-              if (isMobile)
-                IconButton(
-                  onPressed: () => PwaInstallService.handleInstallClick(context),
-                  icon: const Icon(Icons.install_mobile_rounded, color: AppTheme.accentBright, size: 20),
-                  tooltip: 'تثبيت البرنامج على الهاتف',
-                  visualDensity: VisualDensity.compact,
-                )
-              else
+            if (isMobile) ...[
+              // Mobile: clean, uncrowded Quick Tools Menu (keeps company name 100% legible!)
+              PopupMenuButton<String>(
+                tooltip: 'أدوات النظام السريعة ⚡',
+                onSelected: (val) async {
+                  if (val == 'guide') {
+                    showDialog(context: context, builder: (_) => const SmartUserGuideDialog());
+                  } else if (val == 'rules') {
+                    showDialog(context: context, builder: (_) => const FinancialControlPanelDialog());
+                  } else if (val == 'daily_summary') {
+                    showDialog(context: context, builder: (_) => const DailySummaryDialog());
+                  } else if (val == 'quick_hub') {
+                    showDialog(context: context, builder: (_) => const QuickAccessHubDialog(initialTab: 0));
+                  } else if (val == 'online') {
+                    showDialog(context: context, builder: (_) => const LivePresenceDialog());
+                  } else if (val == 'cloud') {
+                    showDialog(context: context, builder: (_) => const CloudSettingsDialog());
+                  } else if (val == 'sync_now') {
+                    await provider.syncWithCloud();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('تم تحديث البيانات من السحابة فوراً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                          duration: Duration(seconds: 1),
+                          backgroundColor: AppTheme.accent,
+                        ),
+                      );
+                    }
+                  } else if (val == 'font') {
+                    showDialog(context: context, builder: (_) => const FontSizeDialog());
+                  } else if (val == 'install') {
+                    PwaInstallService.handleInstallClick(context);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00D09C),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.grid_view_rounded, size: 15, color: Color(0xFF060B14)),
+                      SizedBox(width: 4),
+                      Text('أدوات', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF060B14))),
+                    ],
+                  ),
+                ),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'quick_hub',
+                    child: Row(children: [Icon(Icons.bolt_rounded, color: Color(0xFF0F766E), size: 18), SizedBox(width: 8), Text('⚡ وصول سريع وPDF وواتساب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'guide',
+                    child: Row(children: [Icon(Icons.menu_book_rounded, color: Color(0xFF0D9488), size: 18), SizedBox(width: 8), Text('📖 دليل الاستخدام المصوّر', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                  ),
+                  if (provider.isManager)
+                    const PopupMenuItem(
+                      value: 'daily_summary',
+                      child: Row(children: [Icon(Icons.fact_check_rounded, color: Color(0xFFB45309), size: 18), SizedBox(width: 8), Text('📋 ملخص اليوم والتراجع (وهدان)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                    ),
+                  if (provider.canManageFinancialRules)
+                    const PopupMenuItem(
+                      value: 'rules',
+                      child: Row(children: [Icon(Icons.tune_rounded, color: Color(0xFF0F766E), size: 18), SizedBox(width: 8), Text('⚙️ القواعد المالية والأقساط', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                    ),
+                  PopupMenuItem(
+                    value: 'online',
+                    child: Row(children: [const Icon(Icons.circle, color: Color(0xFF10B981), size: 14), const SizedBox(width: 10), Text('🟢 المتواجدون أونلاين (${provider.onlineCaregiversCount})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                  ),
+                  PopupMenuItem(
+                    value: 'cloud',
+                    child: Row(children: [Icon(_getSyncIcon(provider.syncStatus, hasPending: provider.hasPendingOfflineSync), color: const Color(0xFF0284C7), size: 18), const SizedBox(width: 8), Text('☁️ السحابة: ${_getSyncTitle(provider.syncStatus, hasPending: provider.hasPendingOfflineSync)}', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'sync_now',
+                    child: Row(children: [Icon(Icons.sync_rounded, color: Color(0xFF1D4ED8), size: 18), SizedBox(width: 8), Text('🔄 تحديث فوري من السحابة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                  ),
+                  PopupMenuItem(
+                    value: 'font',
+                    child: Row(children: [const Icon(Icons.format_size_rounded, color: Color(0xFF334155), size: 18), const SizedBox(width: 8), Text('🅰️ حجم الخط (${provider.fontScaleLabel})', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                  ),
+                  if (!PwaInstallService.isStandalone())
+                    const PopupMenuItem(
+                      value: 'install',
+                      child: Row(children: [Icon(Icons.install_mobile_rounded, color: Color(0xFF059669), size: 18), SizedBox(width: 8), Text('📲 تثبيت البرنامج على الهاتف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))]),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 2),
+            ] else ...[
+              // Desktop full toolbar
+              Tooltip(
+                message: 'دليل الاستخدام المصوّر بالعامية (شامل كل الشاشات وطرق التعديل)',
+                child: InkWell(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const SmartUserGuideDialog(),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    margin: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: provider.hasUnseenGuideUpdate ? const Color(0xFF00D09C) : Colors.white38,
+                        width: provider.hasUnseenGuideUpdate ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.menu_book_rounded, size: 15, color: Color(0xFF5EEAD4)),
+                        const SizedBox(width: 4),
+                        const Text(
+                          '📖 الدليل',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
+                        ),
+                        if (provider.hasUnseenGuideUpdate) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(color: Color(0xFF00D09C), shape: BoxShape.circle),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+
+              if (provider.canManageFinancialRules) ...[
+                Tooltip(
+                  message: 'لوحة ضبط القواعد المالية، قروض وأقساط الشركاء، وتصفير الأرصدة (وهدان + زيزو)',
+                  child: InkWell(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => const FinancialControlPanelDialog(),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F766E).withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFF5EEAD4), width: 1.3),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.tune_rounded, size: 15, color: Color(0xFF5EEAD4)),
+                          SizedBox(width: 5),
+                          Text(
+                            '⚙️ القواعد المالية',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+
+              if (provider.isManager) ...[
+                Tooltip(
+                  message: 'ملخص اليوم — مين عمل إيه وإمتى + إلغاء وإعادة لأصله (حصري لـ أ/ وهدان)',
+                  child: InkWell(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => const DailySummaryDialog(),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFC59B6D).withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFFDE68A), width: 1.3),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.fact_check_rounded, size: 15, color: Color(0xFFFDE68A)),
+                          SizedBox(width: 5),
+                          Text(
+                            '📋 ملخص اليوم',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+
+              if (!PwaInstallService.isStandalone()) ...[
                 InkWell(
                   onTap: () => PwaInstallService.handleInstallClick(context),
                   borderRadius: BorderRadius.circular(20),
@@ -496,98 +576,90 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-              SizedBox(width: isMobile ? 2 : 8),
-            ],
+                const SizedBox(width: 8),
+              ],
 
-            // Font Size Quick Control Button (1-tap from any screen)
-            IconButton(
-              icon: const Icon(Icons.format_size_rounded, color: Colors.white, size: 21),
-              tooltip: 'التحكم في حجم الخط 🅰️ (${provider.fontScaleLabel})',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const FontSizeDialog(),
-                );
-              },
-            ),
-            SizedBox(width: isMobile ? 2 : 4),
+              IconButton(
+                icon: const Icon(Icons.format_size_rounded, color: Colors.white, size: 21),
+                tooltip: 'التحكم في حجم الخط 🅰️ (${provider.fontScaleLabel})',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const FontSizeDialog(),
+                  );
+                },
+              ),
+              const SizedBox(width: 4),
 
-            // Quick Access, Emergency PDF & Management WhatsApp Hub Button
-            InkWell(
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const QuickAccessHubDialog(initialTab: 0),
-                );
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 10, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF00D09C),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFF060B14)),
-                    if (!isMobile) ...[
-                      const SizedBox(width: 4),
-                      const Text(
+              InkWell(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const QuickAccessHubDialog(initialTab: 0),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00D09C),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bolt_rounded, size: 16, color: Color(0xFF060B14)),
+                      SizedBox(width: 4),
+                      Text(
                         'وصول سريع وPDF',
                         style: TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Color(0xFF060B14), fontWeight: FontWeight.bold),
                       ),
                     ],
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(width: isMobile ? 4 : 8),
-
-            // Cloud Sync Button & Indicator
-            InkWell(
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const CloudSettingsDialog(),
-                );
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: _getSyncBorderColor(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
-                    width: 1.2,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _getSyncIcon(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
-                      size: 16,
+              ),
+              const SizedBox(width: 8),
+
+              InkWell(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const CloudSettingsDialog(),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
                       color: _getSyncBorderColor(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
+                      width: 1.2,
                     ),
-                    if (!isMobile) ...[
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _getSyncIcon(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
+                        size: 16,
+                        color: _getSyncBorderColor(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         _getSyncTitle(provider.syncStatus, hasPending: provider.hasPendingOfflineSync),
                         style: const TextStyle(fontSize: 11, fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
 
-            if (!isMobile) ...[
               IconButton(
                 icon: const Icon(Icons.sync, color: Colors.white),
                 tooltip: 'تحديث فوري للبيانات من السحابة',
@@ -604,71 +676,68 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
               ),
-            ],
 
-            // Live Presence Indicator in AppBar
-            InkWell(
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const LivePresenceDialog(),
-                );
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: provider.onlineCaregiversCount > 0
-                      ? const Color(0xFF059669).withOpacity(0.25)
-                      : Colors.white.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
+              InkWell(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const LivePresenceDialog(),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
                     color: provider.onlineCaregiversCount > 0
-                        ? const Color(0xFF10B981)
-                        : Colors.white24,
-                    width: 1.3,
+                        ? const Color(0xFF059669).withOpacity(0.25)
+                        : Colors.white.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: provider.onlineCaregiversCount > 0
+                          ? const Color(0xFF10B981)
+                          : Colors.white24,
+                      width: 1.3,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: provider.onlineCaregiversCount > 0
+                              ? const Color(0xFF10B981)
+                              : Colors.grey,
+                          shape: BoxShape.circle,
+                          boxShadow: provider.onlineCaregiversCount > 0
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFF10B981).withOpacity(0.8),
+                                    blurRadius: 6,
+                                    spreadRadius: 2,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        provider.onlineCaregiversCount > 0 ? '${provider.onlineCaregiversCount} أونلاين 🟢' : 'لا يوجد أونلاين',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Cairo',
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: provider.onlineCaregiversCount > 0
-                            ? const Color(0xFF10B981)
-                            : Colors.grey,
-                        shape: BoxShape.circle,
-                        boxShadow: provider.onlineCaregiversCount > 0
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFF10B981).withOpacity(0.8),
-                                  blurRadius: 6,
-                                  spreadRadius: 2,
-                                ),
-                              ]
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      isMobile
-                          ? '${provider.onlineCaregiversCount}'
-                          : (provider.onlineCaregiversCount > 0 ? '${provider.onlineCaregiversCount} أونلاين 🟢' : 'لا يوجد أونلاين'),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo',
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
               ),
-            ),
-            const SizedBox(width: 6),
+              const SizedBox(width: 6),
+            ],
 
             // Notifications Bell Button
             IconButton(

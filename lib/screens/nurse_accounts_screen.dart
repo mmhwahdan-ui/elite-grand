@@ -1478,54 +1478,57 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
         ),
         body: Column(
           children: [
-            // Top Overview Banner
-            Container(
-              padding: const EdgeInsets.all(16),
-              color: AppTheme.primary,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _buildHeaderStat('عدد أطقم التمريض', '${allNurses.length}', Icons.badge_outlined),
-                      _buildHeaderStat('إجمالي الأيام المنفذة', '$totalDays يوم', Icons.calendar_month),
-                      _buildHeaderStat('إجمالي المستحقات', '${totalEarned.toStringAsFixed(0)} ج.م', Icons.attach_money),
-                      _buildHeaderStat('إجمالي السلف المنصرفة', '${totalAdvances.toStringAsFixed(0)} ج.م', Icons.handshake),
-                      _buildHeaderStat('صافي باقي المستحق', '${totalRemaining.toStringAsFixed(0)} ج.م', Icons.account_balance_wallet, isSpecial: true),
-                    ],
-                  ),
-                ],
-              ),
+            // Top Overview Banner (horizontally scrollable on mobile so ZERO digits clip!)
+            Builder(
+              builder: (context) {
+                final isCompact = MediaQuery.of(context).size.width < 680;
+                final stats = [
+                  _buildHeaderStat('أطقم التمريض', '${allNurses.length}', Icons.badge_outlined, isCompact: isCompact),
+                  _buildHeaderStat('الأيام المنفذة', '$totalDays يوم', Icons.calendar_month, isCompact: isCompact),
+                  _buildHeaderStat('إجمالي المستحقات', '${totalEarned.toStringAsFixed(0)} ج', Icons.attach_money, isCompact: isCompact),
+                  _buildHeaderStat('السلف المنصرفة', '${totalAdvances.toStringAsFixed(0)} ج', Icons.handshake, isCompact: isCompact),
+                  _buildHeaderStat('صافي المستحق', '${totalRemaining.toStringAsFixed(0)} ج', Icons.account_balance_wallet, isSpecial: true, isCompact: isCompact),
+                ];
+                return Container(
+                  padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 16, vertical: isCompact ? 10 : 14),
+                  color: AppTheme.primary,
+                  child: isCompact
+                      ? SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(children: stats),
+                        )
+                      : Row(children: stats),
+                );
+              },
             ),
 
-            // Search & Actions bar
+            // Search & Actions bar (stacked cleanly on mobile!)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'بحث باسم الممرض أو الممرضة...',
-                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                              )
-                            : null,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isCompact = constraints.maxWidth < 700;
+                  final searchField = TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'بحث باسم الممرض أو رقم التليفون أو الرقم القومي...',
+                      hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 14),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
+                    onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                  );
+                  final thursdayBtn = ElevatedButton.icon(
                     onPressed: () {
                       Navigator.push(
                         context,
@@ -1534,26 +1537,56 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.event_available, color: Colors.white, size: 18),
-                    label: const Text('تقفيل حسابات الخميس 🔔', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.white)),
+                    icon: const Icon(Icons.event_available, color: Colors.white, size: 16),
+                    label: Text(
+                      isCompact ? 'تقفيل الخميس 🔔' : 'تقفيل حسابات الخميس 🔔',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: isCompact ? 11.5 : 12.5, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.teal,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14, vertical: 11),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
+                  );
+                  final txBtn = ElevatedButton.icon(
                     onPressed: () => _showAddTransactionDialog(context),
-                    icon: const Icon(Icons.add, color: Colors.white, size: 18),
-                    label: const Text('تسجيل سلفة / دفعة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Colors.white)),
+                    icon: const Icon(Icons.add, color: Colors.white, size: 16),
+                    label: Text(
+                      isCompact ? 'سلفة / دفعة' : 'تسجيل سلفة / دفعة',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: isCompact ? 11.5 : 12.5, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.accent,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14, vertical: 11),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                  ),
-                ],
+                  );
+                  if (isCompact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        searchField,
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(child: thursdayBtn),
+                            const SizedBox(width: 8),
+                            Expanded(child: txBtn),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: searchField),
+                      const SizedBox(width: 10),
+                      thursdayBtn,
+                      const SizedBox(width: 8),
+                      txBtn,
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -1632,15 +1665,16 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                             borderRadius: BorderRadius.circular(14),
                             onTap: () => _showNurseDetailsDialog(context, nurse),
                             child: Padding(
-                              padding: const EdgeInsets.all(14),
+                              padding: EdgeInsets.all(MediaQuery.of(context).size.width < 520 ? 11 : 14),
                               child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   CircleAvatar(
                                     backgroundColor: AppTheme.primary.withOpacity(0.1),
-                                    radius: 24,
-                                    child: const Icon(Icons.person, color: AppTheme.primary, size: 28),
+                                    radius: MediaQuery.of(context).size.width < 520 ? 19 : 24,
+                                    child: Icon(Icons.person, color: AppTheme.primary, size: MediaQuery.of(context).size.width < 520 ? 22 : 28),
                                   ),
-                                  const SizedBox(width: 14),
+                                  SizedBox(width: MediaQuery.of(context).size.width < 520 ? 10 : 14),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1960,26 +1994,29 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
     );
   }
 
-  Widget _buildHeaderStat(String title, String val, IconData icon, {bool isSpecial = false}) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-        decoration: BoxDecoration(
-          color: isSpecial ? AppTheme.accentBright.withOpacity(0.2) : Colors.white.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isSpecial ? AppTheme.accentBright.withOpacity(0.5) : Colors.white24),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: isSpecial ? AppTheme.accentBright : Colors.white70, size: 16),
-            const SizedBox(height: 4),
-            Text(title, style: TextStyle(color: isSpecial ? AppTheme.accentBright : Colors.white70, fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-            const SizedBox(height: 2),
-            Text(val, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'), textAlign: TextAlign.center),
-          ],
-        ),
+  Widget _buildHeaderStat(String title, String val, IconData icon, {bool isSpecial = false, bool isCompact = false}) {
+    final box = Container(
+      width: isCompact ? 114 : null,
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      decoration: BoxDecoration(
+        color: isSpecial ? AppTheme.accentBright.withOpacity(0.2) : Colors.white.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isSpecial ? AppTheme.accentBright.withOpacity(0.5) : Colors.white24),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: isSpecial ? AppTheme.accentBright : Colors.white70, size: 16),
+          const SizedBox(height: 4),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: isSpecial ? AppTheme.accentBright : Colors.white70, fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(val, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5, fontFamily: 'Cairo'), textAlign: TextAlign.center),
+          ),
+        ],
       ),
     );
+    return isCompact ? box : Expanded(child: box);
   }
 }

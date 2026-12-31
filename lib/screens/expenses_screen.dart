@@ -72,28 +72,33 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       ],
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'إجمالي مصروفات الشركة',
-                              style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                            ),
-                            Text(
-                              'مدخلات مدير الحسابات (زيزو)',
-                              style: TextStyle(color: Colors.white54, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                            ),
-                          ],
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'إجمالي مصروفات الشركة',
+                                style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                'مدخلات مدير الحسابات (زيزو)',
+                                style: TextStyle(color: Colors.white70, fontSize: 11, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(
-                          '${provider.totalExpenses.toStringAsFixed(0)} ج.م',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Cairo',
+                        const SizedBox(width: 8),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${provider.totalExpenses.toStringAsFixed(0)} ج.م',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Cairo',
+                            ),
                           ),
                         ),
                       ],
@@ -228,7 +233,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -241,7 +248,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade700, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ),
-                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
@@ -254,8 +260,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           style: TextStyle(fontSize: 10, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ),
-                      if (clientName != null) ...[
-                        const SizedBox(width: 6),
+                      if (clientName != null)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
@@ -267,7 +272,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                             style: const TextStyle(fontSize: 11, color: AppTheme.primary, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   if (expense.notes.isNotEmpty) ...[

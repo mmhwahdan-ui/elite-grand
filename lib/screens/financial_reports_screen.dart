@@ -433,35 +433,48 @@ class FinancialReportsScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMetricMini(
-                            'إجمالي تعاقدات العملاء',
-                            '${totalRevenues.toStringAsFixed(0)} ج.م',
-                            Icons.trending_up,
-                            Colors.blueGrey,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildMetricMini(
-                            'مستحقات التمريض للحالات',
-                            '${totalNurseCosts.toStringAsFixed(0)} ج.م',
-                            Icons.medical_services_outlined,
-                            Colors.orange.shade800,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildMetricMini(
-                            '💎 صافي ربح الشركة من الفروق',
-                            '${totalCompanyGrossProfit.toStringAsFixed(0)} ج.م',
-                            Icons.monetization_on,
-                            const Color(0xFF047857),
-                          ),
-                        ),
-                      ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final m1 = _buildMetricMini(
+                          'إجمالي تعاقدات العملاء',
+                          '${totalRevenues.toStringAsFixed(0)} ج.م',
+                          Icons.trending_up,
+                          Colors.blueGrey,
+                        );
+                        final m2 = _buildMetricMini(
+                          'مستحقات التمريض للحالات',
+                          '${totalNurseCosts.toStringAsFixed(0)} ج.م',
+                          Icons.medical_services_outlined,
+                          Colors.orange.shade800,
+                        );
+                        final m3 = _buildMetricMini(
+                          '💎 صافي ربح الشركة من الفروق',
+                          '${totalCompanyGrossProfit.toStringAsFixed(0)} ج.م',
+                          Icons.monetization_on,
+                          const Color(0xFF047857),
+                        );
+                        if (constraints.maxWidth < 500) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              m1,
+                              const SizedBox(height: 6),
+                              m2,
+                              const SizedBox(height: 6),
+                              m3,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: m1),
+                            const SizedBox(width: 8),
+                            Expanded(child: m2),
+                            const SizedBox(width: 8),
+                            Expanded(child: m3),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -1149,9 +1162,13 @@ class FinancialReportsScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            val,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo'),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              val,
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: color, fontFamily: 'Cairo'),
+            ),
           ),
         ],
       ),

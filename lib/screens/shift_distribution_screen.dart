@@ -1129,16 +1129,41 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    _buildDarkMetric('أيام الخدمة', '$servedDays يوم', const Color(0xFF38BDF8)),
-                                    const SizedBox(width: 6),
-                                    _buildDarkMetric('حساب العميل', '${moneyFmt.format(clientCost)} ج', Colors.white),
-                                    const SizedBox(width: 6),
-                                    _buildDarkMetric('أجور التمريض', '${moneyFmt.format(nurseCost)} ج', const Color(0xFFFBBF24)),
-                                    const SizedBox(width: 6),
-                                    _buildDarkMetric('ربح الشركة', '${moneyFmt.format(companyProfit)} ج', const Color(0xFF34D399)),
-                                  ],
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    if (constraints.maxWidth < 460) {
+                                      return Column(
+                                        children: [
+                                          Row(
+                                            children: [
+                                              _buildDarkMetric('أيام الخدمة', '$servedDays يوم', const Color(0xFF38BDF8)),
+                                              const SizedBox(width: 6),
+                                              _buildDarkMetric('حساب العميل', '${moneyFmt.format(clientCost)} ج', Colors.white),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              _buildDarkMetric('أجور التمريض', '${moneyFmt.format(nurseCost)} ج', const Color(0xFFFBBF24)),
+                                              const SizedBox(width: 6),
+                                              _buildDarkMetric('ربح الشركة', '${moneyFmt.format(companyProfit)} ج', const Color(0xFF34D399)),
+                                            ],
+                                          ),
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      children: [
+                                        _buildDarkMetric('أيام الخدمة', '$servedDays يوم', const Color(0xFF38BDF8)),
+                                        const SizedBox(width: 6),
+                                        _buildDarkMetric('حساب العميل', '${moneyFmt.format(clientCost)} ج', Colors.white),
+                                        const SizedBox(width: 6),
+                                        _buildDarkMetric('أجور التمريض', '${moneyFmt.format(nurseCost)} ج', const Color(0xFFFBBF24)),
+                                        const SizedBox(width: 6),
+                                        _buildDarkMetric('ربح الشركة', '${moneyFmt.format(companyProfit)} ج', const Color(0xFF34D399)),
+                                      ],
+                                    );
+                                  },
                                 ),
                                 if (nurseDaysMap.isNotEmpty) ...[
                                   const SizedBox(height: 10),
@@ -1379,12 +1404,14 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 2),
-            Text(
-              value,
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: valueColor),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: valueColor),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+              ),
             ),
           ],
         ),

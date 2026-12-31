@@ -352,81 +352,123 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
           (c.client.nurseAssigned != null && c.client.nurseAssigned!.toLowerCase().contains(q));
     }).toList();
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 760;
+    final numFmt = NumberFormat('#,##0', 'en_US');
+
+    final List<Widget> summaryKpiCards = [
+      _buildSummaryKpi('مستحقات التمريض', '${numFmt.format(report.totalCaregiverEarned)} ج', Icons.badge_outlined, isMobile: isMobile),
+      _buildSummaryKpi('سلف التمريض', '${numFmt.format(report.totalCaregiverAdvances)} ج', Icons.handshake, isMobile: isMobile),
+      _buildSummaryKpi('المتبقي للتمريض 💵', '${numFmt.format(report.totalCaregiverNetPayable)} ج', Icons.account_balance_wallet, isHighlight: true, isMobile: isMobile),
+      _buildSummaryKpi('مطالبات العملاء', '${numFmt.format(report.totalClientAccruedCost)} ج', Icons.receipt_long, isMobile: isMobile),
+      _buildSummaryKpi('تحصيلات العملاء', '${numFmt.format(report.totalClientCollected)} ج', Icons.payments, isMobile: isMobile),
+      _buildSummaryKpi('المتبقي على العملاء', '${numFmt.format(report.totalClientRemaining)} ج', Icons.price_check, isWarning: true, isMobile: isMobile),
+      _buildSummaryKpi('صافي ربح الشركة', '${numFmt.format(report.netCompanyProfit)} ج', Icons.trending_up, isProfit: true, isMobile: isMobile),
+    ];
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
+          backgroundColor: AppTheme.primary,
+          foregroundColor: Colors.white,
           title: Text(
-            isWeekly ? 'تقفيل الحساب الأسبوعي (دورة الخميس) 🔔' : 'تقفيل الحسابات الشهرية 🗓️',
-            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+            isMobile
+                ? (isWeekly ? 'تقفيل الأسبوع (الخميس) 🔔' : 'التقفيل الشهري 🗓️')
+                : (isWeekly ? 'تقفيل الحساب الأسبوعي (دورة الخميس) 🔔' : 'تقفيل الحسابات الشهرية 🗓️'),
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: isMobile ? 15 : 17, color: Colors.white),
           ),
           actions: [
-            // Sound Test Button
-            IconButton(
-              icon: const Icon(Icons.volume_up_rounded),
-              tooltip: 'تشغيل نغمة تنبيه تقفيل الخميس بصوت عالي 🔊',
-              onPressed: () {
-                SoundService.playWeeklySettlementSound();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تم إطلاق إشعار صوتي عالي لتقفيل الخميس 🔔', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            // Print / Save PDF Button
-            IconButton(
-              icon: const Icon(Icons.picture_as_pdf_rounded),
-              tooltip: 'طباعة / حفظ كشف التقفيل PDF 🖨️',
-              onPressed: () {
-                PdfPrintService.printSettlementReportPdf(provider, report);
-              },
-            ),
-            // Share Report to Management on WhatsApp
-            IconButton(
-              icon: const Icon(Icons.send_rounded),
-              tooltip: 'إرسال كشف التقفيل واتساب لطاقم الإدارة 📲',
-              onPressed: () {
-                final msg = WhatsAppService.buildSettlementReportMessage(provider, report);
-                WhatsAppService.shareMessage(context: context, message: msg);
-              },
-            ),
-            // Export to Excel Button
-            IconButton(
-              icon: const Icon(Icons.download),
-              tooltip: 'تصدير كشف التقفيل لإكسيل 📊',
-              onPressed: () {
-                ExportService.exportSettlementReportToExcel(report);
-              },
-            ),
+            if (!isMobile) ...[
+              IconButton(
+                icon: const Icon(Icons.volume_up_rounded),
+                tooltip: 'تشغيل نغمة تنبيه تقفيل الخميس بصوت عالي 🔊',
+                onPressed: () {
+                  SoundService.playWeeklySettlementSound();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('تم إطلاق إشعار صوتي عالي لتقفيل الخميس 🔔', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf_rounded),
+                tooltip: 'طباعة / حفظ كشف التقفيل PDF 🖨️',
+                onPressed: () => PdfPrintService.printSettlementReportPdf(provider, report),
+              ),
+              IconButton(
+                icon: const Icon(Icons.send_rounded),
+                tooltip: 'إرسال كشف التقفيل واتساب لطاقم الإدارة 📲',
+                onPressed: () {
+                  final msg = WhatsAppService.buildSettlementReportMessage(provider, report);
+                  WhatsAppService.shareMessage(context: context, message: msg);
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.download),
+                tooltip: 'تصدير كشف التقفيل لإكسيل 📊',
+                onPressed: () => ExportService.exportSettlementReportToExcel(report),
+              ),
+            ] else ...[
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf_rounded),
+                tooltip: 'طباعة PDF',
+                onPressed: () => PdfPrintService.printSettlementReportPdf(provider, report),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: Colors.white),
+                onSelected: (v) {
+                  if (v == 'wa') {
+                    final msg = WhatsAppService.buildSettlementReportMessage(provider, report);
+                    WhatsAppService.shareMessage(context: context, message: msg);
+                  } else if (v == 'excel') {
+                    ExportService.exportSettlementReportToExcel(report);
+                  } else if (v == 'sound') {
+                    SoundService.playWeeklySettlementSound();
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'wa', child: Text('📲 إرسال الكشف واتساب للإدارة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                  PopupMenuItem(value: 'excel', child: Text('📊 تصدير لإكسيل', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                  PopupMenuItem(value: 'sound', child: Text('🔊 تجربة صوت تقفيل الخميس', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                ],
+              ),
+            ],
           ],
           bottom: TabBar(
             controller: _tabController,
-            tabs: const [
+            labelColor: const Color(0xFF5EEAD4),
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: const Color(0xFF5EEAD4),
+            indicatorWeight: 3,
+            labelStyle: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: isMobile ? 12 : 13.5),
+            unselectedLabelStyle: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: isMobile ? 11.5 : 13),
+            tabs: [
               Tab(
-                icon: Icon(Icons.calendar_view_week),
-                text: 'التقفيل الأسبوعي (دورة الخميس)',
+                icon: const Icon(Icons.calendar_view_week, size: 19),
+                text: isMobile ? 'التقفيل الأسبوعي' : 'التقفيل الأسبوعي (دورة الخميس)',
               ),
               Tab(
-                icon: Icon(Icons.calendar_month),
-                text: 'التقفيل الشهري (نهاية الشهر)',
+                icon: const Icon(Icons.calendar_month, size: 19),
+                text: isMobile ? 'التقفيل الشهري' : 'التقفيل الشهري (نهاية الشهر)',
               ),
             ],
           ),
         ),
         body: Column(
           children: [
-            // Period Selector & Navigation Bar
+            // Period Selector & Navigation Bar (never overflows on mobile!)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 16, vertical: 8),
               color: Colors.white,
               child: Row(
                 children: [
                   if (isWeekly) ...[
-                    // Weekly Navigator
                     IconButton(
                       icon: const Icon(Icons.chevron_right),
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'الأسبوع السابق',
                       onPressed: () => _initWeeklyDates(DateTime.now(), _weeklyOffset - 1),
                     ),
@@ -447,27 +489,29 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                           }
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                           decoration: BoxDecoration(
-                            color: AppTheme.primary.withOpacity(0.08),
+                            color: AppTheme.primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
+                            border: Border.all(color: AppTheme.primary.withValues(alpha: 0.2)),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 4,
                             children: [
-                              const Icon(Icons.date_range, color: AppTheme.primary, size: 18),
-                              const SizedBox(width: 8),
+                              const Icon(Icons.date_range, color: AppTheme.primary, size: 17),
                               Text(
                                 '${_dateFormat.format(_weeklyStartDate)}  ←  ${_dateFormat.format(_weeklyEndDate)}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13, color: AppTheme.primary),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontWeight: FontWeight.w900, fontFamily: 'Cairo', fontSize: isMobile ? 11.5 : 13.5, color: AppTheme.primary),
                               ),
-                              const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: _weeklyOffset == 0 ? Colors.green : Colors.grey,
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   _weeklyOffset == 0 ? 'الأسبوع الحالي (الخميس)' : (_weeklyOffset == -1 ? 'الأسبوع الماضي' : 'أسبوع مخصص'),
@@ -481,13 +525,14 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_left),
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'الأسبوع التالي',
                       onPressed: _weeklyOffset < 0 ? () => _initWeeklyDates(DateTime.now(), _weeklyOffset + 1) : null,
                     ),
                   ] else ...[
-                    // Monthly Navigator
                     IconButton(
                       icon: const Icon(Icons.chevron_right),
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'الشهر السابق',
                       onPressed: () {
                         setState(() {
@@ -502,22 +547,22 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     ),
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                         decoration: BoxDecoration(
-                          color: AppTheme.primary.withOpacity(0.08),
+                          color: AppTheme.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
+                          border: Border.all(color: AppTheme.primary.withValues(alpha: 0.2)),
                         ),
-                        child: Center(
-                          child: Text(
-                            'شهر $_monthlyMonth / $_monthlyYear (${_dateFormat.format(start)} - ${_dateFormat.format(end)})',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 14, color: AppTheme.primary),
-                          ),
+                        child: Text(
+                          'شهر $_monthlyMonth / $_monthlyYear (${_dateFormat.format(start)} ← ${_dateFormat.format(end)})',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.w900, fontFamily: 'Cairo', fontSize: isMobile ? 11.5 : 14, color: AppTheme.primary),
                         ),
                       ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_left),
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'الشهر التالي',
                       onPressed: () {
                         setState(() {
@@ -535,88 +580,130 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
               ),
             ),
 
-            // Top Summary KPI Cards (7 Metrics)
+            // Top Summary KPI Cards (7 Metrics — horizontal scroll on mobile so ZERO digits are EVER clipped!)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
               color: AppTheme.primary,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _buildSummaryKpi('مستحقات التمريض', '${report.totalCaregiverEarned.toStringAsFixed(0)} ج.م', Icons.badge_outlined),
-                      _buildSummaryKpi('سلف التمريض', '${report.totalCaregiverAdvances.toStringAsFixed(0)} ج.م', Icons.handshake),
-                      _buildSummaryKpi('المتبقي صرفه للتمريض 💵', '${report.totalCaregiverNetPayable.toStringAsFixed(0)} ج.م', Icons.account_balance_wallet, isHighlight: true),
-                      _buildSummaryKpi('مطالبات العملاء', '${report.totalClientAccruedCost.toStringAsFixed(0)} ج.م', Icons.receipt_long),
-                      _buildSummaryKpi('تحصيلات العملاء', '${report.totalClientCollected.toStringAsFixed(0)} ج.م', Icons.payments),
-                      _buildSummaryKpi('المتبقي على العملاء', '${report.totalClientRemaining.toStringAsFixed(0)} ج.م', Icons.price_check, isWarning: true),
-                      _buildSummaryKpi('صافي ربح الشركة', '${report.netCompanyProfit.toStringAsFixed(0)} ج.م', Icons.trending_up, isProfit: true),
-                    ],
-                  ),
-                ],
-              ),
+              child: isMobile
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: summaryKpiCards),
+                    )
+                  : Row(children: summaryKpiCards),
             ),
 
-            // Filter Tabs & Search
+            // Filter Tabs & Search (cleanly stacked on mobile so nothing overlaps!)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  // View Switcher Chips
-                  ChoiceChip(
-                    label: Text('الكل (${filteredCaregivers.length + filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                    selected: _viewFilter == 'all',
-                    selectedColor: AppTheme.primary.withOpacity(0.15),
-                    onSelected: (val) {
-                      if (val) setState(() => _viewFilter = 'all');
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.healing, size: 14),
-                    label: Text('مقدمو الخدمة (${filteredCaregivers.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                    selected: _viewFilter == 'caregivers',
-                    selectedColor: Colors.teal.shade100,
-                    onSelected: (val) {
-                      if (val) setState(() => _viewFilter = 'caregivers');
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.person, size: 14),
-                    label: Text('العملاء والحالات (${filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                    selected: _viewFilter == 'clients',
-                    selectedColor: Colors.blue.shade100,
-                    onSelected: (val) {
-                      if (val) setState(() => _viewFilter = 'clients');
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  // Search
-                  Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'بحث باسم الممرض، العميل، أو الحالة...',
-                        hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 16),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                              )
-                            : null,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+              padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16, vertical: 8),
+              child: isMobile
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              ChoiceChip(
+                                label: Text('الكل (${filteredCaregivers.length + filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                selected: _viewFilter == 'all',
+                                selectedColor: AppTheme.primary.withValues(alpha: 0.15),
+                                onSelected: (val) { if (val) setState(() => _viewFilter = 'all'); },
+                              ),
+                              const SizedBox(width: 6),
+                              ChoiceChip(
+                                avatar: const Icon(Icons.healing, size: 14),
+                                label: Text('مقدمو الخدمة (${filteredCaregivers.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                selected: _viewFilter == 'caregivers',
+                                selectedColor: Colors.teal.shade100,
+                                onSelected: (val) { if (val) setState(() => _viewFilter = 'caregivers'); },
+                              ),
+                              const SizedBox(width: 6),
+                              ChoiceChip(
+                                avatar: const Icon(Icons.person, size: 14),
+                                label: Text('العملاء والحالات (${filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                selected: _viewFilter == 'clients',
+                                selectedColor: Colors.blue.shade100,
+                                onSelected: (val) { if (val) setState(() => _viewFilter = 'clients'); },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _searchCtrl,
+                          decoration: InputDecoration(
+                            hintText: 'بحث باسم الممرض، العميل، أو الحالة...',
+                            hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                            prefixIcon: const Icon(Icons.search, size: 19),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 17),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                  )
+                                : null,
+                            isDense: true,
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        ChoiceChip(
+                          label: Text('الكل (${filteredCaregivers.length + filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          selected: _viewFilter == 'all',
+                          selectedColor: AppTheme.primary.withValues(alpha: 0.15),
+                          onSelected: (val) { if (val) setState(() => _viewFilter = 'all'); },
+                        ),
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.healing, size: 14),
+                          label: Text('مقدمو الخدمة (${filteredCaregivers.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          selected: _viewFilter == 'caregivers',
+                          selectedColor: Colors.teal.shade100,
+                          onSelected: (val) { if (val) setState(() => _viewFilter = 'caregivers'); },
+                        ),
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.person, size: 14),
+                          label: Text('العملاء والحالات (${filteredClients.length})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          selected: _viewFilter == 'clients',
+                          selectedColor: Colors.blue.shade100,
+                          onSelected: (val) { if (val) setState(() => _viewFilter = 'clients'); },
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchCtrl,
+                            decoration: InputDecoration(
+                              hintText: 'بحث باسم الممرض، العميل، أو الحالة...',
+                              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                              prefixIcon: const Icon(Icons.search, size: 18),
+                              suffixIcon: _searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear, size: 16),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                    )
+                                  : null,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
 
             // Content List
@@ -662,8 +749,8 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
     );
   }
 
-  Widget _buildSummaryKpi(String label, String value, IconData icon, {bool isHighlight = false, bool isWarning = false, bool isProfit = false}) {
-    Color bg = Colors.white.withOpacity(0.12);
+  Widget _buildSummaryKpi(String label, String value, IconData icon, {bool isHighlight = false, bool isWarning = false, bool isProfit = false, bool isMobile = false}) {
+    Color bg = Colors.white.withValues(alpha: 0.14);
     Color txtColor = Colors.white;
 
     if (isHighlight) {
@@ -677,30 +764,41 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
       txtColor = Colors.black87;
     }
 
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: 16, color: txtColor),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: txtColor, fontWeight: FontWeight.bold), textAlign: TextAlign.center, maxLines: 1),
-            const SizedBox(height: 2),
-            Text(
+    final card = Container(
+      width: isMobile ? 128 : null,
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17, color: txtColor),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: TextStyle(fontSize: 10.5, fontFamily: 'Cairo', color: txtColor, fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               value,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: txtColor),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: txtColor),
               textAlign: TextAlign.center,
               maxLines: 1,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+
+    return isMobile ? card : Expanded(child: card);
   }
 
   Widget _buildSectionHeader(String title, String subtitle, IconData icon, Color color) {
@@ -747,16 +845,38 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
 
   Widget _buildCaregiverCard(BuildContext context, CaregiverSettlementItem cg) {
     final hasPayable = cg.periodNetDue > 0;
+    final isMobile = MediaQuery.of(context).size.width < 760;
+    final numFmt = NumberFormat('#,##0', 'en_US');
+
+    final metrics = [
+      _buildDataCell('عدد الورديات', '${cg.shiftsCount} وردية', isMobile: isMobile),
+      _buildDataCell('اليومية', '${numFmt.format(cg.dailyRate)} ج', isMobile: isMobile),
+      _buildDataCell('إجمالي المستحق', '${numFmt.format(cg.totalEarned)} ج', isBold: true, isMobile: isMobile),
+      _buildDataCell('السلف', '${numFmt.format(cg.advances)} ج', color: Colors.orange.shade800, isMobile: isMobile),
+      _buildDataCell('المسدد', '${numFmt.format(cg.payouts)} ج', isMobile: isMobile),
+      _buildDataCell(
+        'صافي الصرف 💵',
+        '${numFmt.format(cg.periodNetDue)} ج',
+        isBold: true,
+        color: hasPayable ? Colors.green.shade800 : Colors.grey,
+        isHighlighted: hasPayable,
+        isMobile: isMobile,
+      ),
+      _buildDataCell('الرصيد التراكمي', '${numFmt.format(cg.allTimeRemaining)} ج', isBold: true, isMobile: isMobile),
+    ];
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.grey.shade200)),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(isMobile ? 12 : 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Row 1: Avatar + Full Caregiver Name + Code (never squeezed by buttons!)
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
                   radius: 20,
@@ -768,32 +888,45 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(cg.nurseName, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15)),
-                          if (cg.nurseCode != null) ...[
-                            const SizedBox(width: 6),
+                          Text(
+                            cg.nurseName,
+                            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: isMobile ? 14.5 : 16, color: const Color(0xFF0F172A)),
+                          ),
+                          if (cg.nurseCode != null && cg.nurseCode!.isNotEmpty)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: Colors.blue.shade50,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text(cg.nurseCode!, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.blue.shade900, fontWeight: FontWeight.bold)),
+                              child: Text(cg.nurseCode!, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.blue.shade900, fontWeight: FontWeight.w900)),
                             ),
-                          ],
                         ],
                       ),
-                      if (cg.clientNames.isNotEmpty)
+                      if (cg.clientNames.isNotEmpty) ...[
+                        const SizedBox(height: 3),
                         Text(
                           'الحالات المنفذة: ${cg.clientNames.join("، ")}',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
+                      ],
                     ],
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
 
-                // Quick Action Buttons
+            // Row 2: All Action Buttons cleanly wrapped (zero overlap on mobile or desktop!)
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
                 ElevatedButton.icon(
                   onPressed: () {
                     _showAddNurseTransactionDialog(
@@ -804,14 +937,15 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     );
                   },
                   icon: const Icon(Icons.payments_outlined, size: 16),
-                  label: const Text('صرف المستحق 💵', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text('صرف المستحق 💵', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.teal,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
-                const SizedBox(width: 6),
                 OutlinedButton.icon(
                   onPressed: () {
                     _showAddNurseTransactionDialog(
@@ -822,19 +956,13 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     );
                   },
                   icon: const Icon(Icons.handshake_outlined, size: 16),
-                  label: const Text('سلفة 🤝', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text('سلفة 🤝', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Quick WhatsApp Statement & PDF Print for this Caregiver
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
                 ElevatedButton.icon(
                   onPressed: () {
                     final provider = context.read<AppProvider>();
@@ -846,11 +974,11 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     );
                   },
                   icon: const Icon(Icons.chat_rounded, size: 15),
-                  label: const Text('إرسال حسابه واتساب 📲', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text('حسابه واتساب 📲', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF15803D),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -861,10 +989,10 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                     PdfPrintService.printNurseAccountStatementPdf(provider, cg.nurseName);
                   },
                   icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFB91C1C)),
-                  label: const Text('طباعة / PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
+                  label: const Text('PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: Colors.red.shade300),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -873,24 +1001,10 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
             ),
             const Divider(height: 16),
 
-            // Financial Breakdown Row
-            Row(
-              children: [
-                _buildDataCell('عدد الورديات', '${cg.shiftsCount} وردية'),
-                _buildDataCell('اليومية المعتمدة', '${cg.dailyRate.toStringAsFixed(0)} ج.م'),
-                _buildDataCell('إجمالي المستحق', '${cg.totalEarned.toStringAsFixed(0)} ج.م', isBold: true),
-                _buildDataCell('السلف المنصرفة', '${cg.advances.toStringAsFixed(0)} ج.م', color: Colors.orange.shade800),
-                _buildDataCell('المسدد في الفترة', '${cg.payouts.toStringAsFixed(0)} ج.م'),
-                _buildDataCell(
-                  'صافي المتبقي للصرف 💵',
-                  '${cg.periodNetDue.toStringAsFixed(0)} ج.م',
-                  isBold: true,
-                  color: hasPayable ? Colors.green.shade800 : Colors.grey,
-                  isHighlighted: hasPayable,
-                ),
-                _buildDataCell('الرصيد التراكمي', '${cg.allTimeRemaining.toStringAsFixed(0)} ج.م'),
-              ],
-            ),
+            // Financial Breakdown (clean Wrap grid on mobile, full Row on desktop — ZERO clipped numbers!)
+            isMobile
+                ? Wrap(spacing: 6, runSpacing: 6, children: metrics)
+                : Row(children: metrics),
           ],
         ),
       ),
@@ -900,20 +1014,40 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
   Widget _buildClientCard(BuildContext context, ClientSettlementItem cl) {
     final c = cl.client;
     final hasDebt = cl.periodRemaining > 0;
+    final isMobile = MediaQuery.of(context).size.width < 760;
+    final numFmt = NumberFormat('#,##0', 'en_US');
+
+    final metrics = [
+      _buildDataCell('أيام الفترة', '${cl.daysServedInPeriod} يوم', isMobile: isMobile),
+      _buildDataCell('سعر اليوم', '${numFmt.format(cl.dailyPrice)} ج', isMobile: isMobile),
+      _buildDataCell('قيمة الفترة', '${numFmt.format(cl.periodAccruedCost)} ج', isBold: true, isMobile: isMobile),
+      _buildDataCell('التحصيلات', '${numFmt.format(cl.periodCollected)} ج', color: Colors.green.shade800, isMobile: isMobile),
+      _buildDataCell(
+        'باقي الفترة',
+        '${numFmt.format(cl.periodRemaining)} ج',
+        isBold: true,
+        color: hasDebt ? Colors.red.shade800 : Colors.teal,
+        isHighlighted: hasDebt,
+        isMobile: isMobile,
+      ),
+      _buildDataCell('الرصيد الشامل', '${numFmt.format(cl.allTimeBalance)} ج', isBold: true, isMobile: isMobile),
+    ];
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.grey.shade200)),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(isMobile ? 12 : 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: AppTheme.primary.withOpacity(0.08),
+                  backgroundColor: AppTheme.primary.withValues(alpha: 0.08),
                   child: const Icon(Icons.person, color: AppTheme.primary, size: 22),
                 ),
                 const SizedBox(width: 10),
@@ -921,149 +1055,156 @@ class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementS
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(c.name, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 15)),
-                          const SizedBox(width: 8),
+                          Text(c.name, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: isMobile ? 14.5 : 16)),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: Colors.teal.shade50,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(5),
                               border: Border.all(color: Colors.teal.shade200),
                             ),
                             child: Text(
                               c.scheduleDescriptionArabic,
-                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.teal),
+                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.teal),
                             ),
                           ),
-                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(5),
                               border: Border.all(color: Colors.amber.shade300),
                             ),
                             child: Text(
                               c.settlementFrequencyArabic,
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.amber.shade900, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.amber.shade900, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 3),
                       Text(
                         'الممرض المسند: ${c.nurseAssigned ?? "غير محدد"} • التليفون: ${c.phone}',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF1E293B), fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
                 ),
-
-                // Actions: Activate week & Collect Payment
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => ActivateWeeklyServiceDialog(client: c),
-                        );
-                      },
-                      icon: const Icon(Icons.flash_on, size: 16, color: Colors.deepPurple),
-                      label: const Text('تفعيل الأسبوع ⚡', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.deepPurple, fontWeight: FontWeight.bold)),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        side: const BorderSide(color: Colors.deepPurple),
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => PaymentDialog(preSelectedClient: c),
-                        );
-                      },
-                      icon: const Icon(Icons.credit_card, size: 16),
-                      label: const Text('تحصيل دفعة 💳', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        final provider = context.read<AppProvider>();
-                        PdfPrintService.printClientAccountStatementPdf(provider, c);
-                      },
-                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFB91C1C)),
-                      label: const Text('كشف PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        side: BorderSide(color: Colors.red.shade300),
-                      ),
-                    ),
-                  ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => ActivateWeeklyServiceDialog(client: c),
+                    );
+                  },
+                  icon: const Icon(Icons.flash_on, size: 15, color: Colors.deepPurple),
+                  label: const Text('تفعيل الأسبوع ⚡', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: const BorderSide(color: Colors.deepPurple),
+                  ),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => PaymentDialog(preSelectedClient: c),
+                    );
+                  },
+                  icon: const Icon(Icons.credit_card, size: 15),
+                  label: const Text('تحصيل دفعة 💳', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accent,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final provider = context.read<AppProvider>();
+                    PdfPrintService.printClientAccountStatementPdf(provider, c);
+                  },
+                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 15, color: Color(0xFFB91C1C)),
+                  label: const Text('PDF', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C))),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: BorderSide(color: Colors.red.shade300),
+                  ),
                 ),
               ],
             ),
             const Divider(height: 16),
 
-            // Financial Breakdown Row
-            Row(
-              children: [
-                _buildDataCell('أيام الخدمة بالفترة', '${cl.daysServedInPeriod} يوم'),
-                _buildDataCell('سعر اليومية', '${cl.dailyPrice.toStringAsFixed(0)} ج.م'),
-                _buildDataCell('قيمة الخدمة للفترة', '${cl.periodAccruedCost.toStringAsFixed(0)} ج.م', isBold: true),
-                _buildDataCell('التحصيلات المسددة', '${cl.periodCollected.toStringAsFixed(0)} ج.م', color: Colors.green.shade800),
-                _buildDataCell(
-                  'باقي الحساب للفترة',
-                  '${cl.periodRemaining.toStringAsFixed(0)} ج.م',
-                  isBold: true,
-                  color: hasDebt ? Colors.red.shade800 : Colors.teal,
-                  isHighlighted: hasDebt,
-                ),
-                _buildDataCell('الرصيد التراكمي الشامل', '${cl.allTimeBalance.toStringAsFixed(0)} ج.م'),
-              ],
-            ),
+            isMobile
+                ? Wrap(spacing: 6, runSpacing: 6, children: metrics)
+                : Row(children: metrics),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDataCell(String label, String value, {bool isBold = false, Color? color, bool isHighlighted = false}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-        decoration: isHighlighted
-            ? BoxDecoration(
-                color: (color ?? AppTheme.primary).withOpacity(0.08),
-                borderRadius: BorderRadius.circular(6),
-              )
+  Widget _buildDataCell(String label, String value, {bool isBold = false, Color? color, bool isHighlighted = false, bool isMobile = false}) {
+    final box = Container(
+      width: isMobile ? 102 : null,
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+      decoration: BoxDecoration(
+        color: isHighlighted
+            ? (color ?? AppTheme.primary).withValues(alpha: 0.12)
+            : (isMobile ? const Color(0xFFF8FAFC) : Colors.transparent),
+        borderRadius: BorderRadius.circular(8),
+        border: isMobile
+            ? Border.all(color: isHighlighted ? (color ?? AppTheme.primary).withValues(alpha: 0.35) : const Color(0xFFE2E8F0))
             : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(label, style: TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF334155), fontWeight: FontWeight.bold), textAlign: TextAlign.center, maxLines: 1),
-            const SizedBox(height: 2),
-            Text(
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 10, fontFamily: 'Cairo', color: Color(0xFF475569), fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               value,
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: isBold ? FontWeight.bold : FontWeight.bold,
+                fontSize: 13,
+                fontWeight: isBold ? FontWeight.w900 : FontWeight.bold,
                 fontFamily: 'Cairo',
                 color: color ?? Colors.black87,
               ),
               textAlign: TextAlign.center,
               maxLines: 1,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+
+    return isMobile ? box : Expanded(child: box);
   }
 }

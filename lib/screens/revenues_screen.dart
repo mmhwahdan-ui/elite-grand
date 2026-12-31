@@ -163,22 +163,25 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                 children: [
                   // Title & Top Action Buttons
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'سجل الإيرادات وحسابات الخزينة',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
-                          ),
-                          Text(
-                            'متابعة رصيد أول المدة والمحفظة والبنك والخزينة ومتحصلات العملاء',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'سجل الإيرادات وحسابات الخزينة',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                            ),
+                            Text(
+                              'متابعة رصيد أول المدة والمحفظة والبنك والخزينة ومتحصلات العملاء',
+                              style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 6),
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           if (provider.canManagePermissions || provider.canEditAnyData || provider.canSetPrice)
                             IconButton(
@@ -236,16 +239,22 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                     ),
                     child: Column(
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 6,
                           children: [
                             const Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.account_balance, color: Colors.amber, size: 20),
+                                Icon(Icons.account_balance, color: Colors.amber, size: 19),
                                 SizedBox(width: 6),
-                                Text(
-                                  'أرصدة الحسابات ومصادر الإيرادات',
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Cairo'),
+                                Flexible(
+                                  child: Text(
+                                    'أرصدة الحسابات ومصادر الإيرادات',
+                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5, fontFamily: 'Cairo'),
+                                  ),
                                 ),
                               ],
                             ),
@@ -264,47 +273,57 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            // 1. Electronic Wallet
-                            Expanded(
-                              child: _buildAccountBox(
-                                title: '📱 المحفظة',
-                                subtitle: 'فودافون كاش / إنستاباي',
-                                opening: provider.walletOpeningBalance,
-                                inFlow: provider.walletCollections,
-                                outFlow: provider.walletExpenses,
-                                current: provider.currentWalletBalance,
-                                color: Colors.deepPurple.shade300,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // 2. Bank
-                            Expanded(
-                              child: _buildAccountBox(
-                                title: '🏦 البنك',
-                                subtitle: 'تحويلات وإيداع',
-                                opening: provider.bankOpeningBalance,
-                                inFlow: provider.bankCollections,
-                                outFlow: provider.bankExpenses,
-                                current: provider.currentBankBalance,
-                                color: Colors.lightBlue.shade300,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // 3. Cash
-                            Expanded(
-                              child: _buildAccountBox(
-                                title: '💵 الخزينة',
-                                subtitle: 'كاش المقر والمندوبين',
-                                opening: provider.cashOpeningBalance,
-                                inFlow: provider.cashCollections,
-                                outFlow: provider.cashExpenses,
-                                current: provider.currentCashBalance,
-                                color: const Color(0xFF6EE7B7),
-                              ),
-                            ),
-                          ],
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final walletBox = _buildAccountBox(
+                              title: '📱 المحفظة',
+                              subtitle: 'فودافون كاش / إنستاباي',
+                              opening: provider.walletOpeningBalance,
+                              inFlow: provider.walletCollections,
+                              outFlow: provider.walletExpenses,
+                              current: provider.currentWalletBalance,
+                              color: Colors.deepPurple.shade300,
+                            );
+                            final bankBox = _buildAccountBox(
+                              title: '🏦 البنك',
+                              subtitle: 'تحويلات وإيداع',
+                              opening: provider.bankOpeningBalance,
+                              inFlow: provider.bankCollections,
+                              outFlow: provider.bankExpenses,
+                              current: provider.currentBankBalance,
+                              color: Colors.lightBlue.shade300,
+                            );
+                            final cashBox = _buildAccountBox(
+                              title: '💵 الخزينة',
+                              subtitle: 'كاش المقر والمندوبين',
+                              opening: provider.cashOpeningBalance,
+                              inFlow: provider.cashCollections,
+                              outFlow: provider.cashExpenses,
+                              current: provider.currentCashBalance,
+                              color: const Color(0xFF6EE7B7),
+                            );
+                            if (constraints.maxWidth < 540) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  walletBox,
+                                  const SizedBox(height: 6),
+                                  bankBox,
+                                  const SizedBox(height: 6),
+                                  cashBox,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: walletBox),
+                                const SizedBox(width: 6),
+                                Expanded(child: bankBox),
+                                const SizedBox(width: 6),
+                                Expanded(child: cashBox),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -431,7 +450,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, fontFamily: 'Cairo')),
-          Text(subtitle, style: TextStyle(color: Color(0xFF334155), fontSize: 8, fontFamily: 'Cairo', fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+          Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontFamily: 'Cairo', fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
           const Divider(height: 8, color: Colors.white12),
           Text('أول المدة: ${opening.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           Text('إيراد: +${inFlow.toStringAsFixed(0)}', style: const TextStyle(color: Colors.greenAccent, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
@@ -511,7 +530,10 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -525,12 +547,10 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
                           style: TextStyle(fontSize: 10, color: channelColor, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                         ),
                       ),
-                      const SizedBox(width: 6),
                       Text(
                         'التاريخ: ${dateFormat.format(payment.paymentDate)}',
                         style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
-                      const SizedBox(width: 6),
                       Text(
                         '| المستلم: ${payment.receivedBy}',
                         style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),

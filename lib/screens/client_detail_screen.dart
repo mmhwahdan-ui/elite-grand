@@ -60,107 +60,180 @@ class ClientDetailScreen extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(client.name, style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.scale_rounded, color: Colors.blue),
-              tooltip: 'ضبط وتسوية حساب العميل يدوياً ⚖️',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => ManualAdjustClientBalanceDialog(client: client),
-                );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFB91C1C)),
-              tooltip: 'طباعة / حفظ كشف حساب العميل PDF 🖨️',
-              onPressed: () => PdfPrintService.printClientAccountStatementPdf(provider, client),
-            ),
-            if (provider.canDistributeShifts)
-              IconButton(
-                icon: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF0F766E)),
-                tooltip: 'دفتر توزيع الورديات اليومي 📅',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
+          title: Text(client.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+          actions: MediaQuery.of(context).size.width < 620
+              ? [
+                  if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canDistributeShifts)
+                    IconButton(
+                      icon: const Icon(Icons.swap_horiz_rounded, color: Colors.amberAccent),
+                      tooltip: 'تبديل التمريض وسعر الحالة',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => showDialog(context: context, builder: (_) => SwapCaregiverDialog(client: client)),
                     ),
-                  );
-                },
-              ),
-            if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient)
-              IconButton(
-                icon: const Icon(Icons.tune_rounded, color: Colors.amberAccent),
-                tooltip: 'تعديل وضع الحالة وتواريخ التشغيل/الوقف ⚙️',
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => ClientStatusDatesDialog(client: client),
-                  );
-                },
-              ),
-            if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canDistributeShifts)
-              IconButton(
-                icon: const Icon(Icons.swap_horiz_rounded, color: Colors.amberAccent),
-                tooltip: 'تبديل التمريض وسعر الحالة',
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => SwapCaregiverDialog(client: client),
-                  );
-                },
-              ),
-            if (provider.canEditClient || provider.canEditAnyData)
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                tooltip: 'تعديل البيانات',
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => AddEditClientDialog(client: client),
-                  );
-                },
-              ),
-            if (provider.canEditAnyData)
-              IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                tooltip: 'حذف العميل نهائياً (صلاحية المدير)',
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('تأكيد الحذف النهائي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                      content: Text(
-                        'هل أنت متأكد من حذف ملف "${client.name}" وجميع سجلاته وحساباته نهائياً من السيستم؟',
-                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                      ),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                          child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
-                        ),
-                      ],
+                  if (provider.canDistributeShifts)
+                    IconButton(
+                      icon: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF5EEAD4)),
+                      tooltip: 'دفتر توزيع الورديات اليومي 📅',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ShiftDistributionScreen(initialClientId: client.id))),
                     ),
-                  );
-                  if (confirm == true && context.mounted) {
-                    await provider.deleteClient(client.id);
-                    if (context.mounted) {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('تم حذف ملف "${client.name}" نهائياً من السيستم', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                          backgroundColor: Colors.red.shade700,
-                        ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: Colors.white),
+                    tooltip: 'خيارات ملف الحالة',
+                    onSelected: (val) async {
+                      if (val == 'adjust') {
+                        showDialog(context: context, builder: (_) => ManualAdjustClientBalanceDialog(client: client));
+                      } else if (val == 'pdf') {
+                        PdfPrintService.printClientAccountStatementPdf(provider, client);
+                      } else if (val == 'status') {
+                        showDialog(context: context, builder: (_) => ClientStatusDatesDialog(client: client));
+                      } else if (val == 'edit') {
+                        showDialog(context: context, builder: (_) => AddEditClientDialog(client: client));
+                      } else if (val == 'delete') {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('تأكيد الحذف النهائي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                            content: Text(
+                              'هل أنت متأكد من حذف ملف "${client.name}" وجميع سجلاته وحساباته نهائياً من السيستم؟',
+                              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                                child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true && context.mounted) {
+                          await provider.deleteClient(client.id);
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('تم حذف ملف "${client.name}" نهائياً من السيستم', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                backgroundColor: Colors.red.shade700,
+                              ),
+                            );
+                          }
+                        }
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'pdf', child: Row(children: [Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFB91C1C), size: 18), SizedBox(width: 8), Text('طباعة كشف الحساب PDF 🖨️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))])),
+                      const PopupMenuItem(value: 'adjust', child: Row(children: [Icon(Icons.scale_rounded, color: Colors.blue, size: 18), SizedBox(width: 8), Text('ضبط وتسوية الحساب يدوياً ⚖️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))])),
+                      if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient)
+                        const PopupMenuItem(value: 'status', child: Row(children: [Icon(Icons.tune_rounded, color: Color(0xFFB45309), size: 18), SizedBox(width: 8), Text('تعديل وضع الحالة والتواريخ ⚙️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))])),
+                      if (provider.canEditClient || provider.canEditAnyData)
+                        const PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, color: Color(0xFF0F766E), size: 18), SizedBox(width: 8), Text('تعديل بيانات العميل ✏️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12))])),
+                      if (provider.canEditAnyData)
+                        const PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, color: Colors.red, size: 18), SizedBox(width: 8), Text('حذف العميل نهائياً 🗑️', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12, color: Colors.red))])),
+                    ],
+                  ),
+                ]
+              : [
+                  IconButton(
+                    icon: const Icon(Icons.scale_rounded, color: Colors.blue),
+                    tooltip: 'ضبط وتسوية حساب العميل يدوياً ⚖️',
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => ManualAdjustClientBalanceDialog(client: client),
                       );
-                    }
-                  }
-                },
-              ),
-          ],
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFB91C1C)),
+                    tooltip: 'طباعة / حفظ كشف حساب العميل PDF 🖨️',
+                    onPressed: () => PdfPrintService.printClientAccountStatementPdf(provider, client),
+                  ),
+                  if (provider.canDistributeShifts)
+                    IconButton(
+                      icon: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF0F766E)),
+                      tooltip: 'دفتر توزيع الورديات اليومي 📅',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ShiftDistributionScreen(initialClientId: client.id),
+                          ),
+                        );
+                      },
+                    ),
+                  if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient)
+                    IconButton(
+                      icon: const Icon(Icons.tune_rounded, color: Colors.amberAccent),
+                      tooltip: 'تعديل وضع الحالة وتواريخ التشغيل/الوقف ⚙️',
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => ClientStatusDatesDialog(client: client),
+                        );
+                      },
+                    ),
+                  if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canDistributeShifts)
+                    IconButton(
+                      icon: const Icon(Icons.swap_horiz_rounded, color: Colors.amberAccent),
+                      tooltip: 'تبديل التمريض وسعر الحالة',
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => SwapCaregiverDialog(client: client),
+                        );
+                      },
+                    ),
+                  if (provider.canEditClient || provider.canEditAnyData)
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: 'تعديل البيانات',
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => AddEditClientDialog(client: client),
+                        );
+                      },
+                    ),
+                  if (provider.canEditAnyData)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      tooltip: 'حذف العميل نهائياً (صلاحية المدير)',
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('تأكيد الحذف النهائي', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                            content: Text(
+                              'هل أنت متأكد من حذف ملف "${client.name}" وجميع سجلاته وحساباته نهائياً من السيستم؟',
+                              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold))),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                                child: const Text('حذف نهائي', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true && context.mounted) {
+                          await provider.deleteClient(client.id);
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('تم حذف ملف "${client.name}" نهائياً من السيستم', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                backgroundColor: Colors.red.shade700,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                ],
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),

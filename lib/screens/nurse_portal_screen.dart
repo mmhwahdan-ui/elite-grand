@@ -1249,15 +1249,8 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               const SizedBox(width: 4),
             ],
 
-            // Video Tutorial Button (compact icon on mobile, pill on desktop)
-            if (isMobile)
-              IconButton(
-                icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.amber, size: 22),
-                tooltip: 'فيديو الشرح 🎥',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => LocationService.openMapUrl('https://mmhwahdan-ui.github.io/elite-grand/tutorial.html'),
-              )
-            else ...[
+            // Video Tutorial Button (on desktop; mobile accesses via ⋮ menu to keep AppBar clean!)
+            if (!isMobile) ...[
               IconButton(
                 icon: const Icon(Icons.assignment_outlined, color: Colors.white),
                 tooltip: 'لوحة تعليمات وتوجيهات الإدارة 📋',
@@ -1316,7 +1309,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             ],
 
             // User Menu: Instructions, Install, Video, Password & Logout
-            // Quick visible "📖 الدليل" button in Caregiver AppBar
+            // Quick visible "📖 الدليل" button in Caregiver AppBar (compact on mobile)
             InkWell(
               onTap: () => showDialog(
                 context: context,
@@ -1324,45 +1317,47 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               ),
               borderRadius: BorderRadius.circular(18),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 6 : 9, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xFF5EEAD4)),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.menu_book_rounded, size: 15, color: Color(0xFF5EEAD4)),
-                    SizedBox(width: 4),
-                    Text(
-                      'الدليل',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white),
-                    ),
+                    const Icon(Icons.menu_book_rounded, size: 14, color: Color(0xFF5EEAD4)),
+                    if (!isMobile || MediaQuery.of(context).size.width >= 390) ...[
+                      const SizedBox(width: 3),
+                      Text(
+                        'الدليل',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: isMobile ? 10 : 11, fontWeight: FontWeight.w900, color: Colors.white),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
-            // Quick "طلب مستحقات" button always visible in Caregiver AppBar
+            // Quick "طلب مستحقات" button always visible in Caregiver AppBar (compact on mobile)
             InkWell(
               onTap: () => _showRequestDuesDialog(context, provider),
               borderRadius: BorderRadius.circular(18),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF59E0B),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.payments_rounded, size: 15, color: Color(0xFF060B14)),
-                    SizedBox(width: 4),
+                    const Icon(Icons.payments_rounded, size: 14, color: Color(0xFF060B14)),
+                    const SizedBox(width: 3),
                     Text(
-                      'طلب مستحقات',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF060B14)),
+                      isMobile ? 'مستحقاتي' : 'طلب مستحقات',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: isMobile ? 10 : 11, fontWeight: FontWeight.w900, color: const Color(0xFF060B14)),
                     ),
                   ],
                 ),
@@ -1816,10 +1811,14 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
-                Text(
-                  val,
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, color: isHighlighted ? color : const Color(0xFF0F172A)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    val,
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.bold, color: isHighlighted ? color : const Color(0xFF0F172A)),
+                  ),
                 ),
               ],
             ),
@@ -2236,79 +2235,99 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               ),
             ),
           ],
-          Row(
-            children: [
-              Icon(
-                openShift != null ? Icons.timer_rounded : Icons.touch_app_rounded,
-                color: is12hEnded
-                    ? const Color(0xFFB91C1C)
-                    : (openShift != null ? const Color(0xFF047857) : const Color(0xFF1D4ED8)),
-                size: 22,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      openShift != null
-                          ? '✅ تم إثبات حضورك بنجاح عند: ${activeClient.name}'
-                          : 'حالتك الحالية: ${activeClient.name}',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: openShift != null ? const Color(0xFF065F46) : const Color(0xFF0F172A),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackOnMobile = constraints.maxWidth < 520;
+              final actionBtn = openShift == null
+                  ? ElevatedButton.icon(
+                      onPressed: () => _showRecordShiftDialog(context, provider, activeClient, caregiver),
+                      icon: const Icon(Icons.login_rounded, size: 18),
+                      label: const Text('تسجيل الحضور الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF059669),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                    ),
-                    Text(
-                      openShift != null && elapsed != null
-                          ? 'الوردية شغالة حالياً • منذ ${elapsed.inHours} ساعة و ${elapsed.inMinutes % 60} دقيقة${openShift.shiftType == 'hours12' ? ' (وردية 12 ساعة)' : ''}'
-                          : 'اضغط على الزر الأخضر لتسجيل حضورك بسهولة وبضغطة واحدة',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: is12hEnded ? const Color(0xFFB91C1C) : Colors.blueGrey.shade700,
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: () => _showCheckOutDialog(context, provider, openShift),
+                      icon: Icon(Icons.logout_rounded, size: 17, color: is12hEnded ? Colors.white : const Color(0xFFB45309)),
+                      label: Text(
+                        'إثبات انصراف (بتأكيد)',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: is12hEnded ? Colors.white : const Color(0xFFB45309),
+                        ),
                       ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: is12hEnded ? const Color(0xFFDC2626) : Colors.white,
+                        side: BorderSide(color: is12hEnded ? const Color(0xFFDC2626) : const Color(0xFFD97706), width: 1.6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    );
+
+              final statusRow = Row(
+                children: [
+                  Icon(
+                    openShift != null ? Icons.timer_rounded : Icons.touch_app_rounded,
+                    color: is12hEnded
+                        ? const Color(0xFFB91C1C)
+                        : (openShift != null ? const Color(0xFF047857) : const Color(0xFF1D4ED8)),
+                    size: 22,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          openShift != null
+                              ? '✅ تم إثبات حضورك بنجاح عند: ${activeClient.name}'
+                              : 'حالتك الحالية: ${activeClient.name}',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: openShift != null ? const Color(0xFF065F46) : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          openShift != null && elapsed != null
+                              ? 'الوردية شغالة حالياً • منذ ${elapsed.inHours} ساعة و ${elapsed.inMinutes % 60} دقيقة${openShift.shiftType == 'hours12' ? ' (وردية 12 ساعة)' : ''}'
+                              : 'اضغط على الزر الأخضر لتسجيل حضورك بسهولة وبضغطة واحدة',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: is12hEnded ? const Color(0xFFB91C1C) : Colors.blueGrey.shade700,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  if (!stackOnMobile) ...[
+                    const SizedBox(width: 8),
+                    actionBtn,
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (openShift == null)
-                ElevatedButton.icon(
-                  onPressed: () => _showRecordShiftDialog(context, provider, activeClient, caregiver),
-                  icon: const Icon(Icons.login_rounded, size: 18),
-                  label: const Text('تسجيل الحضور الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: () => _showCheckOutDialog(context, provider, openShift),
-                  icon: Icon(Icons.logout_rounded, size: 17, color: is12hEnded ? Colors.white : const Color(0xFFB45309)),
-                  label: Text(
-                    'إثبات انصراف (بتأكيد)',
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: is12hEnded ? Colors.white : const Color(0xFFB45309),
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: is12hEnded ? const Color(0xFFDC2626) : Colors.white,
-                    side: BorderSide(color: is12hEnded ? const Color(0xFFDC2626) : const Color(0xFFD97706), width: 1.6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-            ],
+                ],
+              );
+
+              if (stackOnMobile) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    statusRow,
+                    const SizedBox(height: 8),
+                    actionBtn,
+                  ],
+                );
+              }
+              return statusRow;
+            },
           ),
         ],
       ),
@@ -2969,160 +2988,181 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 4)),
               ],
             ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.teal.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.tealAccent, width: 1.5),
-                  ),
-                  child: const Icon(Icons.personal_injury_rounded, color: Colors.tealAccent, size: 28),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'الحالة المكلف بها: ${client.name}',
-                              style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.teal,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Text('جاري تقديم الخدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'نوع الخدمة: ${_formatServiceType(client.serviceType)} • تاريخ البدء: ${client.startDate != null ? ArabicDateFmt.date.format(client.startDate!) : "محدد"}',
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFCBD5E1), fontWeight: FontWeight.bold),
-                      ),
-                      if (todayShift != null) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.teal.withOpacity(0.3),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: Colors.tealAccent),
-                              ),
-                              child: Text(
-                                'حضور اليوم: ${todayShift.startTime?.isNotEmpty == true ? todayShift.startTime! : "مسجل"} ${todayShift.hasGpsCheckIn ? "📍 GPS" : ""}',
-                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            if (todayShift.hasGpsCheckOut) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.blue.withOpacity(0.3),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.lightBlueAccent),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompactCase = constraints.maxWidth < 520;
+                final actionWidget = todayShift == null
+                    ? ElevatedButton.icon(
+                        onPressed: caregiver != null
+                            ? () => _showRecordShiftDialog(context, provider, client, caregiver)
+                            : null,
+                        icon: const Icon(Icons.how_to_reg, size: 18),
+                        label: const Text('تسجيل حضور (GPS 📍)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.tealAccent.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      )
+                    : !todayShift.hasGpsCheckOut
+                        ? Column(
+                            crossAxisAlignment: isCompactCase ? CrossAxisAlignment.stretch : CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: () => _showCheckOutDialog(context, provider, todayShift),
+                                icon: const Icon(Icons.flag_rounded, size: 18),
+                                label: const Text('إثبات انصراف (GPS 🏁)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.blueAccent.shade400,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 ),
-                                child: const Text(
-                                  'انصراف: موثق GPS 🏁',
-                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.lightBlueAccent, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 4),
+                              Center(
+                                child: InkWell(
+                                  onTap: caregiver != null ? () => _showRecordShiftDialog(context, provider, client, caregiver) : null,
+                                  child: const Text(
+                                    '+ تسجيل وردية إضافية',
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline, fontWeight: FontWeight.bold),
+                                  ),
                                 ),
                               ),
                             ],
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Action Buttons: Smart Check-In / Check-Out
-                if (todayShift == null) ...[
-                  ElevatedButton.icon(
-                    onPressed: caregiver != null
-                        ? () => _showRecordShiftDialog(context, provider, client, caregiver)
-                        : null,
-                    icon: const Icon(Icons.how_to_reg, size: 18),
-                    label: const Text('تسجيل حضور (GPS 📍)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.tealAccent.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          )
+                        : Column(
+                            crossAxisAlignment: isCompactCase ? CrossAxisAlignment.center : CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.green.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.greenAccent),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.check_circle, color: Colors.greenAccent, size: 14),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'تم إثبات الوردية بالـ GPS ✓',
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              InkWell(
+                                onTap: caregiver != null ? () => _showRecordShiftDialog(context, provider, client, caregiver) : null,
+                                child: const Text(
+                                  '+ تسجيل وردية أخرى',
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          );
+
+                final infoRow = Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(isCompactCase ? 9 : 12),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.withOpacity(0.2),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.tealAccent, width: 1.5),
+                      ),
+                      child: Icon(Icons.personal_injury_rounded, color: Colors.tealAccent, size: isCompactCase ? 22 : 28),
                     ),
-                  ),
-                ] else if (!todayShift.hasGpsCheckOut) ...[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () => _showCheckOutDialog(context, provider, todayShift),
-                        icon: const Icon(Icons.flag_rounded, size: 18),
-                        label: const Text('إثبات انصراف (GPS 🏁)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blueAccent.shade400,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      InkWell(
-                        onTap: caregiver != null ? () => _showRecordShiftDialog(context, provider, client, caregiver) : null,
-                        child: const Text(
-                          '+ تسجيل وردية إضافية',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-                ] else ...[
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.greenAccent),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.check_circle, color: Colors.greenAccent, size: 14),
-                            SizedBox(width: 4),
-                            Text(
-                              'تم إثبات الوردية بالـ GPS ✓',
-                              style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'الحالة المكلف بها: ${client.name}',
+                                style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: isCompactCase ? 14.5 : 16, color: Colors.white),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.teal,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Text('جاري تقديم الخدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'نوع الخدمة: ${_formatServiceType(client.serviceType)} • تاريخ البدء: ${client.startDate != null ? ArabicDateFmt.date.format(client.startDate!) : "محدد"}',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFCBD5E1), fontWeight: FontWeight.bold),
+                          ),
+                          if (todayShift != null) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.teal.withOpacity(0.3),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: Colors.tealAccent),
+                                  ),
+                                  child: Text(
+                                    'حضور اليوم: ${todayShift.startTime?.isNotEmpty == true ? todayShift.startTime! : "مسجل"} ${todayShift.hasGpsCheckIn ? "📍 GPS" : ""}',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                if (todayShift.hasGpsCheckOut)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.withOpacity(0.3),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: Colors.lightBlueAccent),
+                                    ),
+                                    child: const Text(
+                                      'انصراف: موثق GPS 🏁',
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.lightBlueAccent, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      InkWell(
-                        onTap: caregiver != null ? () => _showRecordShiftDialog(context, provider, client, caregiver) : null,
-                        child: const Text(
-                          '+ تسجيل وردية أخرى',
-                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.tealAccent, decoration: TextDecoration.underline, fontWeight: FontWeight.bold),
-                        ),
-                      ),
+                    ),
+                    if (!isCompactCase) ...[
+                      const SizedBox(width: 10),
+                      actionWidget,
                     ],
-                  ),
-                ],
-              ],
+                  ],
+                );
+
+                if (isCompactCase) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      infoRow,
+                      const SizedBox(height: 10),
+                      actionWidget,
+                    ],
+                  );
+                }
+                return infoRow;
+              },
             ),
           ),
           const SizedBox(height: 16),
@@ -3383,20 +3423,17 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.calendar_month, color: AppTheme.primary, size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          'سجل الورديات المنفذة والمستحقة',
-                          style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                      ],
+                    const Icon(Icons.calendar_month, color: AppTheme.primary, size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'سجل الورديات المنفذة والمستحقة',
+                        style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13.5),
+                      ),
                     ),
                     Text(
-                      '${shifts.length} وردية مسجلة',
+                      '${shifts.length} وردية',
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -3512,20 +3549,17 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.payments_outlined, color: Colors.amber, size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          'سجل السلف والدفعات المستلمة',
-                          style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                      ],
+                    const Icon(Icons.payments_outlined, color: Colors.amber, size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'سجل السلف والدفعات المستلمة',
+                        style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13.5),
+                      ),
                     ),
                     Text(
-                      '${transactions.length} عمليات مسجلة',
+                      '${transactions.length} عمليات',
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -3558,7 +3592,10 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             color: isAdvance ? Colors.amber.shade800 : Colors.blue,
                           ),
                         ),
-                        title: Row(
+                        title: Wrap(
+                          spacing: 6,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               t.typeArabic,
@@ -3569,7 +3606,6 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                                 color: isAdvance ? Colors.amber.shade900 : Colors.blue.shade900,
                               ),
                             ),
-                            const SizedBox(width: 8),
                             Text(
                               ArabicDateFmt.date.format(t.date),
                               style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),

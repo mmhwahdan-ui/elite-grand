@@ -301,14 +301,16 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
           titleSpacing: 10,
           title: const Row(
             children: [
-              Icon(Icons.campaign_rounded, color: AppTheme.accentBright, size: 24),
-              SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('جروب الحالات والفرص الجديدة 📢', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.bold)),
-                  Text('عرض الحالات ومتابعة تقديم التمريض وإتمام زيزو', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
-                ],
+              Icon(Icons.campaign_rounded, color: AppTheme.accentBright, size: 22),
+              SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('جروب الحالات والفرص الجديدة 📢', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.bold)),
+                    Text('عرض الحالات ومتابعة تقديم التمريض وإتمام زيزو', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFFE2E8F0), fontWeight: FontWeight.bold)),
+                  ],
+                ),
               ),
             ],
           ),
@@ -505,14 +507,18 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 8),
+          Icon(icon, color: color, size: 19),
+          const SizedBox(width: 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-                Text(title, style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF1E293B), fontWeight: FontWeight.bold), maxLines: 1),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(value, style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+                ),
+                Text(title, style: const TextStyle(fontFamily: 'Cairo', fontSize: 9.5, color: Color(0xFF1E293B), fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

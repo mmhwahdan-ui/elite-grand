@@ -552,11 +552,13 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                 const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.tune_rounded, color: Color(0xFF6D28D9), size: 22),
-                    SizedBox(width: 8),
-                    Text(
-                      'التحكم في سلف وأقساط الشركاء لتقفيل يوم 23 (خصم أو تأجيل للشهر القادم):',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                    Icon(Icons.tune_rounded, color: Color(0xFF6D28D9), size: 20),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'التحكم في سلف وأقساط الشركاء لتقفيل يوم 23 (خصم أو تأجيل للشهر القادم):',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                      ),
                     ),
                   ],
                 ),
@@ -823,37 +825,17 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Cycle selector & Date header
+              // Cycle selector & Date header (responsive on mobile)
               Card(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 color: Colors.white,
                 elevation: 1,
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: Colors.indigo.shade50, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.calendar_month, color: Colors.indigo, size: 28),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'دورة تصفية أرباح يوم 23 من الشهر (${_getMonthName(_selectedSettlementDate.month)} ${_selectedSettlementDate.year})',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
-                            ),
-                            Text(
-                              'الفترة المحاسبية: من ${dateFormat.format(calc['startDate'] as DateTime)} إلى ${dateFormat.format(calc['endDate'] as DateTime)}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ),
-                      OutlinedButton.icon(
+                  padding: const EdgeInsets.all(14),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isCompact = constraints.maxWidth < 560;
+                      final changeMonthBtn = OutlinedButton.icon(
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
@@ -869,8 +851,48 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                         },
                         icon: const Icon(Icons.edit_calendar, size: 16),
                         label: const Text('تغيير الشهر', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
+                      );
+                      final infoRow = Row(
+                        children: [
+                          Container(
+                            padding: EdgeInsets.all(isCompact ? 9 : 12),
+                            decoration: BoxDecoration(color: Colors.indigo.shade50, borderRadius: BorderRadius.circular(12)),
+                            child: Icon(Icons.calendar_month, color: Colors.indigo, size: isCompact ? 22 : 28),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'دورة تصفية أرباح يوم 23 من الشهر (${_getMonthName(_selectedSettlementDate.month)} ${_selectedSettlementDate.year})',
+                                  style: TextStyle(fontSize: isCompact ? 13.5 : 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                                ),
+                                Text(
+                                  'الفترة المحاسبية: من ${dateFormat.format(calc['startDate'] as DateTime)} إلى ${dateFormat.format(calc['endDate'] as DateTime)}',
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!isCompact) ...[
+                            const SizedBox(width: 10),
+                            changeMonthBtn,
+                          ],
+                        ],
+                      );
+                      if (isCompact) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            infoRow,
+                            const SizedBox(height: 10),
+                            changeMonthBtn,
+                          ],
+                        );
+                      }
+                      return infoRow;
+                    },
                   ),
                 ),
               ),
@@ -878,7 +900,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
 
               // Company Net Profit & Treasury Impact Card
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
@@ -891,26 +913,33 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                   ],
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
                         const Text('الربح القابل للتوزيع (مطابق شيت الإكسيل):', style: TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               '${totalProfit.toStringAsFixed(0)} ج.م',
-                              style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                              style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                             ),
                             const SizedBox(width: 4),
                             IconButton(
                               icon: const Icon(Icons.fact_check_outlined, color: Colors.amberAccent, size: 20),
                               tooltip: 'عرض شباك التفصيل قبل وبعد كل خصم',
+                              visualDensity: VisualDensity.compact,
                               onPressed: () => showDialog(context: context, builder: (_) => const DistributableProfitDialog()),
                             ),
                             IconButton(
                               icon: Icon(_useCustomProfit ? Icons.check_circle : Icons.tune, color: Colors.white70, size: 20),
                               tooltip: 'تعديل أو تحديد صافي أرباح يدوي',
+                              visualDensity: VisualDensity.compact,
                               onPressed: () {
                                 setState(() {
                                   _useCustomProfit = !_useCustomProfit;
@@ -955,16 +984,22 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 6,
                             children: [
                               const Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(Icons.shield_outlined, color: Color(0xFF38BDF8), size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'موقف الخزائن وحماية أمانات العملاء والاحتياطي الإجباري:',
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Cairo'),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'موقف الخزائن وحماية أمانات العملاء والاحتياطي الإجباري:',
+                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5, fontFamily: 'Cairo'),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -982,60 +1017,84 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildDarkStat(
-                                  '🛡️ الرصيد الافتتاحي المحجوز',
-                                  '${(calc['mandatoryReserve'] as num? ?? 36000).toStringAsFixed(0)} ج.م',
-                                  const Color(0xFFF87171),
-                                  subtext: '36,000 − قرض رأس المال (${(calc['capitalLoanOutstanding'] as num? ?? 0).toStringAsFixed(0)} ج)',
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _buildDarkStat(
-                                  '🩺 التزامات التمريض (المتبقي + المقدم)',
-                                  '${(((calc['unpaidCaregiverDues'] as num? ?? 0) + (calc['nurseAdvanceEscrow'] as num? ?? 0))).toStringAsFixed(0)} ج.م',
-                                  const Color(0xFFFBBF24),
-                                  subtext: 'حتى اليوم: ${(calc['unpaidCaregiverDues'] as num? ?? 0).toStringAsFixed(0)} | مقدم: ${(calc['nurseAdvanceEscrow'] as num? ?? 0).toStringAsFixed(0)} ج',
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _buildDarkStat(
-                                  '✨ الربح القابل للتوزيع (B49)',
-                                  '${(calc['safeTreasuryCash'] as num? ?? 0).toStringAsFixed(0)} ج.م',
-                                  (calc['safeTreasuryCash'] as double? ?? 0) >= 0 ? const Color(0xFF34D399) : const Color(0xFFEF4444),
-                                  isHighlight: true,
-                                  subtext: 'الخزينة + المتأخرات + سلف الشركاء − التمريض − الاحتياطي',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildDarkStat(
-                                  '💸 المطلوب صرفه للشركاء',
-                                  '- ${totalDisbursed.toStringAsFixed(0)} ج.م',
-                                  Colors.white,
-                                  subtext: 'صافي أنصبة الشركاء بعد خصم السلف',
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _buildDarkStat(
-                                  '💵 باقي الخزينة بعد الصرف',
-                                  '${remainingTreasury.toStringAsFixed(0)} ج.م',
-                                  remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000) ? const Color(0xFF38BDF8) : const Color(0xFFF87171),
-                                  subtext: remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000)
-                                      ? 'الرصيد الافتتاحي محمي بالكامل ✅'
-                                      : 'تنبيه: الصرف يمس الرصيد الافتتاحي',
-                                ),
-                              ),
-                            ],
+                          LayoutBuilder(
+                            builder: (context, box) {
+                              final isNarrow = box.maxWidth < 620;
+                              final stat1 = _buildDarkStat(
+                                '🛡️ الرصيد الافتتاحي المحجوز',
+                                '${(calc['mandatoryReserve'] as num? ?? 36000).toStringAsFixed(0)} ج.م',
+                                const Color(0xFFF87171),
+                                subtext: '36,000 − قرض رأس المال (${(calc['capitalLoanOutstanding'] as num? ?? 0).toStringAsFixed(0)} ج)',
+                              );
+                              final stat2 = _buildDarkStat(
+                                '🩺 التزامات التمريض (المتبقي + المقدم)',
+                                '${(((calc['unpaidCaregiverDues'] as num? ?? 0) + (calc['nurseAdvanceEscrow'] as num? ?? 0))).toStringAsFixed(0)} ج.م',
+                                const Color(0xFFFBBF24),
+                                subtext: 'حتى اليوم: ${(calc['unpaidCaregiverDues'] as num? ?? 0).toStringAsFixed(0)} | مقدم: ${(calc['nurseAdvanceEscrow'] as num? ?? 0).toStringAsFixed(0)} ج',
+                              );
+                              final stat3 = _buildDarkStat(
+                                '✨ الربح القابل للتوزيع (B49)',
+                                '${(calc['safeTreasuryCash'] as num? ?? 0).toStringAsFixed(0)} ج.م',
+                                (calc['safeTreasuryCash'] as double? ?? 0) >= 0 ? const Color(0xFF34D399) : const Color(0xFFEF4444),
+                                isHighlight: true,
+                                subtext: 'الخزينة + المتأخرات + سلف الشركاء − التمريض − الاحتياطي',
+                              );
+                              final stat4 = _buildDarkStat(
+                                '💸 المطلوب صرفه للشركاء',
+                                '- ${totalDisbursed.toStringAsFixed(0)} ج.م',
+                                Colors.white,
+                                subtext: 'صافي أنصبة الشركاء بعد خصم السلف',
+                              );
+                              final stat5 = _buildDarkStat(
+                                '💵 باقي الخزينة بعد الصرف',
+                                '${remainingTreasury.toStringAsFixed(0)} ج.م',
+                                remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000) ? const Color(0xFF38BDF8) : const Color(0xFFF87171),
+                                subtext: remainingTreasury >= (calc['mandatoryReserve'] as double? ?? 36000)
+                                    ? 'الرصيد الافتتاحي محمي بالكامل ✅'
+                                    : 'تنبيه: الصرف يمس الرصيد الافتتاحي',
+                              );
+                              if (isNarrow) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    stat3,
+                                    const SizedBox(height: 8),
+                                    stat1,
+                                    const SizedBox(height: 8),
+                                    stat2,
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(child: stat4),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: stat5),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(child: stat1),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: stat2),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: stat3),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(child: stat4),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: stat5),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -1167,25 +1226,29 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
               const SizedBox(height: 30),
 
               // Partner Loans Section (سلف الشركاء)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   const Text(
                     'سجل سلف الشركاء وطرق السداد من الأرباح:',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                   ),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => ExportService.exportPartnerLoansToExcel(provider),
                         icon: const Icon(Icons.download, size: 16, color: Colors.green),
-                        label: const Text('تصدير السلف لإكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
+                        label: const Text('تصدير السلف لإكسيل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.green, fontWeight: FontWeight.bold)),
                       ),
-                      const SizedBox(width: 8),
                       ElevatedButton.icon(
                         onPressed: () => _showAddPartnerLoanDialog(context),
                         icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                        label: const Text('تسجيل سلفة لشريك', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold)),
+                        label: const Text('تسجيل سلفة لشريك', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo),
                       ),
                     ],
@@ -1313,7 +1376,11 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
         children: [
           Text(title, style: TextStyle(color: isHighlight ? valColor : Colors.white70, fontSize: 10, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
-          Text(val, style: TextStyle(color: valColor, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(val, style: TextStyle(color: valColor, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+          ),
           if (subtext != null) ...[
             const SizedBox(height: 2),
             Text(subtext, style: const TextStyle(color: Colors.white54, fontSize: 9, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
