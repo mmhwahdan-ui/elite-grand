@@ -17,6 +17,7 @@ import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 import '../models/financial_settings_model.dart';
 import '../models/dues_request_model.dart';
+import '../models/dispatch_invitation_model.dart';
 
 class StorageService {
   static const String _keyUsers = 'eg_users_data';
@@ -49,6 +50,7 @@ class StorageService {
   static const String _keyEstablishmentDebt = 'eg_establishment_debt_data';
   static const String _keyFinancialSettings = 'eg_financial_settings_data';
   static const String _keyDuesRequests = 'eg_dues_requests_data';
+  static const String _keyDispatchInvitations = 'eg_dispatch_invitations_data';
   static const String _keyLastSeenGuideVersion = 'eg_last_seen_guide_version';
 
   final SharedPreferences prefs;
@@ -570,6 +572,25 @@ class StorageService {
 
   Future<void> saveDuesRequests(List<DuesRequestModel> list) async {
     await prefs.setString(_keyDuesRequests, jsonEncode(list.map((e) => e.toMap()).toList()));
+  }
+
+  // Caregiver Dispatch Invitations (دعوات تحرّك مقدمي الخدمة مع لوكيشن الحالة بدون رقم العميل)
+  List<DispatchInvitationModel> loadDispatchInvitations() {
+    final jsonStr = prefs.getString(_keyDispatchInvitations);
+    if (jsonStr == null || jsonStr.isEmpty) return [];
+    try {
+      final List decoded = jsonDecode(jsonStr);
+      return decoded
+          .whereType<Map>()
+          .map((e) => DispatchInvitationModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveDispatchInvitations(List<DispatchInvitationModel> list) async {
+    await prefs.setString(_keyDispatchInvitations, jsonEncode(list.map((e) => e.toMap()).toList()));
   }
 
   String loadLastSeenGuideVersion() {

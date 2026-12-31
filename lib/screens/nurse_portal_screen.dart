@@ -9,6 +9,7 @@ import '../models/caregiver_model.dart';
 import '../models/service_day_model.dart';
 import '../models/nurse_transaction_model.dart';
 import '../models/case_offer_model.dart';
+import '../models/dispatch_invitation_model.dart';
 import '../services/location_service.dart';
 import '../services/sound_service.dart';
 import '../widgets/management_instructions_dialog.dart';
@@ -1712,6 +1713,10 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 ),
               ),
 
+            // Active Dispatch Movement Invitations (Google Maps location + NO client phone + Strict <=500m arrival check-in!)
+            if (provider.currentNurseActiveDispatches.isNotEmpty)
+              _buildActiveDispatchesBanner(context, provider),
+
             // Easy 1-Tap Quick Shift Card (Check-In / Live 12h Timer & Warning / 1-Tap Check-Out + Leakage Radar)
             if (activeClient != null && caregiver != null)
               _buildEasyQuickShiftBar(context, provider, activeClient, caregiver),
@@ -1844,6 +1849,351 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// كارت دعوات التحرّك النشطة لمقدم الخدمة: يظهر لوكيشن الحالة (بدون رقم العميل) + أنا في الطريق + إثبات الحضور عند الوصول فقط (≤ 500 متر)
+  Widget _buildActiveDispatchesBanner(BuildContext context, AppProvider provider) {
+    final dispatches = provider.currentNurseActiveDispatches;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      color: const Color(0xFF0A2540),
+      child: Column(
+        children: dispatches.map((disp) {
+          final mapsUrl = disp.effectiveMapsUrl;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F766E), Color(0xFF065F46)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF5EEAD4), width: 1.8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFFFDE047), size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '🚗 دعوة تحرّك لاستلام حالة: ${disp.clientName}',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
+                          ),
+                          Text(
+                            '${disp.statusArabic} • ${ArabicDateFmt.date.format(disp.scheduledDate)}${disp.scheduledTimeLabel.isNotEmpty ? " الساعة ${disp.scheduledTimeLabel}" : ""}',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFCCFBF1)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (disp.clientAddress.trim().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
+                        child: Text('📍 العنوان: ${disp.clientAddress}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
+                      child: Text('⏰ ${disp.shiftTypeArabic}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                    if (disp.nurseDailyPrice > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: const Color(0xFFF59E0B), borderRadius: BorderRadius.circular(8)),
+                        child: Text('💵 يوميتك: ${disp.nurseDailyPrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF060B14))),
+                      ),
+                  ],
+                ),
+                if (disp.notes.trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '📝 توجيهات الإدارة: ${disp.notes}',
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFFEF08A)),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (mapsUrl.isNotEmpty)
+                      ElevatedButton.icon(
+                        onPressed: () => LocationService.openMapUrl(mapsUrl),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.map_rounded, size: 18),
+                        label: const Text('📍 فتح لوكيشن الحالة (خرائط جوجل)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      ),
+                    if (disp.isPending)
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          await provider.acceptDispatchInvitation(disp.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('🚗 تم إبلاغ الإدارة إنك في الطريق للحالة الآن — بالتوفيق!', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                backgroundColor: Color(0xFF0F766E),
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF59E0B),
+                          foregroundColor: const Color(0xFF060B14),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.directions_run_rounded, size: 18),
+                        label: const Text('🚗 قبول الدعوة — أنا في الطريق', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      ),
+                    ElevatedButton.icon(
+                      onPressed: () => _showDispatchArrivalCheckInDialog(context, provider, disp),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF047857),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.my_location_rounded, size: 18),
+                      label: const Text('📍 وصلت الآن — إثبات الحضور (GPS)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  void _showDispatchArrivalCheckInDialog(
+    BuildContext context,
+    AppProvider provider,
+    DispatchInvitationModel disp,
+  ) {
+    bool checking = true;
+    bool saving = false;
+    GeoLocationResult? loc;
+    double? distanceMeters;
+    String statusMsg = 'جاري التحقق من موقعك الدقيق (GPS) ومقارنته بلوكيشن الحالة...';
+
+    void runCheck(void Function(void Function()) setDlg) {
+      setDlg(() {
+        checking = true;
+        loc = null;
+        distanceMeters = null;
+        statusMsg = 'جاري التحقق من موقعك الدقيق (GPS) ومقارنته بلوكيشن الحالة...';
+      });
+      LocationService.getCurrentLocation().then((res) {
+        setDlg(() {
+          checking = false;
+          if (res != null && res.isPreciseEnough) {
+            loc = res;
+            if (disp.hasClientCoordinates) {
+              distanceMeters = DispatchInvitationModel.distanceMeters(
+                disp.clientLatitude!,
+                disp.clientLongitude!,
+                res.latitude,
+                res.longitude,
+              );
+              if (distanceMeters! <= DispatchInvitationModel.maxCheckInDistanceMeters) {
+                statusMsg = '✅ ممتاز! أنت متواجد داخل نطاق الحالة على بُعد ${distanceMeters!.toStringAsFixed(0)} متر فقط (دقة ±${res.accuracy!.toStringAsFixed(0)} م).';
+              } else {
+                final distLabel = distanceMeters! >= 1000
+                    ? '${(distanceMeters! / 1000).toStringAsFixed(1)} كم'
+                    : '${distanceMeters!.toStringAsFixed(0)} متر';
+                statusMsg = '🛑 لا يمكنك إثبات الحضور الآن! موقعك الحالي يبعد عن لوكيشن الحالة بمسافة $distLabel — يجب الوصول عند العميل أولاً (أقل من 500 متر)، أو التواصل مع الإدارة لإثبات الحضور يدوياً.';
+              }
+            } else {
+              statusMsg = res.accuracyDescriptionArabic;
+            }
+          } else {
+            loc = null;
+            statusMsg = res?.errorMessage ?? '🛑 يلزم تفعيل «الموقع الدقيق / Precise GPS» لإثبات الوصول!';
+          }
+        });
+      });
+    }
+
+    bool started = false;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (c, setDlg) {
+          if (!started) {
+            started = true;
+            runCheck(setDlg);
+          }
+          final bool isTooFar = distanceMeters != null &&
+              distanceMeters! > DispatchInvitationModel.maxCheckInDistanceMeters;
+          final bool canSubmit = !checking &&
+              !saving &&
+              ((loc != null && loc!.isPreciseEnough && !isTooFar) || provider.isImpersonating);
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              title: Row(
+                children: [
+                  Icon(
+                    isTooFar ? Icons.location_off_rounded : Icons.my_location_rounded,
+                    color: isTooFar ? const Color(0xFFDC2626) : const Color(0xFF047857),
+                    size: 26,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'إثبات الوصول والحضور — ${disp.clientName}',
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 15.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: checking
+                          ? const Color(0xFFFFFBEB)
+                          : (canSubmit ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2)),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: checking
+                            ? const Color(0xFFF59E0B)
+                            : (canSubmit ? const Color(0xFF10B981) : const Color(0xFFEF4444)),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (checking)
+                          const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                        else
+                          Icon(
+                            canSubmit ? Icons.verified_rounded : Icons.block_rounded,
+                            color: canSubmit ? const Color(0xFF047857) : const Color(0xFFDC2626),
+                            size: 24,
+                          ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            statusMsg,
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              height: 1.5,
+                              color: checking
+                                  ? const Color(0xFF92400E)
+                                  : (canSubmit ? const Color(0xFF065F46) : const Color(0xFF991B1B)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!checking && !canSubmit) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => runCheck(setDlg),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('إعادة فحص موقعي الآن (بعد الوصول)', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.pop(ctx),
+                  child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                ),
+                ElevatedButton.icon(
+                  onPressed: !canSubmit
+                      ? null
+                      : () async {
+                          setDlg(() => saving = true);
+                          try {
+                            final dist = await provider.completeDispatchCheckIn(
+                              dispatchId: disp.id,
+                              latitude: loc?.latitude ?? disp.clientLatitude ?? 30.0444,
+                              longitude: loc?.longitude ?? disp.clientLongitude ?? 31.2357,
+                              accuracy: loc?.accuracy ?? 15.0,
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    dist != null
+                                        ? '✅ تم إثبات حضورك بنجاح داخل نطاق الحالة (${dist.toStringAsFixed(0)} متر) ووصل إشعار فوري للإدارة!'
+                                        : '✅ تم إثبات حضورك بنجاح ووصل إشعار فوري للإدارة!',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                  ),
+                                  backgroundColor: const Color(0xFF059669),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            setDlg(() {
+                              saving = false;
+                              statusMsg = e.toString();
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+                  icon: saving
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Icon(Icons.check_circle_rounded, size: 18),
+                  label: const Text('✅ تأكيد إثبات الحضور الآن', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

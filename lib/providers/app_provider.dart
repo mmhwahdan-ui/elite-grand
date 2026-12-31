@@ -23,6 +23,7 @@ import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 import '../models/financial_settings_model.dart';
 import '../models/dues_request_model.dart';
+import '../models/dispatch_invitation_model.dart';
 import '../models/whatsapp_bridge_model.dart';
 import '../data/app_guide_data.dart';
 import '../services/storage_service.dart';
@@ -75,6 +76,7 @@ class AppProvider extends ChangeNotifier {
   EstablishmentDebtLedger _establishmentDebt = EstablishmentDebtLedger.defaultSeeded();
   FinancialSettingsModel _financialSettings = FinancialSettingsModel.defaults();
   List<DuesRequestModel> _duesRequests = [];
+  List<DispatchInvitationModel> _dispatchInvitations = [];
   String _lastSeenGuideVersion = '';
 
   static final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -174,6 +176,7 @@ class AppProvider extends ChangeNotifier {
             establishmentDebt: _establishmentDebt,
             financialSettings: _financialSettings,
             duesRequests: List<DuesRequestModel>.from(_duesRequests),
+            dispatchInvitations: List<DispatchInvitationModel>.from(_dispatchInvitations),
           );
           if (success && !_needsAnotherBackgroundPush) {
             _hasPendingOfflineSync = false;
@@ -248,6 +251,30 @@ class AppProvider extends ChangeNotifier {
       _duesRequests.where((r) => r.isPending).toList()
         ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
   int get pendingDuesRequestsCount => _duesRequests.where((r) => r.isPending).length;
+
+  List<DispatchInvitationModel> get dispatchInvitations => List.unmodifiable(_dispatchInvitations);
+  List<DispatchInvitationModel> get activeDispatchInvitations =>
+      _dispatchInvitations.where((d) => d.isActive).toList()
+        ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+  int get activeDispatchInvitationsCount => _dispatchInvitations.where((d) => d.isActive).length;
+
+  /// دعوات التحرّك النشطة الموجّهة لمقدم الخدمة المسجل دخوله حالياً
+  List<DispatchInvitationModel> get currentNurseActiveDispatches {
+    final cg = currentNurseCaregiver;
+    if (cg == null) return const [];
+    return _dispatchInvitations
+        .where((d) =>
+            d.isActive &&
+            ((d.caregiverId.isNotEmpty && d.caregiverId == cg.id) ||
+                isNurseNameMatch(d.nurseName, cg.name)))
+        .toList()
+      ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+  }
+
+  /// دعوات التحرّك النشطة الخاصة بحالة عميل معينة (تظهر في كارت العميل للإدارة مع زر إثبات حضور يدوي)
+  List<DispatchInvitationModel> getActiveDispatchesForClient(String clientId) =>
+      _dispatchInvitations.where((d) => d.clientId == clientId && d.isActive).toList()
+        ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
   List<DuesRequestModel> get scheduledPostPayoutRadars =>
       _duesRequests.where((r) => r.isRadarPendingCountdown).toList();
   bool get hasUnseenGuideUpdate => _lastSeenGuideVersion != AppGuideData.currentAppVersion;
@@ -1529,6 +1556,7 @@ class AppProvider extends ChangeNotifier {
     _establishmentDebt = storageService.loadEstablishmentDebt();
     _financialSettings = storageService.loadFinancialSettings();
     _duesRequests = storageService.loadDuesRequests();
+    _dispatchInvitations = storageService.loadDispatchInvitations();
     _lastSeenGuideVersion = storageService.loadLastSeenGuideVersion();
     _hasPendingOfflineSync = storageService.loadPendingOfflineSync();
     _companyName = storageService.loadCompanyName();
@@ -5142,6 +5170,7 @@ class AppProvider extends ChangeNotifier {
         establishmentDebt: _establishmentDebt,
         financialSettings: _financialSettings,
         duesRequests: _duesRequests,
+        dispatchInvitations: _dispatchInvitations,
       );
       notifyListeners();
     }
@@ -5764,6 +5793,7 @@ class AppProvider extends ChangeNotifier {
             establishmentDebt: _establishmentDebt,
             financialSettings: _financialSettings,
             duesRequests: _duesRequests,
+            dispatchInvitations: _dispatchInvitations,
           );
           if (pushSuccess) {
             _hasPendingOfflineSync = false;
@@ -6088,6 +6118,32 @@ class AppProvider extends ChangeNotifier {
           _financialSettings = result.financialSettings!;
           await storageService.saveFinancialSettings(_financialSettings);
         }
+        if (result.dispatchInvitations != null) {
+          final remoteDelSet = _deletedIds.toSet();
+          final prevIds = _dispatchInvitations.map((d) => d.id).toSet();
+          _dispatchInvitations = result.dispatchInvitations!
+              .where((d) => !remoteDelSet.contains(d.id))
+              .toList()
+            ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+          await storageService.saveDispatchInvitations(_dispatchInvitations);
+          if (isNurse) {
+            final cg = currentNurseCaregiver;
+            if (cg != null) {
+              for (final disp in _dispatchInvitations) {
+                final isForMe = (disp.caregiverId.isNotEmpty && disp.caregiverId == cg.id) ||
+                    isNurseNameMatch(disp.nurseName, cg.name);
+                if (isForMe && disp.isPending && !prevIds.contains(disp.id)) {
+                  SoundService.showOsNotification(
+                    title: '🚗 دعوة تحرّك جديدة — ${disp.clientName}',
+                    body: 'كلّفتك الإدارة بالتحرك لحالة ${disp.clientName}${disp.scheduledTimeLabel.isNotEmpty ? " (${disp.scheduledTimeLabel})" : ""} — افتح التطبيق لمشاهدة لوكيشن الحالة والانطلاق!',
+                    tag: 'eg-dispatch-${disp.id}',
+                    soundType: 'opportunity',
+                  );
+                }
+              }
+            }
+          }
+        }
         if (result.duesRequests != null) {
           final remoteDelSet = _deletedIds.toSet();
           final prevPendingIds = _duesRequests.where((r) => r.isPending).map((r) => r.id).toSet();
@@ -6231,6 +6287,10 @@ class AppProvider extends ChangeNotifier {
         _duesRequests = result.duesRequests!.where((r) => !delSet.contains(r.id)).toList()
           ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
       }
+      if (result.dispatchInvitations != null) {
+        _dispatchInvitations = result.dispatchInvitations!.where((d) => !delSet.contains(d.id)).toList()
+          ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+      }
       if (result.whatsappBridge != null) {
         _whatsappBridge = WhatsAppBridgeState.fromMap(result.whatsappBridge);
       }
@@ -6254,6 +6314,8 @@ class AppProvider extends ChangeNotifier {
         storageService.saveEstablishmentDebt(_establishmentDebt),
       storageService.saveFinancialSettings(_financialSettings),
         storageService.saveDuesRequests(_duesRequests),
+      storageService.saveDispatchInvitations(_dispatchInvitations),
+        storageService.saveDispatchInvitations(_dispatchInvitations),
         if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty)
           storageService.saveLastRemoteTimestamp(result.lastUpdated),
       ]);
@@ -10181,6 +10243,25 @@ class AppProvider extends ChangeNotifier {
     // سعر العميل يحفظ داخلياً للشركة ولا يظهر للممرض نهائياً
     final double clientRate = client.dailyPrice;
 
+    // التحقق الصارم من التواجد الفعلي عند مقر العميل (<= 500 متر) إذا كان للعميل لوكيشن محفوظ على البرنامج
+    if (!isImpersonating && client.hasLocationCoordinates) {
+      if (checkInLatitude == null || checkInLongitude == null || checkInLatitude.abs() <= 0.001) {
+        throw '🛑 لا يمكن إثبات الحضور بدون تفعيل الموقع الدقيق (Precise GPS)!';
+      }
+      final distToClient = DispatchInvitationModel.distanceMeters(
+        client.locationLatitude!,
+        client.locationLongitude!,
+        checkInLatitude,
+        checkInLongitude,
+      );
+      if (distToClient > DispatchInvitationModel.maxCheckInDistanceMeters) {
+        final distLabel = distToClient >= 1000
+            ? '${(distToClient / 1000).toStringAsFixed(1)} كم'
+            : '${distToClient.toStringAsFixed(0)} متر';
+        throw '🛑 ممنوع إثبات الحضور من بعيد! موقعك الحالي يبعد عن لوكيشن حالة (${client.name}) بمسافة $distLabel — يجب الوصول عند العميل أولاً (أقل من 500 متر)، أو التواصل مع الإدارة لإثبات الحضور يدوياً.';
+      }
+    }
+
     // تحديث إحداثيات وموقع الممرض فورياً في السجل
     final bool hasValidCheckIn = checkInLatitude != null &&
         checkInLongitude != null &&
@@ -10472,6 +10553,299 @@ class AppProvider extends ChangeNotifier {
           : req.walletOrNotes,
     );
     await storageService.saveDuesRequests(_duesRequests);
+    await _persistAndSync();
+  }
+
+  // =========================================================================
+  // --- Client WhatsApp Location & Caregiver Dispatch Invitations System ---
+  // =========================================================================
+
+  /// حفظ أو تحديث رابط لوكيشن الحالة (المبعوت من العميل على واتساب) مع استخراج الإحداثيات تلقائياً
+  Future<void> updateClientLocation({
+    required String clientId,
+    required String locationUrl,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final idx = _clients.indexWhere((c) => c.id == clientId);
+    if (idx == -1) return;
+    final cleanUrl = locationUrl.trim();
+    final parsed = DispatchInvitationModel.parseCoordinatesFromText(cleanUrl);
+    final effLat = latitude ?? parsed?.lat;
+    final effLng = longitude ?? parsed?.lng;
+
+    _clients[idx] = _clients[idx].copyWith(
+      locationUrl: cleanUrl,
+      locationLatitude: effLat,
+      locationLongitude: effLng,
+      clearLocationCoords: effLat == null && effLng == null && cleanUrl.isEmpty,
+      updatedAt: DateTime.now(),
+    );
+    await storageService.saveClients(_clients);
+    await _persistAndSync();
+    notifyListeners();
+  }
+
+  /// إرسال دعوة / تكليف تحرّك لمقدم خدمة (جديد أو اشتغل عند الحالة قبل كده) على البرنامج
+  /// بدون إظهار رقم تليفون العميل نهائياً — ومع لوكيشن الحالة المبعوت من العميل!
+  Future<DispatchInvitationModel> sendDispatchInvitation({
+    required String clientId,
+    required String nurseName,
+    String? locationUrl,
+    double? clientLatitude,
+    double? clientLongitude,
+    DateTime? scheduledDate,
+    String scheduledTimeLabel = '',
+    double? nurseDailyPrice,
+    String? shiftType,
+    String notes = '',
+  }) async {
+    final clientIdx = _clients.indexWhere((c) => c.id == clientId);
+    if (clientIdx == -1) throw 'الحالة غير موجودة في النظام';
+    var client = _clients[clientIdx];
+
+    // 1. إذا أرفقت الإدارة رابط لوكيشن جديد، نحفظه تلقائياً في ملف العميل أيضاً
+    final cleanUrl = (locationUrl != null && locationUrl.trim().isNotEmpty)
+        ? locationUrl.trim()
+        : client.locationUrl.trim();
+    final parsed = DispatchInvitationModel.parseCoordinatesFromText(cleanUrl);
+    final effLat = clientLatitude ?? parsed?.lat ?? client.locationLatitude;
+    final effLng = clientLongitude ?? parsed?.lng ?? client.locationLongitude;
+
+    if (cleanUrl.isNotEmpty &&
+        (cleanUrl != client.locationUrl || effLat != client.locationLatitude || effLng != client.locationLongitude)) {
+      client = client.copyWith(
+        locationUrl: cleanUrl,
+        locationLatitude: effLat,
+        locationLongitude: effLng,
+        updatedAt: DateTime.now(),
+      );
+      _clients[clientIdx] = client;
+      await storageService.saveClients(_clients);
+    }
+
+    final canonicalNurse = getCanonicalNurseName(nurseName.trim());
+    final cg = findCaregiverByName(canonicalNurse);
+    final now = DateTime.now();
+
+    // إلغاء أي دعوة سابقة معلّقة لنفس العميل ونفس الممرض لمنع التكرار
+    for (int i = 0; i < _dispatchInvitations.length; i++) {
+      final old = _dispatchInvitations[i];
+      if (old.isActive && old.clientId == client.id && isNurseNameMatch(old.nurseName, canonicalNurse)) {
+        _dispatchInvitations[i] = old.copyWith(status: 'cancelled');
+      }
+    }
+
+    final inv = DispatchInvitationModel(
+      id: 'disp_${_uuid.v4().substring(0, 8)}',
+      clientId: client.id,
+      clientName: client.name,
+      clientAddress: client.address,
+      locationUrl: cleanUrl,
+      clientLatitude: effLat,
+      clientLongitude: effLng,
+      caregiverId: cg?.id ?? '',
+      nurseName: canonicalNurse,
+      nursePhone: cg?.phone ?? '',
+      shiftType: shiftType ?? client.serviceType,
+      nurseDailyPrice: nurseDailyPrice ?? (client.nurseDailyPrice > 0 ? client.nurseDailyPrice : (cg?.dailyPrice ?? 0.0)),
+      scheduledDate: scheduledDate ?? DateTime(now.year, now.month, now.day),
+      scheduledTimeLabel: scheduledTimeLabel.trim(),
+      notes: notes.trim(),
+      sentBy: _currentUser?.displayName ?? 'الإدارة',
+      sentAt: now,
+      status: 'pending',
+    );
+
+    _dispatchInvitations.insert(0, inv);
+    await storageService.saveDispatchInvitations(_dispatchInvitations);
+
+    await _logAction(
+      title: '🚗 إرسال دعوة تحرّك لمقدم خدمة',
+      description: 'أرسل ${inv.sentBy} دعوة تحرّك إلى (${inv.nurseName}) للتوجه لحالة (${client.name})${inv.scheduledTimeLabel.isNotEmpty ? " — معاد الاستلام: ${inv.scheduledTimeLabel}" : ""}${cleanUrl.isNotEmpty ? " [مع لوكيشن الحالة 📍]" : ""}',
+      actionType: 'dispatch_sent',
+      metadata: {
+        'dispatchId': inv.id,
+        'clientId': client.id,
+        'clientName': client.name,
+        'nurseName': inv.nurseName,
+      },
+    );
+    await _persistAndSync();
+    return inv;
+  }
+
+  /// قبول مقدم الخدمة لدعوة التحرّك («أنا في الطريق الآن») مع إشعار وصوت قوي للإدارة
+  Future<void> acceptDispatchInvitation(String dispatchId) async {
+    final idx = _dispatchInvitations.indexWhere((d) => d.id == dispatchId);
+    if (idx == -1) return;
+    final old = _dispatchInvitations[idx];
+    final now = DateTime.now();
+    _dispatchInvitations[idx] = old.copyWith(
+      status: 'en_route',
+      acceptedAt: now,
+    );
+    await storageService.saveDispatchInvitations(_dispatchInvitations);
+    await _logAction(
+      title: '🚗 إثبات تحرّك مقدم خدمة في الطريق للحالة',
+      description: 'قبل مقدم الخدمة (${old.nurseName}) دعوة التحرّك وهو في الطريق الآن إلى حالة (${old.clientName}) — ${ArabicDateFmt.dateTime.format(now)}',
+      actionType: 'nurse_checkin',
+      metadata: {
+        'dispatchId': old.id,
+        'clientId': old.clientId,
+        'nurseName': old.nurseName,
+      },
+    );
+    await _persistAndSync();
+  }
+
+  /// إثبات وصول مقدم الخدمة من موبايله — ممنوع إلا داخل نطاق <= 500 متر من لوكيشن الحالة + GPS دقيق <= 150 متر!
+  Future<double?> completeDispatchCheckIn({
+    required String dispatchId,
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    String notes = '',
+  }) async {
+    final idx = _dispatchInvitations.indexWhere((d) => d.id == dispatchId);
+    if (idx == -1) throw 'الدعوة غير موجودة';
+    final inv = _dispatchInvitations[idx];
+    if (accuracy <= 0 || accuracy > 150.0) {
+      throw '🛑 هاتفك يرسل موقعاً تقريبياً (±${accuracy.toStringAsFixed(0)} م) — يجب تفعيل «الموقع الدقيق / Precise Location» أولاً!';
+    }
+
+    final client = _clients.where((c) => c.id == inv.clientId).firstOrNull;
+    final double? targetLat = inv.clientLatitude ?? client?.locationLatitude;
+    final double? targetLng = inv.clientLongitude ?? client?.locationLongitude;
+    double? dist;
+
+    if (targetLat != null && targetLng != null && targetLat.abs() > 0.001 && targetLng.abs() > 0.001) {
+      dist = DispatchInvitationModel.distanceMeters(targetLat, targetLng, latitude, longitude);
+      if (dist > DispatchInvitationModel.maxCheckInDistanceMeters) {
+        final distLabel = dist >= 1000
+            ? '${(dist / 1000).toStringAsFixed(1)} كم'
+            : '${dist.toStringAsFixed(0)} متر';
+        throw '🛑 لا يمكنك إثبات الحضور الآن! موقعك يبعد عن لوكيشن حالة (${inv.clientName}) بمسافة $distLabel — يجب الوصول عند العميل أولاً (أقل من 500 متر)، أو التواصل مع الإدارة لإثبات الحضور يدوياً.';
+      }
+    }
+
+    final now = DateTime.now();
+    final startLabel = ArabicDateFmt.time.format(now);
+    final stdHrs = standardShiftHoursForType(inv.shiftType);
+    final endDt = now.add(Duration(hours: stdHrs.toInt()));
+    final endLabel = ArabicDateFmt.time.format(endDt);
+    final distNote = dist != null ? ' [وصول موثق على بُعد ${dist.toStringAsFixed(0)} متر من لوكيشن الحالة ✓]' : '';
+
+    await nurseRecordShiftAttendance(
+      clientId: inv.clientId,
+      date: DateTime(now.year, now.month, now.day),
+      shiftType: inv.shiftType,
+      startTime: startLabel,
+      endTime: endLabel,
+      hoursCount: stdHrs,
+      notes: '${notes.trim().isNotEmpty ? "${notes.trim()} • " : ""}استلام عبر دعوة التحرّك$distNote',
+      checkInLatitude: latitude,
+      checkInLongitude: longitude,
+      checkInAccuracy: accuracy,
+      checkInAt: now,
+    );
+
+    final reIdx = _dispatchInvitations.indexWhere((d) => d.id == dispatchId);
+    if (reIdx != -1) {
+      _dispatchInvitations[reIdx] = _dispatchInvitations[reIdx].copyWith(
+        status: 'arrived_checked_in',
+        arrivedAt: now,
+        arrivalLatitude: latitude,
+        arrivalLongitude: longitude,
+        arrivalAccuracy: accuracy,
+        arrivalDistanceMeters: dist,
+      );
+      await storageService.saveDispatchInvitations(_dispatchInvitations);
+    }
+
+    // تحديث اسم الممرض المعيّن على العميل تلقائياً إذا لم يكن مُعيّناً بعد
+    final cIdx = _clients.indexWhere((c) => c.id == inv.clientId);
+    if (cIdx != -1 && !isNurseNameMatch(_clients[cIdx].nurseAssigned, inv.nurseName)) {
+      final prevN = (_clients[cIdx].nurseAssigned ?? '').trim();
+      if (prevN.isNotEmpty) {
+        _freezeUnloggedDaysBeforeDate(_clients[cIdx], DateTime(now.year, now.month, now.day), prevN, _clients[cIdx].nurseDailyPrice);
+      }
+      _clients[cIdx] = _clients[cIdx].copyWith(
+        nurseAssigned: inv.nurseName,
+        nurseDailyPrice: inv.nurseDailyPrice > 0 ? inv.nurseDailyPrice : _clients[cIdx].nurseDailyPrice,
+        updatedAt: now,
+      );
+      _syncCaregiversWorkingStateFromActiveClients();
+      await storageService.saveClients(_clients);
+      await storageService.saveCaregivers(_caregivers);
+    }
+
+    await _persistAndSync();
+    return dist;
+  }
+
+  /// إثبات الحضور يدوياً من الإدارة (وهدان / شيماء / زيزو) لأي دعوة تحرّك أو حالة عند تعذّر الـ GPS
+  Future<void> adminManualCheckInDispatch({
+    required String dispatchId,
+    String reason = '',
+    DateTime? checkInTime,
+  }) async {
+    final idx = _dispatchInvitations.indexWhere((d) => d.id == dispatchId);
+    if (idx == -1) return;
+    final inv = _dispatchInvitations[idx];
+    final client = _clients.where((c) => c.id == inv.clientId).firstOrNull;
+    final now = checkInTime ?? DateTime.now();
+    final adminName = _currentUser?.displayName ?? 'الإدارة';
+    final startLabel = ArabicDateFmt.time.format(now);
+    final stdHrs = standardShiftHoursForType(inv.shiftType);
+    final endLabel = ArabicDateFmt.time.format(now.add(Duration(hours: stdHrs.toInt())));
+
+    if (client != null) {
+      await recordServiceDay(
+        clientId: client.id,
+        date: DateTime(now.year, now.month, now.day),
+        nurseName: inv.nurseName,
+        shiftType: inv.shiftType,
+        clientPrice: client.dailyPrice,
+        nursePrice: inv.nurseDailyPrice > 0 ? inv.nurseDailyPrice : client.nurseDailyPrice,
+        notes: '✅ إثبات حضور يدوي بواسطة ($adminName)${reason.trim().isNotEmpty ? " — السبب: ${reason.trim()}" : ""}',
+        startTime: startLabel,
+        endTime: endLabel,
+        hoursCount: stdHrs,
+        checkInAt: now,
+      );
+    }
+
+    final reIdx = _dispatchInvitations.indexWhere((d) => d.id == dispatchId);
+    if (reIdx != -1) {
+      _dispatchInvitations[reIdx] = _dispatchInvitations[reIdx].copyWith(
+        status: 'manual_checked_in',
+        arrivedAt: now,
+        manualCheckInBy: adminName,
+        manualCheckInReason: reason.trim(),
+      );
+      await storageService.saveDispatchInvitations(_dispatchInvitations);
+    }
+
+    await _logAction(
+      title: '✅ إثبات حضور يدوي من الإدارة',
+      description: 'قام ($adminName) بإثبات حضور (${inv.nurseName}) يدوياً عند حالة (${inv.clientName}) يوم ${ArabicDateFmt.dateTime.format(now)}${reason.trim().isNotEmpty ? " — السبب: ${reason.trim()}" : ""}',
+      actionType: 'service_days',
+      metadata: {
+        'dispatchId': inv.id,
+        'clientId': inv.clientId,
+        'nurseName': inv.nurseName,
+      },
+    );
+    await _persistAndSync();
+  }
+
+  /// إلغاء دعوة تحرّك من الإدارة
+  Future<void> cancelDispatchInvitation(String dispatchId) async {
+    final idx = _dispatchInvitations.indexWhere((d) => d.id == dispatchId);
+    if (idx == -1) return;
+    _dispatchInvitations[idx] = _dispatchInvitations[idx].copyWith(status: 'cancelled');
+    await storageService.saveDispatchInvitations(_dispatchInvitations);
     await _persistAndSync();
   }
 

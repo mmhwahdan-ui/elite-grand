@@ -16,6 +16,7 @@ import '../widgets/add_service_day_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
 import '../widgets/edit_service_day_dialog.dart';
 import '../widgets/swap_caregiver_dialog.dart';
+import '../widgets/send_dispatch_dialog.dart';
 import '../widgets/client_status_dates_dialog.dart';
 import 'shift_distribution_screen.dart';
 import '../services/pdf_print_service.dart';
@@ -416,6 +417,28 @@ class ClientDetailScreen extends StatelessWidget {
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                   ),
+                                if (provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canEditClient || provider.canDistributeShifts)
+                                  ElevatedButton.icon(
+                                    onPressed: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (_) => SendDispatchDialog(client: client),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.directions_car_filled_rounded, size: 15),
+                                    label: Text(
+                                      client.locationUrl.isNotEmpty ? '🚗 دعوة تحرّك / اللوكيشن ✓' : '🚗 دعوة تحرّك + لوكيشن',
+                                      style: const TextStyle(fontSize: 11.5, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0F766E),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      minimumSize: const Size(0, 30),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -444,6 +467,73 @@ class ClientDetailScreen extends StatelessWidget {
                             ),
                         ],
                       ),
+                      Builder(builder: (_) {
+                        final activeDisps = provider.getActiveDispatchesForClient(client.id);
+                        if (activeDisps.isEmpty) return const SizedBox.shrink();
+                        return Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.directions_car_filled_rounded, color: Color(0xFFB45309), size: 19),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    '🚗 دعوات تحرّك نشطة لهذه الحالة:',
+                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ...activeDisps.map((d) => Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${d.nurseName} • ${d.statusArabic}',
+                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                    ),
+                                    ElevatedButton.icon(
+                                      onPressed: () async {
+                                        await provider.adminManualCheckInDispatch(
+                                          dispatchId: d.id,
+                                          reason: 'إثبات حضور يدوي من ملف الحالة',
+                                        );
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('✅ تم إثبات حضور «${d.nurseName}» يدوياً بنجاح', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                              backgroundColor: const Color(0xFF059669),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF059669),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        minimumSize: Size.zero,
+                                      ),
+                                      icon: const Icon(Icons.verified_user_rounded, size: 15),
+                                      label: const Text('✅ إثبات حضور يدوي (إدارة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                                    ),
+                                  ],
+                                ),
+                              )),
+                            ],
+                          ),
+                        );
+                      }),
                       if (client.notes.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Row(

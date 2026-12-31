@@ -95,6 +95,21 @@ class ClientModel {
   final bool isLeakageMonitoringDisabled; // تعطيل إنذار ومراقبة تسريب الحالة عبر الرادار (false = مراقب, true = موقوف عنه الإنذار)
   final DateTime? currentPeriodStartDate; // بداية جدول المدة الحالية بعد تقفيل المدد السابقة
   final List<ClientServicePeriod> archivedPeriods; // أرشيف مدد الخدمة السابقة المقفّلة
+  final String locationUrl; // رابط لوكيشن الحالة (Google Maps) المبعوت من العميل على واتساب
+  final double? locationLatitude;
+  final double? locationLongitude;
+
+  bool get hasLocationCoordinates =>
+      locationLatitude != null &&
+      locationLongitude != null &&
+      locationLatitude!.abs() > 0.001 &&
+      locationLongitude!.abs() > 0.001;
+
+  String get effectiveMapsUrl {
+    if (locationUrl.trim().isNotEmpty) return locationUrl.trim();
+    if (hasLocationCoordinates) return 'https://www.google.com/maps?q=$locationLatitude,$locationLongitude';
+    return '';
+  }
 
   ClientModel({
     required this.id,
@@ -123,6 +138,9 @@ class ClientModel {
     this.isLeakageMonitoringDisabled = false,
     this.currentPeriodStartDate,
     this.archivedPeriods = const [],
+    this.locationUrl = '',
+    this.locationLatitude,
+    this.locationLongitude,
   });
 
   // Calculate served days (based on determined duration or elapsed days if open-ended, respecting 4 or 5 days/week schedules)
@@ -359,6 +377,10 @@ class ClientModel {
     DateTime? currentPeriodStartDate,
     bool clearCurrentPeriodStartDate = false,
     List<ClientServicePeriod>? archivedPeriods,
+    String? locationUrl,
+    double? locationLatitude,
+    double? locationLongitude,
+    bool clearLocationCoords = false,
   }) {
     return ClientModel(
       id: id ?? this.id,
@@ -387,6 +409,9 @@ class ClientModel {
       isLeakageMonitoringDisabled: isLeakageMonitoringDisabled ?? this.isLeakageMonitoringDisabled,
       currentPeriodStartDate: clearCurrentPeriodStartDate ? null : (currentPeriodStartDate ?? this.currentPeriodStartDate),
       archivedPeriods: archivedPeriods ?? this.archivedPeriods,
+      locationUrl: locationUrl ?? this.locationUrl,
+      locationLatitude: clearLocationCoords ? null : (locationLatitude ?? this.locationLatitude),
+      locationLongitude: clearLocationCoords ? null : (locationLongitude ?? this.locationLongitude),
     );
   }
 
@@ -418,6 +443,9 @@ class ClientModel {
       'isLeakageMonitoringDisabled': isLeakageMonitoringDisabled,
       if (currentPeriodStartDate != null) 'currentPeriodStartDate': currentPeriodStartDate!.toIso8601String(),
       if (archivedPeriods.isNotEmpty) 'archivedPeriods': archivedPeriods.map((p) => p.toMap()).toList(),
+      if (locationUrl.trim().isNotEmpty) 'locationUrl': locationUrl.trim(),
+      if (locationLatitude != null) 'locationLatitude': locationLatitude,
+      if (locationLongitude != null) 'locationLongitude': locationLongitude,
     };
   }
 
@@ -473,6 +501,9 @@ class ClientModel {
           ? DateTime.tryParse(map['currentPeriodStartDate'].toString())
           : null,
       archivedPeriods: parsedPeriods,
+      locationUrl: map['locationUrl']?.toString() ?? '',
+      locationLatitude: (map['locationLatitude'] as num?)?.toDouble(),
+      locationLongitude: (map['locationLongitude'] as num?)?.toDouble(),
     );
   }
 }

@@ -21,6 +21,7 @@ import '../models/leakage_alert_model.dart';
 import '../models/establishment_debt_model.dart';
 import '../models/financial_settings_model.dart';
 import '../models/dues_request_model.dart';
+import '../models/dispatch_invitation_model.dart';
 
 enum SyncStatus {
   idle,
@@ -54,6 +55,7 @@ class SyncResult {
   final EstablishmentDebtLedger? establishmentDebt;
   final FinancialSettingsModel? financialSettings;
   final List<DuesRequestModel>? duesRequests;
+  final List<DispatchInvitationModel>? dispatchInvitations;
   final Map<String, dynamic>? whatsappBridge;
 
   SyncResult({
@@ -80,6 +82,7 @@ class SyncResult {
     this.establishmentDebt,
     this.financialSettings,
     this.duesRequests,
+    this.dispatchInvitations,
     this.whatsappBridge,
   });
 }
@@ -313,6 +316,7 @@ class CloudSyncService {
     EstablishmentDebtLedger? establishmentDebt,
     FinancialSettingsModel? financialSettings,
     List<DuesRequestModel> duesRequests = const [],
+    List<DispatchInvitationModel> dispatchInvitations = const [],
     bool isFinancialReset = false,
     bool resetServiceDays = false,
   }) async {
@@ -336,6 +340,7 @@ class CloudSyncService {
       List<ManagementInstructionModel> mergedInstructions = List.from(managementInstructions);
       List<LeakageAlertModel> mergedLeakageAlerts = List.from(leakageAlerts);
       List<DuesRequestModel> mergedDuesRequests = List.from(duesRequests);
+      List<DispatchInvitationModel> mergedDispatchInvitations = List.from(dispatchInvitations);
       List<String> combinedDeletedIds = List.from(deletedIds);
 
       // Fetch remote first to prevent an old device with partial data from wiping cloud records.
@@ -621,6 +626,33 @@ class CloudSyncService {
           } else {
             mergedDuesRequests = duesRequests.where((r) => !delSet.contains(r.id)).toList();
           }
+          if (remote['dispatchInvitations'] is List) {
+            final remoteDisps = (remote['dispatchInvitations'] as List)
+                .whereType<Map>()
+                .map((e) => DispatchInvitationModel.fromMap(Map<String, dynamic>.from(e)))
+                .where((d) => !delSet.contains(d.id))
+                .toList();
+            final dMap = {for (var d in remoteDisps) d.id: d};
+            int rank(String st) {
+              switch (st) {
+                case 'cancelled': return 4;
+                case 'arrived_checked_in':
+                case 'manual_checked_in': return 3;
+                case 'en_route': return 2;
+                default: return 1;
+              }
+            }
+            for (var d in dispatchInvitations) {
+              if (delSet.contains(d.id)) continue;
+              final existing = dMap[d.id];
+              if (existing != null && rank(existing.status) > rank(d.status)) continue;
+              dMap[d.id] = d;
+            }
+            final sortedD = dMap.values.toList()..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+            mergedDispatchInvitations = sortedD.take(150).toList();
+          } else {
+            mergedDispatchInvitations = dispatchInvitations.where((d) => !delSet.contains(d.id)).toList();
+          }
         }
       } catch (_) {}
 
@@ -652,6 +684,7 @@ class CloudSyncService {
         'managementInstructions': mergedInstructions.map((i) => i.toMap()).toList(),
         'leakageAlerts': mergedLeakageAlerts.take(80).map((a) => a.toJson()).toList(),
         'duesRequests': mergedDuesRequests.take(120).map((r) => r.toMap()).toList(),
+        'dispatchInvitations': mergedDispatchInvitations.take(150).map((d) => d.toMap()).toList(),
         if (effectiveEstDebt != null) 'establishmentDebt': effectiveEstDebt.toMap(),
         if (effectiveFinSettings != null) 'financialSettings': effectiveFinSettings.toMap(),
         if (preservedWhatsAppBridge != null) 'whatsappBridge': preservedWhatsAppBridge,
@@ -893,6 +926,14 @@ class CloudSyncService {
               .toList();
         }
 
+        List<DispatchInvitationModel>? remoteDispatchInvitations;
+        if (data['dispatchInvitations'] is List) {
+          remoteDispatchInvitations = (data['dispatchInvitations'] as List)
+              .whereType<Map>()
+              .map((e) => DispatchInvitationModel.fromMap(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+
         Map<String, dynamic>? remoteWhatsAppBridge;
         if (data['whatsappBridge'] is Map) {
           remoteWhatsAppBridge = Map<String, dynamic>.from(data['whatsappBridge'] as Map);
@@ -927,6 +968,7 @@ class CloudSyncService {
           establishmentDebt: remoteEstablishmentDebt,
           financialSettings: remoteFinancialSettings,
           duesRequests: remoteDuesRequests,
+          dispatchInvitations: remoteDispatchInvitations,
           whatsappBridge: remoteWhatsAppBridge,
         );
       } else {

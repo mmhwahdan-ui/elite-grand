@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../models/caregiver_model.dart';
 import '../models/client_model.dart';
+import '../models/dispatch_invitation_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/arabic_date_format.dart';
@@ -45,6 +46,8 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
   late TextEditingController _outgoingPayOverrideCtrl;
   late TextEditingController _incomingPayOverrideCtrl;
   late TextEditingController _reasonCtrl;
+  late TextEditingController _clientLocationUrlCtrl;
+  bool _sendDispatchOnSwap = true;
 
   CaregiverModel? _selectedCaregiver;
   bool _changeClientPrice = false; // false = نفس سعر العميل | true = تغيير سعر العميل من تاريخ التبديل
@@ -84,6 +87,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _outgoingPayOverrideCtrl = TextEditingController();
     _incomingPayOverrideCtrl = TextEditingController();
     _reasonCtrl = TextEditingController();
+    _clientLocationUrlCtrl = TextEditingController(text: widget.client.locationUrl);
   }
 
   @override
@@ -98,6 +102,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
     _outgoingPayOverrideCtrl.dispose();
     _incomingPayOverrideCtrl.dispose();
     _reasonCtrl.dispose();
+    _clientLocationUrlCtrl.dispose();
     super.dispose();
   }
 
@@ -967,7 +972,62 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
                       ),
                       const SizedBox(height: 12),
 
-                      // 4. Reason / Notes
+                      // 4. Client WhatsApp Location & Auto Dispatch Invitation (No Client Phone!)
+                      Builder(builder: (_) {
+                        final parsedLoc = DispatchInvitationModel.parseCoordinatesFromText(_clientLocationUrlCtrl.text);
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF34D399), width: 1.3),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                value: _sendDispatchOnSwap,
+                                activeColor: const Color(0xFF0F766E),
+                                onChanged: (v) => setState(() => _sendDispatchOnSwap = v ?? true),
+                                title: const Text(
+                                  '🚗 إرسال دعوة تحرّك على البرنامج لمقدم الخدمة الجديد مع لوكيشن الحالة',
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                                ),
+                                subtitle: const Text(
+                                  '🔒 بدون إظهار رقم تليفون العميل • يُمنع إثبات الحضور حتى الوصول عند العميل (≤ 500م)',
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: _clientLocationUrlCtrl,
+                                onChanged: (_) => setState(() {}),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                                decoration: InputDecoration(
+                                  labelText: '📍 رابط لوكيشن الحالة (من واتساب العميل)',
+                                  hintText: 'الصق رابط Google Maps أو الإحداثيات (يُحفظ تلقائياً في ملف العميل)',
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                              if (parsedLoc != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  '✅ تم التقاط إحداثيات الحالة (${parsedLoc.lat.toStringAsFixed(5)}, ${parsedLoc.lng.toStringAsFixed(5)}) — قفل الحضور التلقائي داخل 500 متر مفعّل!',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF166534)),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      }),
+
+                      // 5. Reason / Notes
                       TextField(
                         controller: _reasonCtrl,
                         style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
@@ -1156,6 +1216,26 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
         outgoingNursePriceOverride: outOverride,
         incomingNursePriceOverride: inOverride,
       );
+
+      if (_sendDispatchOnSwap) {
+        final locText = _clientLocationUrlCtrl.text.trim();
+        await provider.sendDispatchInvitation(
+          clientId: widget.client.id,
+          nurseName: newNurse,
+          locationUrl: locText.isNotEmpty ? locText : widget.client.locationUrl,
+          scheduledDate: _effectiveDate,
+          scheduledTimeLabel: _formatSwapTime(_swapTime),
+          nurseDailyPrice: newNursePrice,
+          shiftType: widget.client.serviceType,
+          notes: _reasonCtrl.text.trim(),
+        );
+      } else if (_clientLocationUrlCtrl.text.trim().isNotEmpty &&
+          _clientLocationUrlCtrl.text.trim() != widget.client.locationUrl) {
+        await provider.updateClientLocation(
+          clientId: widget.client.id,
+          locationUrl: _clientLocationUrlCtrl.text.trim(),
+        );
+      }
 
       if (mounted) {
         Navigator.pop(context);

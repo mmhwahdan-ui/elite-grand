@@ -35,6 +35,7 @@ import 'daily_summary_dialog.dart';
 import 'financial_control_panel_dialog.dart';
 import 'dues_requests_dialog.dart';
 import 'smart_user_guide_dialog.dart';
+import 'send_dispatch_dialog.dart';
 import 'searchable_entity_picker.dart';
 import '../utils/arabic_date_format.dart';
 
@@ -1213,6 +1214,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
             if (nurseName.isNotEmpty)
               _subCardBtn(Icons.badge_rounded, 'شباك الممرضة: $nurseName', const Color(0xFFD97706), () => _openWindow('nurse_detail', entityId: nurseName, title: 'حساب الممرضة: $nurseName')),
             _subCardBtn(Icons.tune_rounded, 'تعديل وضع الحالة والتواريخ', const Color(0xFF6D28D9), () => showDialog(context: context, builder: (_) => ClientStatusDatesDialog(client: client))),
+            _subCardBtn(Icons.directions_car_filled_rounded, '🚗 دعوة تحرّك ولوكيشن (${client.name})', const Color(0xFF0F766E), () => showDialog(context: context, builder: (_) => SendDispatchDialog(client: client))),
             _subCardBtn(Icons.folder_open_rounded, 'الملف التفصيلي الكامل للحالة', const Color(0xFF0A2540), () => _openWindow('client_full', entityId: client.id, title: 'الملف الكامل — ${client.name}')),
           ],
         ),
