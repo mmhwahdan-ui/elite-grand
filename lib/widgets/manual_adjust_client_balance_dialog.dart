@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../models/payment_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 class ManualAdjustClientBalanceDialog extends StatefulWidget {
   final ClientModel client;
@@ -70,7 +71,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
     final now = DateTime.now();
     final todayNorm = DateTime(now.year, now.month, now.day);
     final yesterdayNorm = todayNorm.subtract(const Duration(days: 1));
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
 
     final totalPaid = provider.getClientTotalPaid(client.id);
     final accruedToday = provider.getClientElapsedAccruedCost(client.id, asOfDate: todayNorm);
@@ -325,13 +326,13 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                           spacing: 6,
                           children: [
                             ChoiceChip(
-                              label: Text('حتى اليوم (${DateFormat('MM/dd').format(todayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                              label: Text('حتى اليوم (${ArabicDateFmt.shortDate.format(todayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                               selected: isTodaySelected,
                               selectedColor: const Color(0xFFDBEAFE),
                               onSelected: (_) => setState(() => _settlementDate = todayNorm),
                             ),
                             ChoiceChip(
-                              label: Text('حتى أمس (${DateFormat('MM/dd').format(yesterdayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                              label: Text('حتى أمس (${ArabicDateFmt.shortDate.format(yesterdayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                               selected: isYesterdaySelected,
                               selectedColor: const Color(0xFFDBEAFE),
                               onSelected: (_) => setState(() => _settlementDate = yesterdayNorm),
@@ -605,7 +606,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.calendar_today, color: Colors.blue),
-                    title: Text('تاريخ الدفعة: ${DateFormat('yyyy/MM/dd').format(pickedDate)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    title: Text('تاريخ الدفعة: ${ArabicDateFmt.date.format(pickedDate)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
                     trailing: TextButton(
                       onPressed: () async {
                         final p = await showDatePicker(
@@ -678,7 +679,7 @@ class _ManualAdjustClientBalanceDialogState extends State<ManualAdjustClientBala
     setState(() => _isLoading = true);
 
     try {
-      final dateStr = DateFormat('yyyy/MM/dd').format(_settlementDate);
+      final dateStr = ArabicDateFmt.date.format(_settlementDate);
       final reasonText = _notesCtrl.text.trim().isNotEmpty
           ? '${_notesCtrl.text.trim()}${_mode == 'target' ? " (تسوية حتى $dateStr)" : ""}'
           : 'تسوية يدوية للرصيد حتى $dateStr';

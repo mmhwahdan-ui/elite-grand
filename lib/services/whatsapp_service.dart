@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:web/web.dart' as web;
 import '../models/settlement_report_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 class WhatsAppService {
   /// تحويل الأرقام العربية/الهندية والفارسية إلى أرقام إنجليزية (0-9)
@@ -44,6 +45,15 @@ class WhatsAppService {
       clean = '20$clean';
     }
     return clean;
+  }
+
+  /// إرسال أي رسالة نصية مباشرة عبر واتساب (لرقم محدد أو باختيار جهة الاتصال)
+  static void sendDirectMessage({
+    required BuildContext context,
+    String? phone,
+    required String message,
+  }) {
+    _launchWhatsApp(context: context, phone: phone, message: message);
   }
 
   /// المحرك الموحد لفتح واتساب بأمان على جميع المتصفحات (مع بديل تلقائي عند حظر النوافذ المنبثقة + نسخ النص)
@@ -118,7 +128,7 @@ class WhatsAppService {
     DateTime? date,
     String? receiverName,
   }) {
-    final paymentDate = DateFormat('yyyy/MM/dd - hh:mm a').format(date ?? DateTime.now());
+    final paymentDate = ArabicDateFmt.dateTime.format(date ?? DateTime.now());
     final channelName = channel == 'bank'
         ? 'تحويل بنكي'
         : channel == 'wallet'
@@ -208,7 +218,7 @@ _خدمة عملاء إيليت جراند - تم التوليد آلياً من
     String? healthCondition,
     String? notes,
   }) {
-    final startFormatted = DateFormat('yyyy/MM/dd').format(startDate);
+    final startFormatted = ArabicDateFmt.date.format(startDate);
     final shiftType = serviceType == 'hours24'
         ? 'إقامة كاملة (24 ساعة)'
         : serviceType == 'hours12'
@@ -309,7 +319,7 @@ _إدارة الشؤون القانونية والمتابعة - ${company}_
     String? companyName,
   }) {
     final company = companyName?.trim().isNotEmpty == true ? companyName! : 'شركة إيليت للتمريض المنزلي';
-    final nowFormatted = DateFormat('yyyy/MM/dd - hh:mm a').format(DateTime.now());
+    final nowFormatted = ArabicDateFmt.dateTime.format(DateTime.now());
 
     final message = '''
 *⚠️ إنذار إداري وتحذير قانوني عاجل ⚠️*
@@ -343,7 +353,7 @@ _إدارة المتابعة القانونية والرقابة الميدان�
   /// 7. بناء رسالة التقرير الإداري والمالي الشامل لإرسالها لطاقم الإدارة على واتساب
   static String buildManagementReportMessage(AppProvider provider) {
     final now = DateTime.now();
-    final dateFmt = DateFormat('yyyy/MM/dd - hh:mm a');
+    final dateFmt = ArabicDateFmt.dateTime;
     final money = NumberFormat('#,##0');
     final todaySummary = provider.getFinancialSummaryForRange(
       startDate: now,
@@ -393,7 +403,7 @@ _صدر آلياً من نظام ${provider.companyName} — يمكن حفظ ا�
 
   /// 8. بناء رسالة ملخص التقفيل الأسبوعي / الشهري لإرسالها لطاقم الإدارة
   static String buildSettlementReportMessage(AppProvider provider, WeeklyMonthlySettlementReport report) {
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final money = NumberFormat('#,##0');
     final topNurses = report.caregivers.take(15).map((c) {
       final remLabel = c.allTimeRemaining > 0.01
@@ -436,7 +446,7 @@ _إدارة الحسابات — ${provider.companyName}_
     final pay = provider.getNurseTotalPayouts(nurseName);
     final rem = provider.getNurseRemainingBalance(nurseName);
     final money = NumberFormat('#,##0');
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
 
     final shiftsBreakdown = shifts.take(15).map((s) {
       return '• ${dateFmt.format(s.date)} — ${s.clientName} (${money.format(s.nursePrice)} ج.م)';

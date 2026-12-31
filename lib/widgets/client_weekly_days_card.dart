@@ -5,6 +5,7 @@ import '../models/client_model.dart';
 import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import 'delete_service_day_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 /// شريط أيام الخدمة الأسبوعية داخل كارت العميل:
 /// يعرض أيام الأسبوع (السبت → الجمعة) مع حالة كل يوم ويتيح إلغاء أي يوم غير منفّذ وسط الأسبوع بضغطة واحدة
@@ -293,7 +294,7 @@ class _ClientWeeklyDaysCardState extends State<ClientWeeklyDaysCard> {
     required bool isCancelled,
     required bool scheduledInFuture,
   }) async {
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
 
     // Case 1: Already cancelled (day_off) -> offer 1-click restore!
     if (isCancelled && logged != null) {

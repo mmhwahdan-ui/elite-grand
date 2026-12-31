@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class ExtendServiceDialog extends StatefulWidget {
   final ClientModel client;
@@ -53,7 +54,7 @@ class _ExtendServiceDialogState extends State<ExtendServiceDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     final startDate = widget.client.startDate ?? DateTime.now();
     final int newTotalDays = _newEndDate.difference(startDate).inDays + 1;

@@ -6,6 +6,7 @@ import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import 'delete_service_day_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class EditServiceDayDialog extends StatefulWidget {
   final ServiceDayModel serviceDay;
@@ -155,7 +156,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
+    final dateFormat = ArabicDateFmt.date;
     final allNurses = provider.allNurseNames;
     final matchedCaregiver = provider.findCaregiverByName(_nurseNameController.text.trim());
 

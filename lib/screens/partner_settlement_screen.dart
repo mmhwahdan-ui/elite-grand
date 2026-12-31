@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../services/export_service.dart';
 import '../widgets/establishment_debt_dialog.dart';
 import '../widgets/distributable_profit_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class PartnerSettlementScreen extends StatefulWidget {
   const PartnerSettlementScreen({super.key});
@@ -524,7 +525,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
     );
   }
 
-  Widget _buildLoanControlPanel(AppProvider provider, Map<String, double> effectiveDeductions, DateFormat dateFormat) {
+  Widget _buildLoanControlPanel(AppProvider provider, Map<String, double> effectiveDeductions, ArabicDateFmt dateFormat) {
     final activeLoans = provider.partnerLoans.where((l) => !l.isFullyPaid).toList();
     if (activeLoans.isEmpty) return const SizedBox.shrink();
 
@@ -770,7 +771,7 @@ class _PartnerSettlementScreenState extends State<PartnerSettlementScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     double? customProfit;
     if (_useCustomProfit) {

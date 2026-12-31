@@ -11,6 +11,7 @@ import '../services/pdf_print_service.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/payment_dialog.dart';
 import '../widgets/activate_weekly_service_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class WeeklyMonthlySettlementScreen extends StatefulWidget {
   final String initialTab; // 'weekly' or 'monthly'
@@ -23,7 +24,7 @@ class WeeklyMonthlySettlementScreen extends StatefulWidget {
 
 class _WeeklyMonthlySettlementScreenState extends State<WeeklyMonthlySettlementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final DateFormat _dateFormat = DateFormat('yyyy/MM/dd');
+  final ArabicDateFmt _dateFormat = ArabicDateFmt.date;
 
   // Dates for Weekly Settlement (Ending on Thursday)
   late DateTime _weeklyStartDate;

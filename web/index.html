@@ -149,6 +149,59 @@
       }, { passive: true });
     });
 
+    // Generate loud unmistakable 1.8s triple-chime WAV for caregiver login & attendance check-in
+    function getEgCheckInWavUrl() {
+      if (window._egCheckInWavUrl) return window._egCheckInWavUrl;
+      try {
+        const sampleRate = 22050;
+        const durationSec = 1.85;
+        const numSamples = Math.floor(sampleRate * durationSec);
+        const buf = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+        // 4 bright ascending chime strikes: 659Hz, 880Hz, 1174Hz, 1318Hz (repeated twice clearly)
+        const notes = [
+          [0.00, 0.22, 659.25],
+          [0.24, 0.46, 880.00],
+          [0.48, 0.72, 1174.66],
+          [0.76, 1.02, 1318.51],
+          [1.08, 1.32, 987.77],
+          [1.36, 1.82, 1318.51],
+        ];
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          let sample = 0;
+          for (let n = 0; n < notes.length; n++) {
+            const [s0, s1, f] = notes[n];
+            if (t >= s0 && t <= s1) {
+              const env = Math.min(1, (t - s0) / 0.015) * Math.max(0.05, 1 - (t - s0) / (s1 - s0));
+              sample = env * (0.78 * Math.sin(2 * Math.PI * f * t) + 0.22 * Math.sin(2 * Math.PI * f * 2 * t));
+              break;
+            }
+          }
+          view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.floor(sample * 32767))), true);
+        }
+        const blob = new Blob([buf], { type: 'audio/wav' });
+        window._egCheckInWavUrl = URL.createObjectURL(blob);
+        return window._egCheckInWavUrl;
+      } catch (e) {
+        return null;
+      }
+    }
+
     window.playEliteGrandAlertSound = globalThis.playEliteGrandAlertSound = async function(soundType) {
       const type = (soundType || 'general').toString().toLowerCase();
 
@@ -158,11 +211,28 @@
         if (window._egLastSirenTs && (nowMs - window._egLastSirenTs) < 1800) return;
         window._egLastSirenTs = nowMs;
       }
+      if (type === 'nurse_checkin_loud' || type === 'nurse_login') {
+        const nowMs = Date.now();
+        if (window._egLastCheckinSoundTs && (nowMs - window._egLastCheckinSoundTs) < 1500) return;
+        window._egLastCheckinSoundTs = nowMs;
+      }
 
       // For urgent leakage alarm, ALWAYS trigger the HTML5 Audio WAV siren too so it is 100% loud & audible on Win7/Chrome/Mobile
       if (type === 'leakage_alarm') {
         try {
           const wavUrl = getEgSirenWavUrl();
+          if (wavUrl) {
+            const audio = new Audio(wavUrl);
+            audio.volume = 1.0;
+            audio.play().catch(function() {});
+          }
+        } catch (_) {}
+      }
+
+      // For caregiver login / check-in, ALWAYS play loud HTML5 WAV chime at 100% volume
+      if (type === 'nurse_checkin_loud' || type === 'nurse_login') {
+        try {
+          const wavUrl = getEgCheckInWavUrl();
           if (wavUrl) {
             const audio = new Audio(wavUrl);
             audio.volume = 1.0;
@@ -209,6 +279,12 @@
             playTone(1380.0, t0, 0.19, 1.0, 'sawtooth');
             playTone(920.0, t0 + 0.20, 0.19, 1.0, 'sawtooth');
           }
+        } else if (type === 'nurse_checkin_loud' || type === 'nurse_login') {
+          playTone(659.25, now, 0.22, 1.0, 'triangle');
+          playTone(880.00, now + 0.16, 0.24, 1.0, 'triangle');
+          playTone(1174.66, now + 0.34, 0.28, 1.0, 'triangle');
+          playTone(1318.51, now + 0.54, 0.45, 1.0, 'sine');
+          playTone(1567.98, now + 0.88, 0.55, 1.0, 'sine');
         } else if (type === 'admin_message') {
           playTone(880.00, now, 0.25, 0.95, 'triangle');
           playTone(1318.51, now + 0.14, 0.55, 1.0, 'sine');

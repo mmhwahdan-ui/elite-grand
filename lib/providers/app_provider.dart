@@ -27,6 +27,7 @@ import '../models/whatsapp_bridge_model.dart';
 import '../data/app_guide_data.dart';
 import '../services/storage_service.dart';
 import '../services/cloud_sync_service.dart';
+import '../utils/arabic_date_format.dart';
 
 class CaregiverRegistrationResult {
   final bool success;
@@ -1423,8 +1424,8 @@ class AppProvider extends ChangeNotifier {
     final sDate = DateTime(date.year, date.month, date.day);
     final eDate = DateTime(date.year, date.month, date.day);
     final title = isToday
-        ? 'اليوم (${DateFormat('yyyy/MM/dd').format(date)})'
-        : 'يوم ${DateFormat('yyyy/MM/dd').format(date)}';
+        ? 'اليوم (${ArabicDateFmt.date.format(date)})'
+        : 'يوم ${ArabicDateFmt.date.format(date)}';
 
     final res = getFinancialSummaryForRange(
       startDate: sDate,
@@ -1445,7 +1446,7 @@ class AppProvider extends ChangeNotifier {
     final ref = referenceDate ?? DateTime.now();
     final eDate = DateTime(ref.year, ref.month, ref.day);
     final sDate = eDate.subtract(const Duration(days: 6));
-    final title = 'آخر 7 أيام (${DateFormat('MM/dd').format(sDate)} - ${DateFormat('MM/dd').format(eDate)})';
+    final title = 'آخر 7 أيام (${ArabicDateFmt.shortDate.format(sDate)} - ${ArabicDateFmt.shortDate.format(eDate)})';
 
     return getFinancialSummaryForRange(
       startDate: sDate,
@@ -1502,7 +1503,7 @@ class AppProvider extends ChangeNotifier {
       daysRemaining = cycleEnd.difference(today).inDays;
     }
 
-    final cycleTitle = 'دورة 23 ${_getMonthName(targetMonth)} $targetYear (${DateFormat('MM/dd').format(cycleStart)} - ${DateFormat('MM/dd').format(cycleEnd)})';
+    final cycleTitle = 'دورة 23 ${_getMonthName(targetMonth)} $targetYear (${ArabicDateFmt.shortDate.format(cycleStart)} - ${ArabicDateFmt.shortDate.format(cycleEnd)})';
 
     final res = getFinancialSummaryForRange(
       startDate: cycleStart,
@@ -2626,7 +2627,7 @@ class AppProvider extends ChangeNotifier {
 
       final durStr = isOpenEnded
           ? 'مدة مفتوحة'
-          : 'من ${DateFormat('yyyy/MM/dd').format(start)} إلى ${end != null ? DateFormat('yyyy/MM/dd').format(end) : ''}';
+          : 'من ${ArabicDateFmt.date.format(start)} إلى ${end != null ? ArabicDateFmt.date.format(end) : ''}';
       final clientBalStr = opBalance != 0.0 ? ' - رصيد سابق للعميل: ${opBalance.toStringAsFixed(0)} ج.م' : '';
       final nurseBalStr = (nurseOpeningBalance != null && nurseOpeningBalance != 0) ? ' - رصيد سابق للممرض: ${nurseOpeningBalance.toStringAsFixed(0)} ج.م' : '';
       final nurseAdvStr = (nurseOpeningAdvance != null && nurseOpeningAdvance > 0) ? ' - سلفة ممرض: ${nurseOpeningAdvance.toStringAsFixed(0)} ج.م' : '';
@@ -2653,7 +2654,7 @@ class AppProvider extends ChangeNotifier {
       final current = _clients[index];
       String updatedNotes = current.notes;
       if (note != null && note.trim().isNotEmpty) {
-        final stamp = DateFormat('yyyy/MM/dd').format(DateTime.now());
+        final stamp = ArabicDateFmt.date.format(DateTime.now());
         updatedNotes = updatedNotes.isEmpty
             ? '[$stamp] $note'
             : '$updatedNotes\n[$stamp] $note';
@@ -2668,7 +2669,7 @@ class AppProvider extends ChangeNotifier {
       );
       final newEndStr = makeOpenEnded
           ? 'مدة مفتوحة'
-          : (newEndDate != null ? DateFormat('yyyy/MM/dd').format(newEndDate) : '');
+          : (newEndDate != null ? ArabicDateFmt.date.format(newEndDate) : '');
       await _logAction(
         title: 'تمديد / تعديل مدة الخدمة',
         description: 'تم تعديل/تمديد مدة خدمة العميل: ${current.name} ($newEndStr)',
@@ -2755,7 +2756,7 @@ class AppProvider extends ChangeNotifier {
     final double periodPaid = periodPayments.fold(0.0, (s, p) => s + p.amount);
     final double closingBalance = getClientElapsedBalance(client, asOfDate: endNorm);
 
-    final fmt = DateFormat('yyyy/MM/dd');
+    final fmt = ArabicDateFmt.date;
     final periodNumber = client.archivedPeriods.length + 1;
     final periodRecord = ClientServicePeriod(
       id: 'per_${_uuid.v4().substring(0, 8)}',
@@ -3121,7 +3122,7 @@ class AppProvider extends ChangeNotifier {
       }
     }
 
-    final fmt = DateFormat('yyyy/MM/dd');
+    final fmt = ArabicDateFmt.date;
     final startStr = startNorm != null ? fmt.format(startNorm) : 'غير محدد';
     final endStr = endNorm != null ? fmt.format(endNorm) : 'مستمر';
     await _logAction(
@@ -3241,7 +3242,7 @@ class AppProvider extends ChangeNotifier {
                 shiftType: 'day_off',
                 clientPrice: 0.0,
                 nursePrice: 0.0,
-                notes: 'توقف مقدم الخدمة (${cg.name}) من ${DateFormat('yyyy/MM/dd').format(effStop)}',
+                notes: 'توقف مقدم الخدمة (${cg.name}) من ${ArabicDateFmt.date.format(effStop)}',
                 recordedBy: _currentUser?.username ?? 'zezo',
                 createdAt: DateTime.now(),
               ),
@@ -3255,14 +3256,14 @@ class AppProvider extends ChangeNotifier {
             newNurseName: replacementNurseName.trim(),
             newNurseDailyPrice: replacementNursePrice ?? targetClient.nurseDailyPrice,
             effectiveDate: effectiveSwapDate,
-            reason: notes?.trim().isNotEmpty == true ? notes!.trim() : 'توقف ${cg.name} بتاريخ ${DateFormat('yyyy/MM/dd').format(effStop)}',
+            reason: notes?.trim().isNotEmpty == true ? notes!.trim() : 'توقف ${cg.name} بتاريخ ${ArabicDateFmt.date.format(effStop)}',
           );
           return; // _persistAndSync already executed
         }
       }
     }
 
-    final fmt = DateFormat('yyyy/MM/dd');
+    final fmt = ArabicDateFmt.date;
     await _logAction(
       title: isCurrentlyWorking ? 'تفعيل مقدم خدمة' : 'إيقاف مقدم خدمة',
       description: isCurrentlyWorking
@@ -3295,7 +3296,7 @@ class AppProvider extends ChangeNotifier {
     _freezeUnloggedDaysBeforeDate(client, effectiveNorm, oldNurseName, client.nurseDailyPrice);
 
     // 1. تحديث بيانات العميل وملاحظات التبديل
-    final swapAudit = '[تبديل ممرض ${DateFormat('yyyy/MM/dd').format(effectiveDate)}: من ($oldNurseName) إلى ($cleanNewNurse) بيومية ${newNurseDailyPrice.toStringAsFixed(0)} ج.م${reason != null && reason.trim().isNotEmpty ? " - السبب: ${reason.trim()}" : ""}]';
+    final swapAudit = '[تبديل ممرض ${ArabicDateFmt.date.format(effectiveDate)}: من ($oldNurseName) إلى ($cleanNewNurse) بيومية ${newNurseDailyPrice.toStringAsFixed(0)} ج.م${reason != null && reason.trim().isNotEmpty ? " - السبب: ${reason.trim()}" : ""}]';
     _clients[clientIdx] = client.copyWith(
       nurseAssigned: cleanNewNurse,
       nurseDailyPrice: newNurseDailyPrice,
@@ -3345,7 +3346,7 @@ class AppProvider extends ChangeNotifier {
     // 4. تسجيل الإشعار والعملية في سجل النظام
     await _logAction(
       title: 'تبديل مقدم خدمة للحالة',
-      description: 'قام ${_currentUser?.displayName ?? "الإدارة"} بتبديل مقدم الخدمة للعميل: ${client.name} من ($oldNurseName) إلى ($cleanNewNurse) بيومية ${newNurseDailyPrice.toStringAsFixed(0)} ج.م (تاريخ السريان: ${DateFormat('yyyy/MM/dd').format(effectiveDate)} - تم تحديث $updatedShiftsCount وردية)',
+      description: 'قام ${_currentUser?.displayName ?? "الإدارة"} بتبديل مقدم الخدمة للعميل: ${client.name} من ($oldNurseName) إلى ($cleanNewNurse) بيومية ${newNurseDailyPrice.toStringAsFixed(0)} ج.م (تاريخ السريان: ${ArabicDateFmt.date.format(effectiveDate)} - تم تحديث $updatedShiftsCount وردية)',
       actionType: 'swap_caregiver',
       metadata: {
         'clientId': clientId,
@@ -3705,7 +3706,7 @@ class AppProvider extends ChangeNotifier {
     await _logAction(
       title: 'توزيع وردية يومية',
       description:
-          'تم توزيع يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) للعميل: ${client.name} على الممرضة: $cleanNurse (أجر الممرضة: ${nursePrice.toStringAsFixed(0)} ج.م | سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م)',
+          'تم توزيع يوم (${ArabicDateFmt.date.format(normalizedDate)}) للعميل: ${client.name} على الممرضة: $cleanNurse (أجر الممرضة: ${nursePrice.toStringAsFixed(0)} ج.م | سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م)',
       actionType: 'service_days',
       metadata: {
         'clientId': client.id,
@@ -3948,7 +3949,7 @@ class AppProvider extends ChangeNotifier {
     await _logAction(
       title: '🔄 تسجيل يوم تبديل مشترك بين ممرضتين',
       description:
-          'يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) للعميل ${client.name}: تسليم ($cleanOut: $outgoingStartTime ← $outgoingEndTime = ${outgoingNursePrice.toStringAsFixed(0)} ج) • استلام ($cleanIn: $incomingStartTime ← $incomingEndTime = ${incomingNursePrice.toStringAsFixed(0)} ج)',
+          'يوم (${ArabicDateFmt.date.format(normalizedDate)}) للعميل ${client.name}: تسليم ($cleanOut: $outgoingStartTime ← $outgoingEndTime = ${outgoingNursePrice.toStringAsFixed(0)} ج) • استلام ($cleanIn: $incomingStartTime ← $incomingEndTime = ${incomingNursePrice.toStringAsFixed(0)} ج)',
       actionType: 'swap_caregiver',
       metadata: {
         'clientId': client.id,
@@ -4014,7 +4015,7 @@ class AppProvider extends ChangeNotifier {
     await storageService.saveDeletedIds(_deletedIds);
     await _logAction(
       title: 'تسجيل يوم إجازة / بدون خدمة',
-      description: 'تم تسجيل يوم (${DateFormat('yyyy/MM/dd').format(normalizedDate)}) بدون خدمة (0 ج.م) للعميل: ${client.name}',
+      description: 'تم تسجيل يوم (${ArabicDateFmt.date.format(normalizedDate)}) بدون خدمة (0 ج.م) للعميل: ${client.name}',
       actionType: 'service_days',
       metadata: {
         'clientId': client.id,
@@ -4148,7 +4149,7 @@ class AppProvider extends ChangeNotifier {
     final gpsStr = savedDay.hasGpsCheckIn ? ' [موقع جغرافي مثبت 📍]' : '';
     await _logAction(
       title: 'تسجيل يوم خدمة',
-      description: 'تم تسجيل يوم خدمة (${DateFormat('yyyy/MM/dd').format(date)}) للعميل: ${client.name} - التمريض: ${savedDay.nurseName} - ${savedDay.shiftTypeArabic}$timeStr$gpsStr',
+      description: 'تم تسجيل يوم خدمة (${ArabicDateFmt.date.format(date)}) للعميل: ${client.name} - التمريض: ${savedDay.nurseName} - ${savedDay.shiftTypeArabic}$timeStr$gpsStr',
       actionType: 'service_days',
       metadata: {
         'clientId': clientId,
@@ -4226,65 +4227,26 @@ class AppProvider extends ChangeNotifier {
           : (computedHours ?? old.hoursCount ?? 0.0);
       final exceeded12h = old.shiftType == 'hours12' && elapsedHours >= 12.0;
 
-      // تشغيل رادار تسريب الحالات فوراً عند إنهاء الخدمة (سواء بعد الـ 12 ساعة أو بصفة عامة) + إشعار قوي لطقم الإدارة
       final matchedClient = _clients.where((c) => c.id == old.clientId).firstOrNull;
-      final matchedCg = findCaregiverByName(old.nurseName);
-      double distMeters = 0.0;
-      double cLat = checkOutLatitude ?? old.checkInLatitude ?? 30.0444;
-      double cLon = checkOutLongitude ?? old.checkInLongitude ?? 31.2357;
-      if (old.checkInLatitude != null &&
-          old.checkInLongitude != null &&
-          checkOutLatitude != null &&
-          checkOutLongitude != null) {
-        cLat = old.checkInLatitude!;
-        cLon = old.checkInLongitude!;
-        distMeters = LeakageAlertModel.calculateDistanceMeters(
-          cLat,
-          cLon,
-          checkOutLatitude,
-          checkOutLongitude,
-        );
-      }
 
-      if (matchedClient == null || !matchedClient.isLeakageMonitoringDisabled) {
-        final alertId = 'chkout_leak_${old.id}_${nowDt.millisecondsSinceEpoch}';
-        final reasonMsg = exceeded12h
-            ? 'إنهاء خدمة بعد تجاوز 12 ساعة (${elapsedHours.toStringAsFixed(1)} س) — رادار التسريب نشط ومراقبة ما بعد الانصراف مفعّلة'
-            : 'إنهاء خدمة بتاريخ ${DateFormat('yyyy/MM/dd').format(nowDt)} الساعة $effectiveEndTime — تم تشغيل رادار تسريب الحالات ومراقبة الموقع تلقائياً';
-        final checkoutAlert = LeakageAlertModel(
-          id: alertId,
-          clientId: old.clientId,
-          clientName: old.clientName,
-          clientAddress: matchedClient?.address ?? '',
-          clientTerminatedAt: nowDt,
-          nurseId: matchedCg?.id ?? old.nurseName,
-          nurseName: old.nurseName,
-          nursePhone: matchedCg?.phone ?? '',
-          clientLatitude: cLat,
-          clientLongitude: cLon,
-          nurseLatitude: checkOutLatitude ?? cLat,
-          nurseLongitude: checkOutLongitude ?? cLon,
-          distanceMeters: distMeters,
-          detectedAt: nowDt,
-          suspicionLevel: exceeded12h ? 'critical' : 'high',
-          notes: reasonMsg,
-        );
-        _leakageAlerts.insert(0, checkoutAlert);
-        _knownLeakageAlertIds.add(alertId);
-        await storageService.saveLeakageAlerts(_leakageAlerts);
-      }
+      // القاعدة الموحدة الذكية: لا يُطلق رادار التسريب لحظة الانصراف مباشرة، بل يُجدول تلقائياً بعد ساعتين (+2 ساعة) من إثبات الانصراف!
+      final scheduledRadarAt = nowDt.add(const Duration(hours: 2));
+      final radarScheduleText = (matchedClient == null || !matchedClient.isLeakageMonitoringDisabled)
+          ? ' • 🛡️ رادار تسريب الحالات سيعمل أوتوماتيك بعد ساعتين (${ArabicDateFmt.time.format(scheduledRadarAt)})'
+          : '';
 
       await _logAction(
         title: exceeded12h
-            ? '🚨 رادار تسريب: إنهاء وردية بعد 12 ساعة'
-            : '🚨 رادار تسريب: إنهاء خدمة مقدم الخدمة',
-        description: 'الممرض: ${old.nurseName} أنهى الخدمة عند الحالة: ${old.clientName} (الساعة $effectiveEndTime${exceeded12h ? ' • بعد ${elapsedHours.toStringAsFixed(1)} ساعة' : ''})$gpsStr — رادار تسريب الحالات مفعّل الآن',
-        actionType: 'leakage_alert',
+            ? '🏁 إثبات انصراف (بعد 12 ساعة) — جدولة الرادار بعد ساعتين'
+            : '🏁 إثبات انصراف مقدم خدمة — جدولة الرادار بعد ساعتين',
+        description: 'الممرض: ${old.nurseName} أثبت انصرافه من حالة: ${old.clientName} (${ArabicDateFmt.dateTime.format(nowDt)}${exceeded12h ? ' • مدة ${elapsedHours.toStringAsFixed(1)} ساعة' : ''})$gpsStr$radarScheduleText',
+        actionType: 'nurse_checkout',
         metadata: {
           'clientId': old.clientId,
           'clientName': old.clientName,
           'nurseName': old.nurseName,
           'exceeded12h': exceeded12h,
+          'radarScheduledAt': scheduledRadarAt.toIso8601String(),
         },
       );
       await _persistAndSync();
@@ -4720,7 +4682,7 @@ class AppProvider extends ChangeNotifier {
 
     final targetClient = targetDay?.clientName ?? 'عميل';
     final targetNurse = targetDay?.nurseName ?? '';
-    final dateStr = targetDay != null ? DateFormat('yyyy/MM/dd').format(targetDay.date) : '';
+    final dateStr = targetDay != null ? ArabicDateFmt.date.format(targetDay.date) : '';
     if (!_deletedIds.contains(dayId)) {
       _deletedIds.add(dayId);
     }
@@ -5136,13 +5098,26 @@ class AppProvider extends ChangeNotifier {
 
   // --- Real-time Audible Notifications & Activity Logging ---
 
+  bool _isHighPriorityNurseEvent(AppNotificationModel notif) {
+    final t = notif.actionType.toLowerCase();
+    return t == 'nurse_login' ||
+        t == 'nurse_checkin' ||
+        t == 'shift_attendance' ||
+        notif.title.contains('دخول مقدم خدمة') ||
+        notif.title.contains('إثبات حضور');
+  }
+
   void _triggerRemoteNotificationAlert(AppNotificationModel notif) {
-    if (_soundAlertsEnabled) {
+    final isNursePriority = _isHighPriorityNurseEvent(notif);
+    // إشعارات دخول وحضور مقدمي الخدمة تخص طقم الإدارة فقط (وهدان / زيزو / شيماء)
+    if (isNursePriority && isNurse) return;
+
+    if (_soundAlertsEnabled || isNursePriority) {
       SoundService.showOsNotification(
-        title: '🔔 ${notif.title}',
+        title: isNursePriority ? '📣 ${notif.title}' : '🔔 ${notif.title}',
         body: notif.description,
         tag: 'eg-notif-${notif.id}',
-        soundType: 'general',
+        soundType: isNursePriority ? 'nurse_checkin_loud' : 'general',
       );
       SoundService.setAppBadge(_unreadNotificationCount + _unreadChatCount);
     }
@@ -5153,14 +5128,14 @@ class AppProvider extends ChangeNotifier {
       messenger.showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF0A2540),
-          elevation: 10,
+          backgroundColor: isNursePriority ? const Color(0xFF065F46) : const Color(0xFF0A2540),
+          elevation: 12,
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFF00D09C), width: 1.5),
+            side: BorderSide(color: isNursePriority ? const Color(0xFFFBBF24) : const Color(0xFF00D09C), width: isNursePriority ? 2.2 : 1.5),
           ),
-          duration: const Duration(seconds: 6),
+          duration: Duration(seconds: isNursePriority ? 10 : 6),
           content: Directionality(
             textDirection: TextDirection.rtl,
             child: Row(
@@ -5968,12 +5943,16 @@ class AppProvider extends ChangeNotifier {
                    notif.userName.trim() != _currentUser!.displayName.trim() &&
                    notif.userName.trim() != _currentUser!.username.trim());
 
-              final isRecent = now.difference(notif.timestamp).inSeconds.abs() <= 60;
+              final isPriorityNurse = _isHighPriorityNurseEvent(notif);
+              final maxAgeSec = isPriorityNurse ? 180 : 60;
+              final isRecent = now.difference(notif.timestamp).inSeconds.abs() <= maxAgeSec;
 
               if (isFromOtherUser && isRecent) {
                 hasFreshRemoteEvent = true;
                 _unreadNotificationCount++;
-                freshestNotification ??= notif;
+                if (freshestNotification == null || (isPriorityNurse && !_isHighPriorityNurseEvent(freshestNotification))) {
+                  freshestNotification = notif;
+                }
               }
             }
           }
@@ -6843,7 +6822,7 @@ class AppProvider extends ChangeNotifier {
 
     // 2. تحديث الورديات المسجلة من تاريخ التبديل فصاعداً (الممرض + أجر الممرض + التوقيت) وتحديث سعر العميل من تاريخه المحدد
     int modifiedDaysCount = 0;
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final bool oldWasUnassigned = cleanOldNurse == 'غير محدد' || cleanOldNurse == 'متغير';
     final bool shouldSplitToday = splitHandoverDay && !oldWasUnassigned && !isNurseNameMatch(cleanOldNurse, cleanNewNurse);
 
@@ -7066,7 +7045,7 @@ class AppProvider extends ChangeNotifier {
     final startNorm = DateTime(startDate.year, startDate.month, startDate.day);
     final endNorm = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
 
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
     final title = customTitle ??
         (periodType == 'weekly'
             ? 'كشف التقفيل الأسبوعي لمقدمي الخدمة والعملاء (المنتهي بالخميس ${dateFormat.format(endDate)})'
@@ -7272,7 +7251,7 @@ class AppProvider extends ChangeNotifier {
     final safeAdvance = advanceDeducted.clamp(0.0, grossAmount);
     final netCashOut = (grossAmount - safeAdvance).clamp(0.0, double.infinity);
 
-    final fmt = DateFormat('yyyy/MM/dd');
+    final fmt = ArabicDateFmt.date;
     final parts = <String>[];
     if (periodFrom != null && periodTo != null) {
       parts.add('الفترة: ${fmt.format(periodFrom)} ← ${fmt.format(periodTo)}');
@@ -10237,6 +10216,18 @@ class AppProvider extends ChangeNotifier {
         actionType: 'swap_caregiver',
         metadata: {'clientId': clientId, 'clientName': client.name, 'oldNurse': other.nurseName, 'newNurse': cg.name},
       );
+      await _logAction(
+        title: hasValidCheckIn ? '📍 إثبات حضور مقدم خدمة (يوم تبديل)' : '✅ إثبات حضور مقدم خدمة (يوم تبديل)',
+        description: 'قام مقدم الخدمة (${cg.name}) بإثبات حضوره واستلام حالة (${client.name}) يوم ${ArabicDateFmt.dateTime.format(checkInAt ?? DateTime.now())}${hasValidCheckIn ? " [GPS مثبت 📍]" : ""}',
+        actionType: 'nurse_checkin',
+        metadata: {
+          'caregiverId': cg.id,
+          'caregiverName': cg.name,
+          'clientId': clientId,
+          'clientName': client.name,
+          'hasGps': hasValidCheckIn,
+        },
+      );
       _invalidateDerivedCaches();
       await _persistAndSync();
       return;
@@ -10256,8 +10247,22 @@ class AppProvider extends ChangeNotifier {
       checkInLatitude: hasValidCheckIn ? checkInLatitude : null,
       checkInLongitude: hasValidCheckIn ? checkInLongitude : null,
       checkInAccuracy: hasValidCheckIn ? checkInAccuracy : null,
-      checkInAt: hasValidCheckIn ? checkInAt : null,
+      checkInAt: checkInAt ?? DateTime.now(),
     );
+
+    await _logAction(
+      title: hasValidCheckIn ? '📍 إثبات حضور مقدم خدمة عند الحالة' : '✅ إثبات حضور مقدم خدمة عند الحالة',
+      description: 'قام مقدم الخدمة (${cg.name}) بإثبات حضوره عند حالة (${client.name}) يوم ${ArabicDateFmt.dateTime.format(checkInAt ?? DateTime.now())}${hasValidCheckIn ? " [موقع GPS مثبت 📍]" : " [بدون GPS]"}',
+      actionType: 'nurse_checkin',
+      metadata: {
+        'caregiverId': cg.id,
+        'caregiverName': cg.name,
+        'clientId': clientId,
+        'clientName': client.name,
+        'hasGps': hasValidCheckIn,
+      },
+    );
+    await _persistAndSync();
   }
 
   // =========================================================================
@@ -10493,6 +10498,81 @@ class AppProvider extends ChangeNotifier {
 
       _duesRequests[i] = req.copyWith(radarActivated: true);
       activatedCount++;
+    }
+
+    // القاعدة الثانية: فحص وتفعيل رادار تسريب الحالات أوتوماتيك بعد مرور ساعتين (+2 ساعة) من إثبات الانصراف!
+    final deletedSet = _deletedIds.toSet();
+    for (final shift in _serviceDays) {
+      if (shift.checkOutAt == null || shift.shiftType == 'day_off') continue;
+      final outAt = shift.checkOutAt!;
+      final minsSinceOut = now.difference(outAt).inMinutes;
+      // يعمل فقط بعد مرور ساعتين (120 دقيقة) وحتى 48 ساعة من الانصراف (حتى لا تعود ورديات قديمة)
+      if (minsSinceOut < 120 || minsSinceOut > 2880) continue;
+
+      final alertId = 'chkout_radar_${shift.id}';
+      if (deletedSet.contains(alertId) || _leakageAlerts.any((a) => a.id == alertId)) continue;
+
+      final matchedClient = _clients.where((c) => c.id == shift.clientId).firstOrNull;
+      if (matchedClient != null && matchedClient.isLeakageMonitoringDisabled) continue;
+
+      // منع التكرار لو رادار صرف المستحقات اشتغل لنفس الممرضة ونفس الحالة في آخر 4 ساعات
+      final hasRecentSameAlert = _leakageAlerts.any((a) =>
+          !a.isDismissed &&
+          a.clientId == shift.clientId &&
+          isNurseNameMatch(a.nurseName, shift.nurseName) &&
+          now.difference(a.detectedAt).inHours.abs() < 4);
+      if (hasRecentSameAlert) continue;
+
+      final matchedCg = findCaregiverByName(shift.nurseName);
+      double cLat = shift.checkInLatitude ?? shift.checkOutLatitude ?? 30.0444;
+      double cLon = shift.checkInLongitude ?? shift.checkOutLongitude ?? 31.2357;
+      if ((cLat == 30.0444 && cLon == 31.2357) && matchedClient != null) {
+        final clientShifts = _serviceDays
+            .where((d) => d.clientId == matchedClient.id && d.checkInLatitude != null && d.checkInLatitude != 0.0)
+            .toList();
+        if (clientShifts.isNotEmpty) {
+          cLat = clientShifts.last.checkInLatitude!;
+          cLon = clientShifts.last.checkInLongitude!;
+        }
+      }
+      final double nLat = (matchedCg != null && matchedCg.hasLocation)
+          ? matchedCg.lastLatitude!
+          : (shift.checkOutLatitude ?? cLat);
+      final double nLon = (matchedCg != null && matchedCg.hasLocation)
+          ? matchedCg.lastLongitude!
+          : (shift.checkOutLongitude ?? cLon);
+      final double dist = LeakageAlertModel.calculateDistanceMeters(cLat, cLon, nLat, nLon);
+
+      final alert = LeakageAlertModel(
+        id: alertId,
+        clientId: shift.clientId,
+        clientName: shift.clientName,
+        clientAddress: matchedClient?.address ?? '',
+        clientTerminatedAt: outAt,
+        nurseId: matchedCg?.id ?? shift.nurseName,
+        nurseName: shift.nurseName,
+        nursePhone: matchedCg?.phone ?? '',
+        clientLatitude: cLat,
+        clientLongitude: cLon,
+        nurseLatitude: nLat,
+        nurseLongitude: nLon,
+        distanceMeters: dist,
+        detectedAt: now,
+        suspicionLevel: dist <= 300 ? 'critical' : (dist <= 600 ? 'high' : 'medium'),
+        notes: '🛡️ رادار ما بعد الانصراف (بعد مرور ساعتين من انصراف ${ArabicDateFmt.dateTime.format(outAt)}): تفعيل المراقبة التلقائية للتأكد من مغادرة (${shift.nurseName}) لمقر حالة (${shift.clientName})',
+      );
+      _leakageAlerts.insert(0, alert);
+      _knownLeakageAlertIds.add(alertId);
+      activatedCount++;
+
+      if (!isNurse) {
+        SoundService.showOsNotification(
+          title: '🚨 تفعيل رادار تسريب الحالات (بعد ساعتين من الانصراف)',
+          body: 'مقدم الخدمة: ${shift.nurseName} • الحالة: ${shift.clientName} — رادار GPS نشط الآن للتأكد من مغادرته الحالة',
+          tag: 'eg-radar-$alertId',
+          soundType: 'leakage_alarm',
+        );
+      }
     }
 
     if (activatedCount > 0) {

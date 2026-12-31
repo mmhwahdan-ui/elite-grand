@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../data/app_guide_data.dart';
+import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
+import '../services/whatsapp_service.dart';
 import 'guide_visual_screens.dart';
+import 'searchable_entity_picker.dart';
 
 /// 📖 دليل الاستخدام المصوّر بالعامية المصرية — شامل كل حاجة في البرنامج وطرق التعديل والتغيير
 /// - صور تفاعلية مطابقة لشاشات البرنامج مع تعليم الزر المطلوب بإطار أحمر ساطع ورقم الخطوة
@@ -194,6 +197,18 @@ class _SmartUserGuideDialogState extends State<SmartUserGuideDialog> {
                         if (!isNurseOnly) ...[
                           const SizedBox(width: 8),
                           ElevatedButton.icon(
+                            onPressed: () => _showSendCaregiverGuideDialog(context, provider),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0F766E),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            icon: const Icon(Icons.send_to_mobile_rounded, size: 16),
+                            label: const Text('📲 إرسال دليل لمقدم خدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                          ),
+                          const SizedBox(width: 6),
+                          ElevatedButton.icon(
                             onPressed: () async {
                               final msg = AppGuideData.buildWhatsAppGuideSummary();
                               await Clipboard.setData(ClipboardData(text: msg));
@@ -213,7 +228,7 @@ class _SmartUserGuideDialogState extends State<SmartUserGuideDialog> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             icon: const Icon(Icons.copy_rounded, size: 15),
-                            label: const Text('نسخ ملخص واتساب', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                            label: const Text('نسخ ملخص الإدارة', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
                           ),
                         ],
                       ],
@@ -593,6 +608,231 @@ class _SmartUserGuideDialogState extends State<SmartUserGuideDialog> {
         _selectedTopicIndex = 0;
         _activeStepIndex = 0;
       }),
+    );
+  }
+
+  void _showSendCaregiverGuideDialog(BuildContext context, AppProvider provider) {
+    final searchCtrl = TextEditingController();
+    final msgCtrl = TextEditingController(
+      text: AppGuideData.buildCaregiverWhatsAppGuide(),
+    );
+    CaregiverModel? selectedCg;
+    bool includeCredentials = true;
+
+    void refreshMessage() {
+      if (selectedCg == null) {
+        msgCtrl.text = AppGuideData.buildCaregiverWhatsAppGuide();
+        return;
+      }
+      final cg = selectedCg!;
+      String? username;
+      String? password;
+      if (includeCredentials) {
+        final linkedUser = provider.users.where((u) =>
+            u.caregiverId == cg.id ||
+            u.username.trim().toLowerCase() == cg.code.trim().toLowerCase() ||
+            (cg.phone.trim().isNotEmpty && u.username.trim() == cg.phone.trim())).firstOrNull;
+        username = linkedUser?.username ?? (cg.phone.trim().isNotEmpty ? cg.phone.trim() : cg.code);
+        password = linkedUser?.password;
+      }
+      msgCtrl.text = AppGuideData.buildCaregiverWhatsAppGuide(
+        caregiverName: cg.name,
+        username: username,
+        password: password,
+      );
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (c, setDlgState) {
+          final q = searchCtrl.text.trim();
+          final matches = provider.caregivers.where((cg) {
+            if (cg.isBlocked) return false;
+            if (q.isEmpty) return true;
+            return matchesCaregiverQuery(
+              query: q,
+              nurseName: cg.name,
+              caregiver: cg,
+              activeClientName: provider.getCaregiverCurrentCase(cg.name),
+            );
+          }).take(30).toList();
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              title: const Row(
+                children: [
+                  Icon(Icons.send_to_mobile_rounded, color: Color(0xFF0F766E), size: 24),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '📲 إرسال دليل الاستخدام لمقدم الخدمة (واتساب)',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 620,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: searchCtrl,
+                        onChanged: (_) => setDlgState(() {}),
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.bold),
+                        decoration: InputDecoration(
+                          labelText: 'ابحث عن مقدم الخدمة (الاسم / التليفون / الرقم القومي / الكود)',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: searchCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () => setDlgState(() => searchCtrl.clear()),
+                                )
+                              : null,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 160),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            ListTile(
+                              dense: true,
+                              selected: selectedCg == null,
+                              selectedTileColor: const Color(0xFFE0F2FE),
+                              leading: const Icon(Icons.groups_rounded, color: Color(0xFF0284C7)),
+                              title: const Text(
+                                'رسالة عامة (اختيار الشخص مباشرة من واتساب)',
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900),
+                              ),
+                              onTap: () => setDlgState(() {
+                                selectedCg = null;
+                                refreshMessage();
+                              }),
+                            ),
+                            const Divider(height: 1),
+                            ...matches.map((cg) {
+                              final isSel = selectedCg?.id == cg.id;
+                              final activeCase = provider.getCaregiverCurrentCase(cg.name);
+                              return ListTile(
+                                dense: true,
+                                selected: isSel,
+                                selectedTileColor: const Color(0xFFCCFBF1),
+                                leading: Icon(
+                                  isSel ? Icons.check_circle_rounded : Icons.person_rounded,
+                                  color: isSel ? const Color(0xFF0F766E) : Colors.blueGrey,
+                                ),
+                                title: Text(
+                                  cg.name,
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900),
+                                ),
+                                subtitle: Text(
+                                  '${cg.phone.isNotEmpty ? "📱 ${cg.phone}" : "بدون رقم"} • كود: ${cg.code}${activeCase != null ? " • 👤 $activeCase" : ""}',
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
+                                ),
+                                onTap: () => setDlgState(() {
+                                  selectedCg = cg;
+                                  refreshMessage();
+                                }),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      if (selectedCg != null) ...[
+                        const SizedBox(height: 6),
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: includeCredentials,
+                          activeColor: const Color(0xFF0F766E),
+                          title: const Text(
+                            'إرفاق بيانات الدخول (اسم المستخدم وكلمة المرور) في رسالة الواتساب',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
+                          ),
+                          onChanged: (v) => setDlgState(() {
+                            includeCredentials = v ?? true;
+                            refreshMessage();
+                          }),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      const Text(
+                        'معاينة رسالة الدليل (يمكنك التعديل عليها قبل الإرسال):',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: msgCtrl,
+                        maxLines: 9,
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, height: 1.45),
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: msgCtrl.text));
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('✅ تم نسخ رسالة دليل مقدم الخدمة — جاهزة للصق في واتساب', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                          backgroundColor: Color(0xFF0F766E),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('نسخ الرسالة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    WhatsAppService.sendDirectMessage(
+                      context: context,
+                      phone: selectedCg?.phone,
+                      message: msgCtrl.text,
+                    );
+                    Navigator.pop(ctx);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.chat_rounded, size: 18),
+                  label: Text(
+                    selectedCg != null ? '📲 إرسال لـ ${selectedCg!.name.split(' ').first} عبر واتساب' : '📲 فتح واتساب للإرسال',
+                    style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

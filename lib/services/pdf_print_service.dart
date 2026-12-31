@@ -4,11 +4,12 @@ import '../models/client_model.dart';
 import '../models/settlement_report_model.dart';
 import '../providers/app_provider.dart';
 import 'export_stub.dart' if (dart.library.js_interop) 'export_web.dart';
+import '../utils/arabic_date_format.dart';
 
 /// خدمة توليد وطباعة وحفظ تقارير PDF العربية (نسخة الطوارئ الشاملة، سجل الكوادر، التقارير المالية، وكشوفات الحسابات)
 class PdfPrintService {
-  static final DateFormat _dateFmt = DateFormat('yyyy/MM/dd');
-  static final DateFormat _dateTimeFmt = DateFormat('yyyy/MM/dd - hh:mm a');
+  static const ArabicDateFmt _dateFmt = ArabicDateFmt.date;
+  static const ArabicDateFmt _dateTimeFmt = ArabicDateFmt.dateTime;
   static final NumberFormat _moneyFmt = NumberFormat('#,##0');
 
   static String _esc(String? input) {

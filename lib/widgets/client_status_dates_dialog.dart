@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 class ClientStatusDatesDialog extends StatefulWidget {
   final ClientModel client;
@@ -41,7 +42,7 @@ class _ClientStatusDatesDialogState extends State<ClientStatusDatesDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final isStoppedOrCompleted = _status == 'stopped_by_accountant' || _status == 'completed';
 
     final effectiveEndForPreview = isStoppedOrCompleted ? _endDate : null;

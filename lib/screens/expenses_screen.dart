@@ -6,6 +6,7 @@ import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/draggable_floating_button.dart';
+import '../utils/arabic_date_format.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -20,7 +21,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     List<ExpenseModel> filtered = provider.expenses;
     if (_selectedCategory != 'all') {
@@ -181,7 +182,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
-  Widget _buildExpenseCard(BuildContext context, AppProvider provider, ExpenseModel expense, DateFormat dateFormat) {
+  Widget _buildExpenseCard(BuildContext context, AppProvider provider, ExpenseModel expense, ArabicDateFmt dateFormat) {
     String? clientName;
     if (expense.relatedClientId != null) {
       final matches = provider.clients.where((c) => c.id == expense.relatedClientId);

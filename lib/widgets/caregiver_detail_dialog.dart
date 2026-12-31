@@ -14,6 +14,7 @@ import '../services/location_service.dart';
 import '../services/pdf_print_service.dart';
 import '../services/whatsapp_service.dart';
 import '../screens/nurse_portal_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class CaregiverDetailDialog extends StatelessWidget {
   final CaregiverModel caregiver;
@@ -28,7 +29,7 @@ class CaregiverDetailDialog extends StatelessWidget {
     final isZezo = provider.currentUser?.username == 'zezo';
     final currentCase = provider.getCaregiverCurrentCase(caregiver.name);
     final pastClients = provider.getCaregiverPastClients(caregiver.name);
-    final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
+    final dateFormat = ArabicDateFmt.date;
 
     final isMobile = MediaQuery.of(context).size.width < 600;
 
@@ -273,7 +274,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                                     style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF14532D)),
                                   ),
                                   Text(
-                                    'إحداثيات فعلية • دقة الموقع: ±' + (caregiver.lastLocationAccuracy?.toStringAsFixed(0) ?? '10') + 'م • التوقيت: ' + (caregiver.lastLocationUpdate != null ? DateFormat('yyyy/MM/dd hh:mm a').format(caregiver.lastLocationUpdate!) : ''),
+                                    'إحداثيات فعلية • دقة الموقع: ±' + (caregiver.lastLocationAccuracy?.toStringAsFixed(0) ?? '10') + 'م • التوقيت: ' + (caregiver.lastLocationUpdate != null ? ArabicDateFmt.dateTime.format(caregiver.lastLocationUpdate!) : ''),
                                     style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.green.shade800, fontWeight: FontWeight.bold),
                                   ),
                                 ],
@@ -616,7 +617,7 @@ class CaregiverDetailDialog extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  'تاريخ آخر إرسال SMS: ${DateFormat('yyyy/MM/dd - hh:mm a').format(caregiver.lastSmsSentAt!)}',
+                                  'تاريخ آخر إرسال SMS: ${ArabicDateFmt.dateTime.format(caregiver.lastSmsSentAt!)}',
                                   style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                 ),
                               ),

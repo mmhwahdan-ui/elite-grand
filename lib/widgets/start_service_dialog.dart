@@ -5,6 +5,7 @@ import '../models/caregiver_model.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class StartServiceDialog extends StatefulWidget {
   final ClientModel client;
@@ -116,7 +117,7 @@ class _StartServiceDialogState extends State<StartServiceDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     final daysCount = _selectedDaysCount;
     final totalClientCost = daysCount * widget.client.dailyPrice;

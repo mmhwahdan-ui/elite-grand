@@ -28,6 +28,7 @@ import 'team_chat_screen.dart';
 import 'caregivers_screen.dart';
 import 'partner_settlement_screen.dart';
 import 'weekly_monthly_settlement_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class DashboardScreen extends StatefulWidget {
   final void Function(int tabIndex)? onNavigateTab;
@@ -788,7 +789,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // TAB 0: All Transactions (Live Search, Filter, Running Balance, Edit/Delete)
   // -------------------------------------------------------------------------
   Widget _buildTransactionsTab(BuildContext context, AppProvider provider, bool isMobile, bool canEdit) {
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final double openingBase = _txChannelFilter == 'bank'
         ? provider.bankOpeningBalance
         : _txChannelFilter == 'wallet'
@@ -1535,7 +1536,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               return DataRow(
                 color: isToday ? WidgetStateProperty.all(const Color(0xFFECFDF5)) : null,
                 cells: [
-                  DataCell(Text('${DateFormat('MM/dd').format(d)}${isToday ? " (اليوم)" : ""}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
+                  DataCell(Text('${ArabicDateFmt.shortDate.format(d)}${isToday ? " (اليوم)" : ""}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
                   DataCell(Text(_fmtMoney(r['in'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF059669)))),
                   DataCell(Text(_fmtMoney(r['nursePay'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
                   DataCell(Text(_fmtMoney(r['nurseAdv'] as double), style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold))),
@@ -1705,7 +1706,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     DateTime todayNorm,
     bool isCurrentlyDayOff,
   ) {
-    final todayStr = DateFormat('yyyy/MM/dd').format(todayNorm);
+    final todayStr = ArabicDateFmt.date.format(todayNorm);
     showDialog(
       context: context,
       builder: (ctx) => Directionality(

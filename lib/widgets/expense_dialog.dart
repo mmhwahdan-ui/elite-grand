@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class ExpenseDialog extends StatefulWidget {
   final ClientModel? relatedClient;
@@ -45,7 +46,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     return Directionality(
       textDirection: TextDirection.rtl,

@@ -6,6 +6,7 @@ import '../services/sms_launcher_stub.dart'
 import '../models/case_offer_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class FinalizeCaseDialog extends StatefulWidget {
   final CaseOfferModel offer;
@@ -371,7 +372,7 @@ class _FinalizeCaseDialogState extends State<FinalizeCaseDialog> {
                           leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
                           title: const Text('تاريخ بدء واستلام الخدمة:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                           subtitle: Text(
-                            DateFormat('yyyy/MM/dd').format(_startDate),
+                            ArabicDateFmt.date.format(_startDate),
                             style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary, fontWeight: FontWeight.bold)),

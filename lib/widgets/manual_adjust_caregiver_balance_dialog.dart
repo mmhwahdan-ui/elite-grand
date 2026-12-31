@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/caregiver_model.dart';
 import '../models/nurse_transaction_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 class ManualAdjustCaregiverBalanceDialog extends StatefulWidget {
   final String nurseName;
@@ -114,7 +115,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
     final double calculatedOpeningFromTarget = targetNet + actualTxTotal - shiftsUpToCutoffEarned;
     final double previewRemainingToday = calculatedOpeningFromTarget + shiftsUpToTodayEarned - actualTxTotal;
 
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final isTodaySelected = _settlementDate.year == todayNorm.year &&
         _settlementDate.month == todayNorm.month &&
         _settlementDate.day == todayNorm.day;
@@ -355,13 +356,13 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                           spacing: 6,
                           children: [
                             ChoiceChip(
-                              label: Text('حتى اليوم (${DateFormat('MM/dd').format(todayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                              label: Text('حتى اليوم (${ArabicDateFmt.shortDate.format(todayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                               selected: isTodaySelected,
                               selectedColor: const Color(0xFFCCFBF1),
                               onSelected: (_) => setState(() => _settlementDate = todayNorm),
                             ),
                             ChoiceChip(
-                              label: Text('حتى أمس (${DateFormat('MM/dd').format(yesterdayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
+                              label: Text('حتى أمس (${ArabicDateFmt.shortDate.format(yesterdayNorm)})', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
                               selected: isYesterdaySelected,
                               selectedColor: const Color(0xFFCCFBF1),
                               onSelected: (_) => setState(() => _settlementDate = yesterdayNorm),
@@ -635,7 +636,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.calendar_today, color: Colors.teal),
-                    title: Text('تاريخ الحركة: ${DateFormat('yyyy/MM/dd').format(pickedDate)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    title: Text('تاريخ الحركة: ${ArabicDateFmt.date.format(pickedDate)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
                     trailing: TextButton(
                       onPressed: () async {
                         final p = await showDatePicker(
@@ -718,7 +719,7 @@ class _ManualAdjustCaregiverBalanceDialogState extends State<ManualAdjustCaregiv
     setState(() => _isLoading = true);
 
     try {
-      final dateStr = DateFormat('yyyy/MM/dd').format(_settlementDate);
+      final dateStr = ArabicDateFmt.date.format(_settlementDate);
       final reasonText = _notesCtrl.text.trim().isNotEmpty
           ? '${_notesCtrl.text.trim()}${_mode == 'target' ? " (تسوية حتى $dateStr)" : ""}'
           : 'تسوية يدوية للرصيد حتى $dateStr';

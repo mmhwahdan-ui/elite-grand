@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../screens/partner_settlement_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 /// شباك تفصيلي للربح القابل للتوزيع (قبل وبعد كل خصم — مطابق 100% لشيت الإكسيل B42:B49)
 class DistributableProfitDialog extends StatelessWidget {
@@ -85,7 +86,7 @@ class DistributableProfitDialog extends StatelessWidget {
                             style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
                           ),
                           Text(
-                            'مطابق 100% لمعادلة شيت الإكسيل (توزيع الأرباح B42:B49) • حتى اليوم ${DateFormat('yyyy/MM/dd').format(now)}',
+                            'مطابق 100% لمعادلة شيت الإكسيل (توزيع الأرباح B42:B49) • حتى اليوم ${ArabicDateFmt.date.format(now)}',
                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white70),
                           ),
                         ],

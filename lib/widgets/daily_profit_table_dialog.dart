@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import 'client_matrix_ledger_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 /// جدول تفصيل الربح اليومي:
 /// يعرض جميع الورديات الفعلية في اليوم المحدد على شكل جدول منظم
@@ -141,7 +142,7 @@ class _DailyProfitTableDialogState extends State<DailyProfitTableDialog> {
                                 const Icon(Icons.calendar_today_rounded, size: 15, color: Color(0xFF0A2540)),
                                 const SizedBox(width: 6),
                                 Text(
-                                  DateFormat('yyyy/MM/dd').format(_selectedDate),
+                                  ArabicDateFmt.date.format(_selectedDate),
                                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w800),
                                 ),
                               ],

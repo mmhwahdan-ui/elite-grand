@@ -16,6 +16,7 @@ import 'daily_reconciliation_dialog.dart';
 import 'expense_dialog.dart';
 import 'font_size_dialog.dart';
 import 'payment_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 /// نافذة الوصول السريع + مركز الطباعة وحفظ PDF الطوارئ + إرسال التقارير وكشوفات التمريض واتساب
 class QuickAccessHubDialog extends StatefulWidget {
@@ -415,7 +416,7 @@ class _QuickAccessHubDialogState extends State<QuickAccessHubDialog> with Single
 
   Widget _buildPdfPrintTab(BuildContext context, AppProvider provider) {
     final range = _currentWeekRange();
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(14),

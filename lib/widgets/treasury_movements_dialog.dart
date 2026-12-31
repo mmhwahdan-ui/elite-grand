@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import 'daily_reconciliation_dialog.dart';
 import 'expense_dialog.dart';
 import 'payment_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class _TreasuryEntry {
   final String id;
@@ -101,7 +102,7 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
     final provider = context.watch<AppProvider>();
     final mq = MediaQuery.of(context);
     final isMobile = mq.size.width < 600;
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final canEdit = provider.canEditAnyData || provider.isAccountant || provider.isManager;
 
     // 1. Determine opening balance for the chosen channel scope
@@ -628,7 +629,7 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
     required BuildContext context,
     required AppProvider provider,
     required _TreasuryEntry item,
-    required DateFormat dateFmt,
+    required ArabicDateFmt dateFmt,
     required bool canEdit,
   }) {
     final accent = item.isIncome ? const Color(0xFF059669) : const Color(0xFFDC2626);
@@ -862,7 +863,7 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
                         prefixIcon: Icon(Icons.calendar_today_rounded),
                       ),
                       child: Text(
-                        DateFormat('yyyy/MM/dd').format(selectedDate),
+                        ArabicDateFmt.date.format(selectedDate),
                         style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -1066,7 +1067,7 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
                         prefixIcon: Icon(Icons.calendar_today_rounded),
                       ),
                       child: Text(
-                        DateFormat('yyyy/MM/dd').format(selectedDate),
+                        ArabicDateFmt.date.format(selectedDate),
                         style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -1253,7 +1254,7 @@ class _TreasuryMovementsDialogState extends State<TreasuryMovementsDialog> {
     final actualCtrl = TextEditingController(
       text: provider.totalTreasuryBalance.toStringAsFixed(0),
     );
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(

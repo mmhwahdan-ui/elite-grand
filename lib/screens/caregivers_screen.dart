@@ -18,6 +18,7 @@ import '../services/export_service.dart';
 import '../services/sms_service.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'nurse_portal_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class CaregiversScreen extends StatefulWidget {
   const CaregiversScreen({super.key});
@@ -1669,7 +1670,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: Text(
-                                              'آخر دخول للنظام: ${caregiver.lastLoginAt != null ? DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(caregiver.lastLoginAt!) : "مسجل"} ${caregiver.hasLoginLocation ? "(بالموقع الجغرافي 📍)" : "(بدون إذن GPS ⚠️)"}',
+                                              'آخر دخول للنظام: ${caregiver.lastLoginAt != null ? ArabicDateFmt.dateTime.format(caregiver.lastLoginAt!) : "مسجل"} ${caregiver.hasLoginLocation ? "(بالموقع الجغرافي 📍)" : "(بدون إذن GPS ⚠️)"}',
                                               style: TextStyle(
                                                 fontFamily: 'Cairo',
                                                 fontSize: 10,
@@ -2530,7 +2531,7 @@ class _CaregiversScreenState extends State<CaregiversScreen> {
   }
 
   void _showCaregiverLocationDialog(BuildContext context, CaregiverModel rawCaregiver) {
-    final dateFormat = DateFormat('yyyy/MM/dd - hh:mm a', 'ar');
+    final dateFormat = ArabicDateFmt.dateTime;
     final provider = context.read<AppProvider>();
     final caregiver = provider.getEffectiveCaregiver(rawCaregiver);
 

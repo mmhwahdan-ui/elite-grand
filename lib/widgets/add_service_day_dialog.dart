@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class AddServiceDayDialog extends StatefulWidget {
   final ClientModel client;
@@ -107,7 +108,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
+    final dateFormat = ArabicDateFmt.date;
     final provider = context.watch<AppProvider>();
     final allNurses = provider.allNurseNames;
     final matchedCaregiver = provider.findCaregiverByName(_nurseNameController.text.trim());
@@ -1133,7 +1134,7 @@ class _AddServiceDayDialogState extends State<AddServiceDayDialog> {
                   ],
                 ),
                 content: Text(
-                  'الممرض ($nurseName) مسجل له بالفعل وردية عمل بتاريخ (${DateFormat('yyyy/MM/dd').format(tDate)}) مع عميل آخر (${conflictDay.clientName}).\n\nهل أنت متأكد من رغبتك في تسجيل هذه الوردية للممرض مع الحالة الحالية أيضاً؟',
+                  'الممرض ($nurseName) مسجل له بالفعل وردية عمل بتاريخ (${ArabicDateFmt.date.format(tDate)}) مع عميل آخر (${conflictDay.clientName}).\n\nهل أنت متأكد من رغبتك في تسجيل هذه الوردية للممرض مع الحالة الحالية أيضاً؟',
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.5, fontWeight: FontWeight.bold),
                 ),
                 actions: [

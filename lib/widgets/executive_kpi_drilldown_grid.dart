@@ -8,6 +8,7 @@ import 'treasury_movements_dialog.dart';
 import '../services/pdf_print_service.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 /// لوحة الـ 7 مؤشرات التفاعلية في التقارير وصافي الأرباح (كل مؤشر يفتح تفاصيله الفورية بالضغط)
 class ExecutiveKpiDrilldownGrid extends StatelessWidget {
@@ -417,7 +418,7 @@ class ExecutiveKpiDrilldownGrid extends StatelessWidget {
     final totalRev = shifts.fold(0.0, (s, d) => s + d.clientPrice);
     final totalNurse = shifts.fold(0.0, (s, d) => s + d.nursePrice);
     final totalProfit = shifts.fold(0.0, (s, d) => s + d.companyDayProfit);
-    final todayStr = DateFormat('yyyy/MM/dd').format(DateTime.now());
+    final todayStr = ArabicDateFmt.date.format(DateTime.now());
 
     _openDetailDialog(
       context: context,
@@ -892,7 +893,7 @@ class ExecutiveKpiDrilldownGrid extends StatelessWidget {
   // 6. حسابات الشركاء -> سلف وقروض كل شريك
   // ==============================================================
   void _showPartnerAccountsDialog(BuildContext context, AppProvider provider) {
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     _openDetailDialog(
       context: context,
       title: 'حسابات وسلف الشركاء (${_fmtMoney(provider.totalActivePartnerLoans)})',

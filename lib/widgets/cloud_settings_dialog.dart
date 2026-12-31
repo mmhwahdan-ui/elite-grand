@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class CloudSettingsDialog extends StatefulWidget {
   const CloudSettingsDialog({super.key});
@@ -38,7 +39,7 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd hh:mm a');
+    final dateFormat = ArabicDateFmt.dateTime;
 
     return Directionality(
       textDirection: TextDirection.rtl,

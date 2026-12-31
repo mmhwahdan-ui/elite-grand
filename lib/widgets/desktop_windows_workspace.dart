@@ -36,6 +36,7 @@ import 'financial_control_panel_dialog.dart';
 import 'dues_requests_dialog.dart';
 import 'smart_user_guide_dialog.dart';
 import 'searchable_entity_picker.dart';
+import '../utils/arabic_date_format.dart';
 
 /// وحدة تحكم تتيح للشريط الجانبي في HomeScreen فتح أي قسم كشباك يملأ الشاشة بالكامل
 class DesktopWindowsController extends ChangeNotifier {
@@ -723,28 +724,32 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: 54,
+              height: 54,
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: accent, size: 26),
+              child: Icon(icon, color: accent, size: 29),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.grey.shade800)),
                   const SizedBox(height: 2),
-                  Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 19, fontWeight: FontWeight.w900, color: accent)),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(value, maxLines: 1, style: TextStyle(fontFamily: 'Cairo', fontSize: 23, fontWeight: FontWeight.w900, color: accent)),
+                  ),
+                  Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
                 ],
               ),
             ),
-            Icon(Icons.open_in_full_rounded, size: 16, color: accent.withValues(alpha: 0.65)),
+            Icon(Icons.open_in_full_rounded, size: 18, color: accent.withValues(alpha: 0.65)),
           ],
         ),
       ),
@@ -756,23 +761,23 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 220,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        width: 255,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.28)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 9),
+            Icon(icon, color: color, size: 23),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
               ),
             ),
           ],
@@ -960,12 +965,13 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w900)),
+                                  Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 2),
                                   Text(
                                     '${c.nurseAssigned ?? "بدون ممرض"} • $days يوم • ${c.dailyPrice.toStringAsFixed(0)} ج/يوم',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                                   ),
                                 ],
                               ),
@@ -978,12 +984,12 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                   bal > 0.5 ? 'له ${_fmtMoney(bal)}' : (bal < -0.5 ? 'عليه ${_fmtMoney(bal.abs())}' : 'خالص 0 ج'),
                                   style: TextStyle(
                                     fontFamily: 'Cairo',
-                                    fontSize: 13.5,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.w900,
                                     color: bal > 0.5 ? const Color(0xFF059669) : (bal < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF334155)),
                                   ),
                                 ),
-                                const Text('فتح شباك الحالة ↙', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
+                                const Text('فتح شباك الحالة ↙', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
                               ],
                             ),
                           ],
@@ -1294,13 +1300,13 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.w900)),
-                                  const SizedBox(height: 3),
+                                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Cairo', fontSize: 15.5, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 4),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: clientNames.isNotEmpty ? const Color(0xFFF0FDFA) : const Color(0xFFF1F5F9),
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: BorderRadius.circular(7),
                                       border: Border.all(color: clientNames.isNotEmpty ? const Color(0xFF5EEAD4) : const Color(0xFFCBD5E1)),
                                     ),
                                     child: Text(
@@ -1311,14 +1317,14 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
-                                        fontSize: 10.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w900,
                                         color: clientNames.isNotEmpty ? const Color(0xFF0F766E) : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text('أجر: ${_fmtMoney(earned)} • سلف: ${_fmtMoney(adv)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF78350F))),
+                                  const SizedBox(height: 4),
+                                  Text('أجر: ${_fmtMoney(earned)} • سلف: ${_fmtMoney(adv)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF78350F))),
                                 ],
                               ),
                             ),
@@ -1331,12 +1337,12 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                   rem > 0.5 ? 'له ${_fmtMoney(rem)}' : (rem < -0.5 ? 'عليه ${_fmtMoney(rem.abs())}' : 'خالص 0 ج'),
                                   style: TextStyle(
                                     fontFamily: 'Cairo',
-                                    fontSize: 13,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.w900,
                                     color: rem > 0.5 ? const Color(0xFFB45309) : (rem < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF059669)),
                                   ),
                                 ),
-                                const Text('فتح شباك الممرضة ↙', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
+                                const Text('فتح شباك الممرضة ↙', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
                               ],
                             ),
                           ],
@@ -1532,7 +1538,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
 
   // ==================== FULL-SCREEN TREASURY WINDOW ====================
   Widget _buildTreasuryWindow(BuildContext context, AppProvider provider) {
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final recentItems = <({DateTime date, String title, double amount, bool isIncome})>[
       ...provider.payments.map((p) => (date: p.paymentDate, title: p.amount < 0 ? 'رد رصيد: ${p.clientName}' : 'تحصيل: ${p.clientName}', amount: p.amount.abs(), isIncome: p.amount >= 0)),
       ...provider.expenses.map((e) => (date: e.expenseDate, title: e.title, amount: e.amount, isIncome: false)),
@@ -1771,7 +1777,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('${a.nurseName} ← ${a.clientName}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF991B1B))),
-                                  Text('المسافة: ${a.distanceMeters.toStringAsFixed(0)} متر • ${DateFormat('yyyy/MM/dd HH:mm').format(a.detectedAt)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7F1D1D))),
+                                  Text('المسافة: ${a.distanceMeters.toStringAsFixed(0)} متر • ${ArabicDateFmt.dateTime.format(a.detectedAt)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7F1D1D))),
                                   if (a.notes.isNotEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 4),
@@ -1806,14 +1812,18 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
 
   Widget _miniStat(String label, String value, Color color) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+          Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
           const SizedBox(height: 4),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(value, maxLines: 1, style: TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w900, color: color)),
+          ),
         ],
       ),
     );
@@ -1824,7 +1834,7 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: 280,
+        width: 300,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -1836,11 +1846,11 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: color, size: 22),
+              child: Icon(icon, color: color, size: 24),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)))),
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: color),
+            Expanded(child: Text(label, style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)))),
+            Icon(Icons.arrow_forward_ios_rounded, size: 15, color: color),
           ],
         ),
       ),
@@ -1942,7 +1952,7 @@ class _EmbeddedClientPaymentFormState extends State<_EmbeddedClientPaymentForm> 
                 },
                 child: InputDecorator(
                   decoration: InputDecoration(labelText: 'تاريخ التحصيل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), suffixIcon: const Icon(Icons.calendar_today_rounded)),
-                  child: Text(DateFormat('yyyy/MM/dd').format(_date), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  child: Text(ArabicDateFmt.date.format(_date), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -2070,7 +2080,7 @@ class _EmbeddedNursePayoutFormState extends State<_EmbeddedNursePayoutForm> {
                 },
                 child: InputDecorator(
                   decoration: InputDecoration(labelText: 'تاريخ الصرف', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), suffixIcon: const Icon(Icons.calendar_today_rounded)),
-                  child: Text(DateFormat('yyyy/MM/dd').format(_date), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  child: Text(ArabicDateFmt.date.format(_date), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 12),

@@ -12,9 +12,10 @@ import '../providers/app_provider.dart';
 
 import 'export_stub.dart'
     if (dart.library.js_interop) 'export_web.dart';
+import '../utils/arabic_date_format.dart';
 
 class ExportService {
-  static final DateFormat _dateFormat = DateFormat('yyyy/MM/dd');
+  static const ArabicDateFmt _dateFormat = ArabicDateFmt.date;
   static const String _xlsxMimeType =
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -259,7 +260,7 @@ class ExportService {
     final excel = Excel.createExcel();
     final sheet = _createSheet(excel, 'التقرير المالي الشامل');
 
-    final nowStr = DateFormat('yyyy/MM/dd HH:mm').format(DateTime.now());
+    final nowStr = ArabicDateFmt.dateTime.format(DateTime.now());
 
     // Title
     sheet.appendRow([_cell('تقرير المركز المالي والأرباح التشغيلية وحسابات البنوك - شركة إيليت جراند')]);
@@ -1017,7 +1018,7 @@ class ExportService {
     final excel = Excel.createExcel();
     final now = DateTime.now();
     final dateFileStr = DateFormat('yyyy-MM-dd').format(now);
-    final dateTimeDisplay = DateFormat('yyyy/MM/dd HH:mm').format(now);
+    final dateTimeDisplay = ArabicDateFmt.dateTime.format(now);
 
     final rowAltStyle = CellStyle(
       backgroundColorHex: ExcelColor.fromHexString('#F8FAFC'),

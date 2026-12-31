@@ -17,6 +17,7 @@ import '../widgets/searchable_entity_picker.dart';
 import '../services/location_service.dart';
 import 'nurse_portal_screen.dart';
 import 'weekly_monthly_settlement_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class NurseAccountsScreen extends StatefulWidget {
   const NurseAccountsScreen({super.key});
@@ -452,7 +453,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
                     title: Text(
-                      'التاريخ: ${DateFormat('yyyy/MM/dd').format(selectedDate)}',
+                      'التاريخ: ${ArabicDateFmt.date.format(selectedDate)}',
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                     trailing: TextButton(
@@ -544,7 +545,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                             ],
                           ),
                           content: Text(
-                            'تم تسجيل نفس المبلغ (${dupTx.amount.toStringAsFixed(0)} ج.م) للممرض "$nurse" في نفس التاريخ (${DateFormat('yyyy/MM/dd').format(selectedDate)}) بالفعل!\nهل أنت متأكد أنها حركة جديدة وليست تكراراً بالخطأ؟',
+                            'تم تسجيل نفس المبلغ (${dupTx.amount.toStringAsFixed(0)} ج.م) للممرض "$nurse" في نفس التاريخ (${ArabicDateFmt.date.format(selectedDate)}) بالفعل!\nهل أنت متأكد أنها حركة جديدة وليست تكراراً بالخطأ؟',
                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
                           ),
                           actions: [
@@ -610,7 +611,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
           final shifts = provider.getNurseShifts(nurseName);
           final transactions = provider.getNurseTransactions(nurseName);
 
-          final dateFormat = DateFormat('yyyy/MM/dd');
+          final dateFormat = ArabicDateFmt.date;
           final caregiver = provider.findCaregiverByName(nurseName);
 
           return Directionality(
@@ -687,7 +688,7 @@ class _NurseAccountsScreenState extends State<NurseAccountsScreen> {
                                           const Icon(Icons.location_on, size: 12, color: Colors.green),
                                           const SizedBox(width: 4),
                                           Text(
-                                            'آخر موقع GPS مباشر 📍 (' + (caregiver.lastLocationUpdate != null ? DateFormat('yyyy/MM/dd hh:mm a').format(caregiver.lastLocationUpdate!) : '') + ')',
+                                            'آخر موقع GPS مباشر 📍 (' + (caregiver.lastLocationUpdate != null ? ArabicDateFmt.dateTime.format(caregiver.lastLocationUpdate!) : '') + ')',
                                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold),
                                           ),
                                           const SizedBox(width: 4),

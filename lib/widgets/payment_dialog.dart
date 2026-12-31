@@ -6,6 +6,7 @@ import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/whatsapp_service.dart';
 import 'searchable_entity_picker.dart';
+import '../utils/arabic_date_format.dart';
 
 class PaymentDialog extends StatefulWidget {
   final ClientModel? preSelectedClient;
@@ -44,7 +45,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     final availableClients = provider.clients;
     // STRICT: Never auto-select the first client when preSelectedClient is null!

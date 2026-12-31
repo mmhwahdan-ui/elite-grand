@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../models/dues_request_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 /// 💰 شاشة طلبات مستحقات مقدمي الخدمة + اعتماد الصرف + رادار التسريب الذكي بعد ساعتين
 /// تظهر لكل مستخدمي الإدارة (أ/ وهدان • أ/ زيزو • أ/ شيماء) مع صلاحية الصرف لوهدان وزيزو
@@ -15,7 +16,7 @@ class DuesRequestsDialog extends StatefulWidget {
 
 class _DuesRequestsDialogState extends State<DuesRequestsDialog> {
   final _moneyFmt = NumberFormat('#,##0', 'en_US');
-  final _dtFmt = DateFormat('yyyy/MM/dd hh:mm a');
+  final _dtFmt = ArabicDateFmt.dateTime;
 
   @override
   void initState() {

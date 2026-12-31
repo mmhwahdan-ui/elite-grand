@@ -5,6 +5,7 @@ import '../models/app_notification_model.dart';
 import '../models/whatsapp_bridge_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 /// شباك «ملخص اليوم والرقابة والتراجع» — حصري لـ أ/ وهدان (المدير العام) فقط
 /// يعرض بدقة مين عمل إيه وإمتى، مع إمكانية إلغاء أي عمل أو إضافة وإعادة الشيء لأصله + إرسال الملخص لجروب واتساب (اداره elit)
@@ -94,7 +95,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
   }
 
   String _periodLabel() {
-    final fmt = DateFormat('yyyy/MM/dd');
+    final fmt = ArabicDateFmt.date;
     final now = DateTime.now();
     switch (_dateFilter) {
       case 'today':
@@ -209,7 +210,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'بواسطة: ${notif.userName} • ${DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(notif.timestamp.toLocal())}',
+                      'بواسطة: ${notif.userName} • ${ArabicDateFmt.dateTime.format(notif.timestamp.toLocal())}',
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey),
                     ),
                   ],
@@ -518,7 +519,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
                             icon: const Icon(Icons.calendar_month_rounded, size: 16),
                             label: Text(
                               _dateFilter == 'custom'
-                                  ? DateFormat('yyyy/MM/dd').format(_customDate)
+                                  ? ArabicDateFmt.date.format(_customDate)
                                   : 'تاريخ محدد',
                               style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
                             ),
@@ -818,7 +819,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
     final bool canUndo = provider.canRevertAction(notif);
     final localTs = notif.timestamp.toLocal();
     final timeStr = DateFormat('hh:mm a', 'ar').format(localTs);
-    final dateStr = DateFormat('yyyy/MM/dd').format(localTs);
+    final dateStr = ArabicDateFmt.date.format(localTs);
 
     return Container(
       padding: const EdgeInsets.all(12),

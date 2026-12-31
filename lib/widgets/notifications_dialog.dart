@@ -6,6 +6,7 @@ import '../providers/app_provider.dart';
 import '../services/sound_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class NotificationsDialog extends StatelessWidget {
   const NotificationsDialog({super.key});
@@ -15,7 +16,7 @@ class NotificationsDialog extends StatelessWidget {
     final provider = context.watch<AppProvider>();
     final notifications = provider.notifications;
     final timeFormat = DateFormat('hh:mm a', 'ar');
-    final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
+    final dateFormat = ArabicDateFmt.date;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -214,7 +215,7 @@ class NotificationsDialog extends StatelessWidget {
   Widget _buildNotificationCard(
     AppNotificationModel notif,
     DateFormat timeFormat,
-    DateFormat dateFormat,
+    ArabicDateFmt dateFormat,
   ) {
     final (icon, iconColor, bgColor) = _getActionVisuals(notif.actionType);
 

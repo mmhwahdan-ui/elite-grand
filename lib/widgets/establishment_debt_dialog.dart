@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import 'quick_excel_transaction_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class EstablishmentDebtDialog extends StatelessWidget {
   const EstablishmentDebtDialog({super.key});
@@ -15,7 +16,7 @@ class EstablishmentDebtDialog extends StatelessWidget {
     final ledger = provider.establishmentDebt;
     final mq = MediaQuery.of(context);
     final isMobile = mq.size.width < 600;
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final canEdit = provider.canEditAnyData || provider.isAccountant || provider.isManager;
 
     return Directionality(

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class DailyReconciliationDialog extends StatefulWidget {
   const DailyReconciliationDialog({super.key});
@@ -48,7 +49,7 @@ class _DailyReconciliationDialogState extends State<DailyReconciliationDialog> {
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final now = DateTime.now();
-    final todayFormatted = DateFormat('yyyy/MM/dd').format(now);
+    final todayFormatted = ArabicDateFmt.date.format(now);
 
     // Book balances
     final expectedCash = provider.currentCashBalance;

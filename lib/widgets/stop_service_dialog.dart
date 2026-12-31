@@ -5,6 +5,7 @@ import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../services/whatsapp_service.dart';
+import '../utils/arabic_date_format.dart';
 
 class StopServiceDialog extends StatefulWidget {
   final ClientModel client;
@@ -47,7 +48,7 @@ class _StopServiceDialogState extends State<StopServiceDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.read<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
     final balance = provider.getClientBalance(widget.client);
 
     return Directionality(

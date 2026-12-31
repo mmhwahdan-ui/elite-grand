@@ -22,6 +22,7 @@ import '../services/pdf_print_service.dart';
 import '../widgets/add_edit_caregiver_dialog.dart';
 import '../widgets/delete_service_day_dialog.dart';
 import '../widgets/client_weekly_days_card.dart';
+import '../utils/arabic_date_format.dart';
 
 class ClientDetailScreen extends StatelessWidget {
   final String clientId;
@@ -31,7 +32,7 @@ class ClientDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     final clientIndex = provider.clients.indexWhere((c) => c.id == clientId);
     if (clientIndex == -1) {
@@ -823,15 +824,16 @@ class ClientDetailScreen extends StatelessWidget {
                                 final nPay = rec['payouts'] as double;
                                 final nOverall = rec['overallRemaining'] as double;
                                 final otherClients = rec['otherClients'] as List<String>;
+                                final bool isWide = MediaQuery.of(context).size.width >= 750;
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 10),
-                                  padding: const EdgeInsets.all(12),
+                                  padding: EdgeInsets.all(isWide ? 16 : 12),
                                   decoration: BoxDecoration(
                                     color: isCur ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
                                       color: isCur ? const Color(0xFF34D399) : const Color(0xFFFCD34D),
-                                      width: 1.3,
+                                      width: 1.4,
                                     ),
                                   ),
                                   child: Column(
@@ -839,60 +841,59 @@ class ClientDetailScreen extends StatelessWidget {
                                     children: [
                                       Row(
                                         children: [
-                                          Icon(Icons.badge_rounded, size: 18, color: isCur ? const Color(0xFF047857) : const Color(0xFFB45309)),
-                                          const SizedBox(width: 6),
+                                          Icon(Icons.badge_rounded, size: isWide ? 22 : 18, color: isCur ? const Color(0xFF047857) : const Color(0xFFB45309)),
+                                          const SizedBox(width: 8),
                                           Expanded(
                                             child: Text(
                                               nName,
-                                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: Color(0xFF0F172A)),
+                                              style: TextStyle(fontSize: isWide ? 16 : 14, fontWeight: FontWeight.w900, fontFamily: 'Cairo', color: const Color(0xFF0F172A)),
                                             ),
                                           ),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            padding: EdgeInsets.symmetric(horizontal: isWide ? 12 : 8, vertical: isWide ? 4 : 2),
                                             decoration: BoxDecoration(
                                               color: isCur ? const Color(0xFF047857) : const Color(0xFFD97706),
-                                              borderRadius: BorderRadius.circular(6),
+                                              borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
                                               isCur ? 'الحالي ✓' : 'سابق',
-                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white, fontFamily: 'Cairo'),
+                                              style: TextStyle(fontSize: isWide ? 12.5 : 10.5, fontWeight: FontWeight.bold, color: Colors.white, fontFamily: 'Cairo'),
                                             ),
                                           ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: isWide ? 14 : 8,
+                                        runSpacing: 6,
+                                        children: [
+                                          Text('📅 $nDays يوم هنا', style: TextStyle(fontSize: isWide ? 14 : 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: const Color(0xFF1D4ED8))),
+                                          Text('• أجر هنا: ${nEarned.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: isWide ? 14 : 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: const Color(0xFF0F766E))),
+                                          if (nAdv > 0)
+                                            Text('• سلف هنا: ${nAdv.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: isWide ? 14 : 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: const Color(0xFFB45309))),
+                                          if (nPay > 0)
+                                            Text('• منصرف هنا: ${nPay.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: isWide ? 14 : 12, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: const Color(0xFF6D28D9))),
                                         ],
                                       ),
                                       const SizedBox(height: 6),
                                       Wrap(
-                                        spacing: 8,
+                                        spacing: 14,
                                         runSpacing: 4,
-                                        children: [
-                                          Text('📅 $nDays يوم هنا', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF1D4ED8))),
-                                          Text('• أجر هنا: ${nEarned.toStringAsFixed(0)} ج', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF0F766E))),
-                                          if (nAdv > 0)
-                                            Text('• سلف هنا: ${nAdv.toStringAsFixed(0)} ج', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFFB45309))),
-                                          if (nPay > 0)
-                                            Text('• منصرف هنا: ${nPay.toStringAsFixed(0)} ج', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF6D28D9))),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        alignment: WrapAlignment.spaceBetween,
                                         children: [
                                           Text(
-                                            'صافي حساب الكادر الآن: ${nOverall > 0.5 ? "له ${nOverall.toStringAsFixed(0)} ج" : (nOverall < -0.5 ? "عليه ${nOverall.abs().toStringAsFixed(0)} ج" : "خالص 0 ج ✓")}',
+                                            'صافي حساب الكادر الآن: ${nOverall > 0.5 ? "له ${nOverall.toStringAsFixed(0)} ج.م" : (nOverall < -0.5 ? "عليه ${nOverall.abs().toStringAsFixed(0)} ج.م" : "خالص 0 ج.م ✓")}',
                                             style: TextStyle(
-                                              fontSize: 12,
+                                              fontSize: isWide ? 14.5 : 12.5,
                                               fontWeight: FontWeight.w900,
                                               fontFamily: 'Cairo',
                                               color: nOverall > 0.5 ? const Color(0xFFB45309) : (nOverall < -0.5 ? const Color(0xFFDC2626) : const Color(0xFF047857)),
                                             ),
                                           ),
                                           if (otherClients.isNotEmpty)
-                                            Flexible(
-                                              child: Text(
-                                                'عملاء آخرون: ${otherClients.join(" • ")}',
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: Color(0xFF475569)),
-                                              ),
+                                            Text(
+                                              'عملاء آخرون: ${otherClients.join(" • ")}',
+                                              style: TextStyle(fontSize: isWide ? 13 : 11, fontWeight: FontWeight.bold, fontFamily: 'Cairo', color: const Color(0xFF475569)),
                                             ),
                                         ],
                                       ),
@@ -982,6 +983,16 @@ class ClientDetailScreen extends StatelessWidget {
                               return list.first.nurseName;
                             }
 
+                            final bool isWide = MediaQuery.of(context).size.width >= 750;
+                            final double dateFs = isWide ? 16.0 : 13.5;
+                            final double badgeFs = isWide ? 13.0 : 11.0;
+                            final double metricFs = isWide ? 14.0 : 12.0;
+                            final double noteFs = isWide ? 13.0 : 11.0;
+                            final EdgeInsets badgePad = EdgeInsets.symmetric(
+                              horizontal: isWide ? 10 : 7,
+                              vertical: isWide ? 4 : 2.5,
+                            );
+
                             return Column(
                               children: List.generate(dateKeys.length, (gIdx) {
                                 final dk = dateKeys[gIdx];
@@ -998,11 +1009,11 @@ class ClientDetailScreen extends StatelessWidget {
                                   final totalProfit = totalClientPrice - totalNursesPay;
 
                                   return Container(
-                                    margin: const EdgeInsets.only(bottom: 10),
-                                    padding: const EdgeInsets.all(12),
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    padding: EdgeInsets.all(isWide ? 16 : 12),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFF5F3FF),
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(14),
                                       border: Border.all(color: const Color(0xFF8B5CF6), width: 1.6),
                                     ),
                                     child: Column(
@@ -1010,43 +1021,43 @@ class ClientDetailScreen extends StatelessWidget {
                                       children: [
                                         Row(
                                           children: [
-                                            const CircleAvatar(
-                                              radius: 17,
-                                              backgroundColor: Color(0xFFEDE9FE),
-                                              child: Icon(Icons.swap_horiz_rounded, color: Color(0xFF6D28D9), size: 20),
+                                            CircleAvatar(
+                                              radius: isWide ? 21 : 17,
+                                              backgroundColor: const Color(0xFFEDE9FE),
+                                              child: Icon(Icons.swap_horiz_rounded, color: const Color(0xFF6D28D9), size: isWide ? 24 : 20),
                                             ),
-                                            const SizedBox(width: 8),
+                                            const SizedBox(width: 10),
                                             Expanded(
                                               child: Wrap(
-                                                spacing: 6,
-                                                runSpacing: 4,
+                                                spacing: isWide ? 10 : 6,
+                                                runSpacing: 6,
                                                 crossAxisAlignment: WrapCrossAlignment.center,
                                                 children: [
                                                   Text(
                                                     dateFormat.format(inDay.date),
-                                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, fontFamily: 'Cairo'),
+                                                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: dateFs, fontFamily: 'Cairo', color: const Color(0xFF0F172A)),
                                                   ),
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                    padding: badgePad,
                                                     decoration: BoxDecoration(
                                                       color: const Color(0xFF6D28D9),
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      borderRadius: BorderRadius.circular(8),
                                                     ),
-                                                    child: const Text(
+                                                    child: Text(
                                                       '🔄 يوم تبديل (ممرضتان في نفس اليوم)',
-                                                      style: TextStyle(fontSize: 10.5, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                                      style: TextStyle(fontSize: badgeFs, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
                                                     ),
                                                   ),
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    padding: badgePad,
                                                     decoration: BoxDecoration(
                                                       color: Colors.blue.shade50,
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      borderRadius: BorderRadius.circular(8),
                                                       border: Border.all(color: Colors.blue.shade200),
                                                     ),
                                                     child: Text(
                                                       inDay.shiftTypeArabic,
-                                                      style: TextStyle(fontSize: 10, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                      style: TextStyle(fontSize: badgeFs, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                                     ),
                                                   ),
                                                 ],
@@ -1066,16 +1077,16 @@ class ClientDetailScreen extends StatelessWidget {
                                                     ),
                                                   );
                                                 },
-                                                icon: const Icon(Icons.edit_rounded, size: 15, color: Color(0xFF6D28D9)),
-                                                label: const Text('تعديل التبديل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF6D28D9))),
+                                                icon: Icon(Icons.edit_rounded, size: isWide ? 18 : 15, color: const Color(0xFF6D28D9)),
+                                                label: Text('تعديل التبديل', style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 13 : 11, fontWeight: FontWeight.w900, color: const Color(0xFF6D28D9))),
                                                 style: TextButton.styleFrom(
                                                   backgroundColor: Colors.white,
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  padding: EdgeInsets.symmetric(horizontal: isWide ? 12 : 8, vertical: isWide ? 8 : 4),
                                                   minimumSize: Size.zero,
                                                 ),
                                               ),
                                               IconButton(
-                                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                                icon: Icon(Icons.delete_outline, color: Colors.redAccent, size: isWide ? 23 : 20),
                                                 tooltip: 'إلغاء هذا اليوم',
                                                 onPressed: () async {
                                                   final action = await showDeleteServiceDayDialog(
@@ -1104,74 +1115,90 @@ class ClientDetailScreen extends StatelessWidget {
                                             ],
                                           ],
                                         ),
-                                        const SizedBox(height: 8),
+                                        const SizedBox(height: 10),
                                         // 1) Outgoing Nurse Box
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                          padding: EdgeInsets.symmetric(horizontal: isWide ? 14 : 10, vertical: isWide ? 10 : 7),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFFFFBEB),
-                                            borderRadius: BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(10),
                                             border: Border.all(color: const Color(0xFFFCD34D)),
                                           ),
                                           child: Row(
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(color: const Color(0xFFB45309), borderRadius: BorderRadius.circular(5)),
-                                                child: const Text('1) تسليم (المغادرة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                                                padding: badgePad,
+                                                decoration: BoxDecoration(color: const Color(0xFFB45309), borderRadius: BorderRadius.circular(6)),
+                                                child: Text('1) تسليم (المغادرة)', style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 12.5 : 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
                                               ),
-                                              const SizedBox(width: 8),
+                                              const SizedBox(width: 10),
                                               Expanded(
                                                 child: Text(
                                                   '${outDay.nurseName}${outDay.timeRangeDisplay.isNotEmpty ? "  •  🕒 ${outDay.timeRangeDisplay}" : ""}',
-                                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF78350F)),
+                                                  style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 14.5 : 12.5, fontWeight: FontWeight.w900, color: const Color(0xFF78350F)),
                                                 ),
                                               ),
                                               Text(
                                                 'أجرها: ${outDay.nursePrice.toStringAsFixed(0)} ج.م',
-                                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFB45309)),
+                                                style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 14.5 : 12.5, fontWeight: FontWeight.w900, color: const Color(0xFFB45309)),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: 8),
                                         // 2) Incoming Nurse Box
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                          padding: EdgeInsets.symmetric(horizontal: isWide ? 14 : 10, vertical: isWide ? 10 : 7),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFECFDF5),
-                                            borderRadius: BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(10),
                                             border: Border.all(color: const Color(0xFF6EE7B7)),
                                           ),
                                           child: Row(
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(color: const Color(0xFF047857), borderRadius: BorderRadius.circular(5)),
-                                                child: const Text('2) استلام (الجديدة)', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                                                padding: badgePad,
+                                                decoration: BoxDecoration(color: const Color(0xFF047857), borderRadius: BorderRadius.circular(6)),
+                                                child: Text('2) استلام (الجديدة)', style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 12.5 : 10.5, fontWeight: FontWeight.bold, color: Colors.white)),
                                               ),
-                                              const SizedBox(width: 8),
+                                              const SizedBox(width: 10),
                                               Expanded(
                                                 child: Text(
                                                   '${inDay.nurseName}${inDay.timeRangeDisplay.isNotEmpty ? "  •  🕒 ${inDay.timeRangeDisplay}" : ""}',
-                                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                                                  style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 14.5 : 12.5, fontWeight: FontWeight.w900, color: const Color(0xFF065F46)),
                                                 ),
                                               ),
                                               Text(
                                                 'أجرها: ${inDay.nursePrice.toStringAsFixed(0)} ج.م',
-                                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                                style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 14.5 : 12.5, fontWeight: FontWeight.w900, color: const Color(0xFF047857)),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: 10),
                                         Wrap(
-                                          spacing: 12,
-                                          runSpacing: 4,
+                                          spacing: isWide ? 14 : 10,
+                                          runSpacing: 6,
                                           children: [
-                                            Text('سعر العميل (يوم واحد): ${totalClientPrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo')),
-                                            Text('إجمالي أجر الممرضتين: ${totalNursesPay.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Cairo')),
-                                            Text('مكسب اليوم: ${totalProfit.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: totalProfit >= 0 ? const Color(0xFF047857) : Colors.red, fontFamily: 'Cairo')),
+                                            Container(
+                                              padding: badgePad,
+                                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFCBD5E1))),
+                                              child: Text('سعر العميل (يوم واحد): ${totalClientPrice.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: metricFs, fontWeight: FontWeight.w900, color: const Color(0xFF334155), fontFamily: 'Cairo')),
+                                            ),
+                                            Container(
+                                              padding: badgePad,
+                                              decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFFDBA74))),
+                                              child: Text('إجمالي أجر الممرضتين: ${totalNursesPay.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: metricFs, fontWeight: FontWeight.w900, color: const Color(0xFFC2410C), fontFamily: 'Cairo')),
+                                            ),
+                                            Container(
+                                              padding: badgePad,
+                                              decoration: BoxDecoration(
+                                                color: totalProfit >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: totalProfit >= 0 ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5)),
+                                              ),
+                                              child: Text('مكسب اليوم: ${totalProfit.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: metricFs, fontWeight: FontWeight.w900, color: totalProfit >= 0 ? const Color(0xFF047857) : Colors.red, fontFamily: 'Cairo')),
+                                            ),
                                           ],
                                         ),
                                       ],
@@ -1187,117 +1214,118 @@ class ClientDetailScreen extends StatelessWidget {
                                     !provider.isNurseNameMatch(prevDayNurse, day.nurseName);
 
                                 return Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.all(12),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: EdgeInsets.all(isWide ? 16 : 12),
                                   decoration: BoxDecoration(
                                     color: isTransitionDay ? const Color(0xFFFFFBEB) : const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
                                       color: isTransitionDay ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
-                                      width: isTransitionDay ? 1.4 : 1.0,
+                                      width: isTransitionDay ? 1.6 : 1.1,
                                     ),
                                   ),
                                   child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
                                       CircleAvatar(
-                                        radius: 18,
+                                        radius: isWide ? 22 : 18,
                                         backgroundColor: isTransitionDay
                                             ? const Color(0xFFFEF3C7)
-                                            : AppTheme.primary.withValues(alpha: 0.1),
+                                            : AppTheme.primary.withValues(alpha: 0.12),
                                         child: Icon(
                                           isTransitionDay ? Icons.swap_horiz_rounded : Icons.event_available,
                                           color: isTransitionDay ? const Color(0xFFB45309) : AppTheme.primary,
-                                          size: 20,
+                                          size: isWide ? 24 : 20,
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
+                                      SizedBox(width: isWide ? 14 : 10),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Wrap(
                                               crossAxisAlignment: WrapCrossAlignment.center,
-                                              spacing: 6,
-                                              runSpacing: 4,
+                                              spacing: isWide ? 10 : 6,
+                                              runSpacing: 6,
                                               children: [
                                                 Text(
                                                   dateFormat.format(day.date),
-                                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Cairo'),
+                                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: dateFs, fontFamily: 'Cairo', color: const Color(0xFF0F172A)),
                                                 ),
                                                 if (isTransitionDay)
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    padding: badgePad,
                                                     decoration: BoxDecoration(
                                                       color: const Color(0xFFB45309),
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      borderRadius: BorderRadius.circular(8),
                                                     ),
-                                                    child: const Text(
+                                                    child: Text(
                                                       '🔄 يوم تبديل',
-                                                      style: TextStyle(fontSize: 10, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                                      style: TextStyle(fontSize: badgeFs, color: Colors.white, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
                                                     ),
                                                   ),
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  padding: badgePad,
                                                   decoration: BoxDecoration(
                                                     color: Colors.blue.shade50,
-                                                    borderRadius: BorderRadius.circular(6),
+                                                    borderRadius: BorderRadius.circular(8),
                                                     border: Border.all(color: Colors.blue.shade200),
                                                   ),
                                                   child: Text(
                                                     day.shiftTypeArabic,
-                                                    style: TextStyle(fontSize: 10, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                    style: TextStyle(fontSize: badgeFs, color: Colors.blue.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                                   ),
                                                 ),
                                                 if (isTransitionDay) ...[
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    padding: badgePad,
                                                     decoration: BoxDecoration(
                                                       color: const Color(0xFFFEF3C7),
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      borderRadius: BorderRadius.circular(8),
                                                       border: Border.all(color: const Color(0xFFF59E0B)),
                                                     ),
                                                     child: Text(
                                                       'تسليم: $prevDayNurse',
-                                                      style: const TextStyle(fontSize: 10, color: Color(0xFF92400E), fontFamily: 'Cairo', fontWeight: FontWeight.w900),
+                                                      style: TextStyle(fontSize: badgeFs, color: const Color(0xFF92400E), fontFamily: 'Cairo', fontWeight: FontWeight.w900),
                                                     ),
                                                   ),
-                                                  const Text('←', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                                  Text('←', style: TextStyle(fontSize: badgeFs + 2, fontWeight: FontWeight.w900, color: const Color(0xFFB45309))),
                                                 ],
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  padding: badgePad,
                                                   decoration: BoxDecoration(
                                                     color: Colors.teal.shade50,
-                                                    borderRadius: BorderRadius.circular(6),
+                                                    borderRadius: BorderRadius.circular(8),
                                                     border: Border.all(color: Colors.teal.shade200),
                                                   ),
                                                   child: Row(
                                                     mainAxisSize: MainAxisSize.min,
                                                     children: [
-                                                      const Icon(Icons.badge, size: 10, color: Colors.teal),
-                                                      const SizedBox(width: 3),
+                                                      Icon(Icons.badge, size: isWide ? 15 : 12, color: Colors.teal),
+                                                      const SizedBox(width: 5),
                                                       Text(
                                                         isTransitionDay ? 'استلام: ${day.nurseName}' : day.nurseName,
-                                                        style: const TextStyle(fontSize: 10, color: Colors.teal, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                        style: TextStyle(fontSize: badgeFs, color: Colors.teal.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.w900),
                                                       ),
                                                     ],
                                                   ),
                                                 ),
                                                 if (day.timeRangeDisplay.isNotEmpty)
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    padding: badgePad,
                                                     decoration: BoxDecoration(
                                                       color: Colors.purple.shade50,
-                                                      borderRadius: BorderRadius.circular(6),
+                                                      borderRadius: BorderRadius.circular(8),
                                                       border: Border.all(color: Colors.purple.shade200),
                                                     ),
                                                     child: Row(
                                                       mainAxisSize: MainAxisSize.min,
                                                       children: [
-                                                        const Icon(Icons.access_time_rounded, size: 10, color: Colors.purple),
-                                                        const SizedBox(width: 3),
+                                                        Icon(Icons.access_time_rounded, size: isWide ? 15 : 12, color: Colors.purple),
+                                                        const SizedBox(width: 4),
                                                         Text(
                                                           day.timeRangeDisplay,
-                                                          style: const TextStyle(fontSize: 10, color: Colors.purple, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                          style: TextStyle(fontSize: badgeFs, color: Colors.purple.shade900, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                                         ),
                                                       ],
                                                     ),
@@ -1306,18 +1334,18 @@ class ClientDetailScreen extends StatelessWidget {
                                                   InkWell(
                                                     onTap: () => LocationService.openMapUrl(day.checkInMapsUrl!),
                                                     child: Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      padding: badgePad,
                                                       decoration: BoxDecoration(
                                                         color: Colors.green.shade50,
-                                                        borderRadius: BorderRadius.circular(6),
+                                                        borderRadius: BorderRadius.circular(8),
                                                         border: Border.all(color: Colors.green.shade300),
                                                       ),
-                                                      child: const Row(
+                                                      child: Row(
                                                         mainAxisSize: MainAxisSize.min,
                                                         children: [
-                                                          Icon(Icons.location_on, size: 11, color: Colors.green),
-                                                          SizedBox(width: 3),
-                                                          Text('حضور GPS 📍', style: TextStyle(fontSize: 10, color: Colors.green, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                          Icon(Icons.location_on, size: isWide ? 15 : 12, color: Colors.green),
+                                                          const SizedBox(width: 4),
+                                                          Text('حضور GPS 📍', style: TextStyle(fontSize: badgeFs, color: Colors.green.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                         ],
                                                       ),
                                                     ),
@@ -1326,42 +1354,66 @@ class ClientDetailScreen extends StatelessWidget {
                                                   InkWell(
                                                     onTap: () => LocationService.openMapUrl(day.checkOutMapsUrl!),
                                                     child: Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      padding: badgePad,
                                                       decoration: BoxDecoration(
                                                         color: Colors.blue.shade50,
-                                                        borderRadius: BorderRadius.circular(6),
+                                                        borderRadius: BorderRadius.circular(8),
                                                         border: Border.all(color: Colors.blue.shade300),
                                                       ),
-                                                      child: const Row(
+                                                      child: Row(
                                                         mainAxisSize: MainAxisSize.min,
                                                         children: [
-                                                          Icon(Icons.flag_rounded, size: 11, color: Colors.blue),
-                                                          SizedBox(width: 3),
-                                                          Text('انصراف GPS 🏁', style: TextStyle(fontSize: 10, color: Colors.blue, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                          Icon(Icons.flag_rounded, size: isWide ? 15 : 12, color: Colors.blue),
+                                                          const SizedBox(width: 4),
+                                                          Text('انصراف GPS 🏁', style: TextStyle(fontSize: badgeFs, color: Colors.blue.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                                         ],
                                                       ),
                                                     ),
                                                   ),
                                               ],
                                             ),
-                                            const SizedBox(height: 4),
+                                            SizedBox(height: isWide ? 10 : 6),
                                             Wrap(
-                                              spacing: 12,
-                                              runSpacing: 4,
+                                              spacing: isWide ? 12 : 8,
+                                              runSpacing: 6,
                                               children: [
-                                                Text('سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey, fontFamily: 'Cairo')),
-                                                Text('يومية الممرض: ${day.nursePrice.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Cairo')),
-                                                Text(
-                                                  'مكسب اليوم: ${day.companyDayProfit.toStringAsFixed(0)} ج.م',
-                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: day.companyDayProfit >= 0 ? const Color(0xFF047857) : Colors.red, fontFamily: 'Cairo'),
+                                                Container(
+                                                  padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 7, vertical: isWide ? 4 : 2),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                                                  ),
+                                                  child: Text('سعر العميل: ${day.clientPrice.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: metricFs, fontWeight: FontWeight.w900, color: const Color(0xFF334155), fontFamily: 'Cairo')),
+                                                ),
+                                                Container(
+                                                  padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 7, vertical: isWide ? 4 : 2),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFFFF7ED),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(color: const Color(0xFFFDBA74)),
+                                                  ),
+                                                  child: Text('يومية الممرض: ${day.nursePrice.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: metricFs, fontWeight: FontWeight.w900, color: const Color(0xFFC2410C), fontFamily: 'Cairo')),
+                                                ),
+                                                Container(
+                                                  padding: EdgeInsets.symmetric(horizontal: isWide ? 10 : 7, vertical: isWide ? 4 : 2),
+                                                  decoration: BoxDecoration(
+                                                    color: day.companyDayProfit >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(color: day.companyDayProfit >= 0 ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5)),
+                                                  ),
+                                                  child: Text(
+                                                    'مكسب اليوم: ${day.companyDayProfit.toStringAsFixed(0)} ج.م',
+                                                    style: TextStyle(fontSize: metricFs, fontWeight: FontWeight.w900, color: day.companyDayProfit >= 0 ? const Color(0xFF047857) : Colors.red, fontFamily: 'Cairo'),
+                                                  ),
                                                 ),
                                               ],
                                             ),
                                             if (day.notes.isNotEmpty) ...[
-                                              const SizedBox(height: 2),
+                                              const SizedBox(height: 6),
                                               Text(
                                                 'ملاحظة: ${day.notes}',
-                                                style: const TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                style: TextStyle(fontSize: noteFs, color: const Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                               ),
                                             ],
                                           ],
@@ -1382,16 +1434,16 @@ class ClientDetailScreen extends StatelessWidget {
                                                 ),
                                               );
                                             },
-                                            icon: const Icon(Icons.swap_horiz_rounded, size: 15, color: Color(0xFFB45309)),
-                                            label: const Text('تعديل التبديل والساعات', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
+                                            icon: Icon(Icons.swap_horiz_rounded, size: isWide ? 18 : 15, color: const Color(0xFFB45309)),
+                                            label: Text('تعديل التبديل والساعات', style: TextStyle(fontFamily: 'Cairo', fontSize: isWide ? 13 : 11, fontWeight: FontWeight.w900, color: const Color(0xFFB45309))),
                                             style: TextButton.styleFrom(
                                               backgroundColor: Colors.white,
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              padding: EdgeInsets.symmetric(horizontal: isWide ? 12 : 8, vertical: isWide ? 8 : 4),
                                               minimumSize: Size.zero,
                                             ),
                                           ),
                                         IconButton(
-                                          icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
+                                          icon: Icon(Icons.edit_outlined, color: Colors.blue, size: isWide ? 23 : 20),
                                           tooltip: 'تعديل الوردية أو تبديل الممرض',
                                           onPressed: () {
                                             showDialog(
@@ -1404,7 +1456,7 @@ class ClientDetailScreen extends StatelessWidget {
                                           },
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                          icon: Icon(Icons.delete_outline, color: Colors.redAccent, size: isWide ? 23 : 20),
                                           tooltip: 'حذف / إلغاء هذا اليوم',
                                           onPressed: () async {
                                             final action = await showDeleteServiceDayDialog(

@@ -5,6 +5,7 @@ import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
+import '../utils/arabic_date_format.dart';
 
 class LivePresenceDialog extends StatefulWidget {
   const LivePresenceDialog({super.key});
@@ -34,7 +35,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
     final allCaregivers = provider.caregivers.map((c) => provider.getEffectiveCaregiver(c)).toList();
     final onlineCaregivers = allCaregivers.where((c) => c.isOnline).toList();
     final timeFormat = DateFormat('hh:mm a', 'ar');
-    final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
+    final dateFormat = ArabicDateFmt.date;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -250,7 +251,7 @@ class _LivePresenceDialogState extends State<LivePresenceDialog> with SingleTick
     required List<CaregiverModel> caregivers,
     required AppProvider provider,
     required DateFormat timeFormat,
-    required DateFormat dateFormat,
+    required ArabicDateFmt dateFormat,
     required String emptyMessage,
     required String emptySubMessage,
   }) {

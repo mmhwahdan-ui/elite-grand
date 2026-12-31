@@ -5,6 +5,7 @@ import '../models/caregiver_model.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 /// نافذة تبديل التمريض داخل كارت الحالة:
 /// - اختيار الممرض البديل ببحث فوري من قاعدة بيانات الكوادر (مع إنذار فوري ضد البلوك العام) أو إدخال يدوي
@@ -118,7 +119,7 @@ class _SwapCaregiverDialogState extends State<SwapCaregiverDialog> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
     final oldNurse = effectiveOldNurseName;
 
     // Outgoing caregiver & client live settlement up to effectiveDate - 1

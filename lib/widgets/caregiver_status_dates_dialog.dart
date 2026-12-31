@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../models/caregiver_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 class CaregiverStatusDatesDialog extends StatefulWidget {
   final CaregiverModel caregiver;
@@ -59,7 +60,7 @@ class _CaregiverStatusDatesDialogState extends State<CaregiverStatusDatesDialog>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
     final earned = provider.getNurseElapsedEarned(widget.caregiver.name);
     final advances = provider.getNurseTotalAdvances(widget.caregiver.name);
     final netDue = provider.getNurseElapsedRemainingBalance(widget.caregiver.name);

@@ -6,6 +6,7 @@ import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import 'add_edit_caregiver_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class ActivateWeeklyServiceDialog extends StatefulWidget {
   final ClientModel client;
@@ -164,7 +165,7 @@ class _ActivateWeeklyServiceDialogState extends State<ActivateWeeklyServiceDialo
     final clientBalance = provider.getClientBalance(widget.client);
 
     final weekEndDate = _weekStartDate.add(const Duration(days: 6));
-    final dateRangeStr = '${DateFormat('MM/dd').format(_weekStartDate)} إلى ${DateFormat('MM/dd').format(weekEndDate)}';
+    final dateRangeStr = '${ArabicDateFmt.shortDate.format(_weekStartDate)} إلى ${ArabicDateFmt.shortDate.format(weekEndDate)}';
 
     // مقدم الخدمة المحدد وحسابه المالي
     final selectedNurse = _nurseNameCtrl.text.trim();

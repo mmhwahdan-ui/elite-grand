@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/management_instruction_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class ManagementInstructionsDialog extends StatelessWidget {
   final bool isCaregiverView;
@@ -21,7 +22,7 @@ class ManagementInstructionsDialog extends StatelessWidget {
         ? provider.activeManagementInstructions
         : provider.managementInstructions;
 
-    final dateFormat = DateFormat('yyyy/MM/dd', 'ar');
+    final dateFormat = ArabicDateFmt.date;
 
     return Directionality(
       textDirection: TextDirection.rtl,

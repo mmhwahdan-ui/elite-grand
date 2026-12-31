@@ -8,6 +8,7 @@ import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../services/whatsapp_service.dart';
 import 'leakage_radar_test_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class LeakageRadarDialog extends StatefulWidget {
   const LeakageRadarDialog({super.key});
@@ -380,7 +381,7 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                     ),
                   ),
                   Text(
-                    DateFormat('yyyy/MM/dd - hh:mm a').format(alert.detectedAt),
+                    ArabicDateFmt.dateTime.format(alert.detectedAt),
                     style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                   ),
                 ],

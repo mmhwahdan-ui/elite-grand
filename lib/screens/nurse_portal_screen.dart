@@ -18,6 +18,7 @@ import '../theme/app_theme.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
 import '../services/pwa_install_service.dart';
+import '../utils/arabic_date_format.dart';
 
 class NursePortalScreen extends StatefulWidget {
   final bool hasInitialGps;
@@ -255,7 +256,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         border: Border.all(color: const Color(0xFFF59E0B)),
                       ),
                       child: Text(
-                        '⏳ لديك طلب قيد المراجعة بتاريخ ${DateFormat('yyyy/MM/dd hh:mm a').format(existingPending.requestedAt)} بمبلغ ${existingPending.requestedAmount.toStringAsFixed(0)} ج.م — تم إشعار الإدارة والحسابات.',
+                        '⏳ لديك طلب قيد المراجعة بتاريخ ${ArabicDateFmt.dateTime.format(existingPending.requestedAt)} بمبلغ ${existingPending.requestedAmount.toStringAsFixed(0)} ج.م — تم إشعار الإدارة والحسابات.',
                         style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
                       ),
                     ),
@@ -611,7 +612,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       leading: const Icon(Icons.calendar_today, color: AppTheme.primary),
                       title: const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                       subtitle: Text(
-                        DateFormat('yyyy/MM/dd').format(selectedDate),
+                        ArabicDateFmt.date.format(selectedDate),
                         style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       trailing: const Text('تغيير', style: TextStyle(fontFamily: 'Cairo', color: AppTheme.primary, fontWeight: FontWeight.bold)),
@@ -799,10 +800,16 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
 
     GeoLocationResult? currentLocation;
     bool isFetchingLocation = true;
+    bool confirmedCheckOut = false;
     String locationStatusText = 'جاري التحقق من موقع الانصراف عبر الأقمار الصناعية (GPS)...';
+    final int? elapsedMinsSinceCheckIn = shift.checkInAt != null
+        ? DateTime.now().difference(shift.checkInAt!).inMinutes
+        : null;
+    final bool isVeryEarlyCheckOut = elapsedMinsSinceCheckIn != null && elapsedMinsSinceCheckIn < 60;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) {
           if (isFetchingLocation && currentLocation == null && locationStatusText.startsWith('جاري')) {
@@ -873,7 +880,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'تاريخ الوردية: ${DateFormat('yyyy/MM/dd').format(shift.date)}',
+                            'تاريخ الوردية: ${ArabicDateFmt.date.format(shift.date)}',
                             style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 2),
@@ -972,6 +979,31 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                     ),
                     const SizedBox(height: 12),
 
+                    if (isVeryEarlyCheckOut) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFDC2626), width: 1.6),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 24),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '⚠️ تنبيه هام جداً: أنت سجّلت حضورك منذ $elapsedMinsSinceCheckIn دقيقة فقط!\nلو كنت تقصد إثبات الحضور فهو متسجّل بالفعل ✅ — اضغط «إلغاء» فوراً عشان متسجّلش انصراف بالغلط!',
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF991B1B), height: 1.45),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
                     // Handover notes
                     TextField(
                       controller: handoverCtrl,
@@ -982,16 +1014,46 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         border: OutlineInputBorder(),
                       ),
                     ),
+                    const SizedBox(height: 12),
+
+                    // Mandatory explicit confirmation checkbox to prevent accidental check-out!
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: confirmedCheckOut ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: confirmedCheckOut ? const Color(0xFF059669) : const Color(0xFFF59E0B),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: CheckboxListTile(
+                        value: confirmedCheckOut,
+                        activeColor: const Color(0xFF059669),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        onChanged: isSaving ? null : (v) => setDlgState(() => confirmedCheckOut = v ?? false),
+                        title: const Text(
+                          '✅ أؤكد بوضوح أنني أنهيت ورديتي بالفعل وسأغادر الحالة الآن (وليس ضغطاً بالخطأ)',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      '🛡️ تنبيه نظامي: بعد ساعتين من تأكيد الانصراف يبدأ رادار المتابعة التلقائي للتحقق من مغادرة مقر الحالة.',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                    ),
                   ],
                 ),
               ),
               actions: [
                 TextButton(
                   onPressed: isSaving ? null : () => Navigator.pop(ctx),
-                  child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                  child: const Text('إلغاء والرجوع', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                 ),
                 ElevatedButton.icon(
-                  onPressed: isSaving
+                  onPressed: (isSaving || !confirmedCheckOut)
                       ? null
                       : () async {
                           setDlgState(() => isSaving = true);
@@ -1266,6 +1328,34 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
             ],
 
             // User Menu: Instructions, Install, Video, Password & Logout
+            // Quick visible "📖 الدليل" button in Caregiver AppBar
+            InkWell(
+              onTap: () => showDialog(
+                context: context,
+                builder: (_) => const SmartUserGuideDialog(initialRole: 'nurse'),
+              ),
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFF5EEAD4)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.menu_book_rounded, size: 15, color: Color(0xFF5EEAD4)),
+                    SizedBox(width: 4),
+                    Text(
+                      'الدليل',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             // Quick "طلب مستحقات" button always visible in Caregiver AppBar
             InkWell(
               onTap: () => _showRequestDuesDialog(context, provider),
@@ -1825,17 +1915,22 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   children: [
                     Text(
                       openShift != null
-                          ? 'وردية مفتوحة عند: ${activeClient.name}'
+                          ? '✅ تم إثبات حضورك بنجاح عند: ${activeClient.name}'
                           : 'حالتك الحالية: ${activeClient.name}',
-                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: openShift != null ? const Color(0xFF065F46) : const Color(0xFF0F172A),
+                      ),
                     ),
                     Text(
                       openShift != null && elapsed != null
-                          ? 'الوقت المنقضي: ${elapsed.inHours} ساعة و ${elapsed.inMinutes % 60} دقيقة${openShift.shiftType == 'hours12' ? ' (وردية 12 ساعة)' : ''}'
-                          : 'اضغط على الزر لتسجيل حضورك بسهولة وبضغطة واحدة',
+                          ? 'الوردية شغالة حالياً • منذ ${elapsed.inHours} ساعة و ${elapsed.inMinutes % 60} دقيقة${openShift.shiftType == 'hours12' ? ' (وردية 12 ساعة)' : ''}'
+                          : 'اضغط على الزر الأخضر لتسجيل حضورك بسهولة وبضغطة واحدة',
                       style: TextStyle(
                         fontFamily: 'Cairo',
-                        fontSize: 11,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.bold,
                         color: is12hEnded ? const Color(0xFFB91C1C) : Colors.blueGrey.shade700,
                       ),
@@ -1847,24 +1942,32 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
               if (openShift == null)
                 ElevatedButton.icon(
                   onPressed: () => _showRecordShiftDialog(context, provider, activeClient, caregiver),
-                  icon: const Icon(Icons.login_rounded, size: 17),
-                  label: const Text('تسجيل الحضور الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: const Text('تسجيل الحضور الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF059669),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                 )
               else
-                ElevatedButton.icon(
+                OutlinedButton.icon(
                   onPressed: () => _showCheckOutDialog(context, provider, openShift),
-                  icon: const Icon(Icons.logout_rounded, size: 17),
-                  label: const Text('إنهاء الخدمة', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: is12hEnded ? const Color(0xFFDC2626) : const Color(0xFFD97706),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  icon: Icon(Icons.logout_rounded, size: 17, color: is12hEnded ? Colors.white : const Color(0xFFB45309)),
+                  label: Text(
+                    'إثبات انصراف (بتأكيد)',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: is12hEnded ? Colors.white : const Color(0xFFB45309),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: is12hEnded ? const Color(0xFFDC2626) : Colors.white,
+                    side: BorderSide(color: is12hEnded ? const Color(0xFFDC2626) : const Color(0xFFD97706), width: 1.6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
@@ -2013,7 +2116,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           ),
                         ),
                         Text(
-                          DateFormat('yyyy/MM/dd').format(offer.createdAt),
+                          ArabicDateFmt.date.format(offer.createdAt),
                           style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -2566,7 +2669,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'نوع الخدمة: ${_formatServiceType(client.serviceType)} • تاريخ البدء: ${client.startDate != null ? DateFormat('yyyy/MM/dd').format(client.startDate!) : "محدد"}',
+                        'نوع الخدمة: ${_formatServiceType(client.serviceType)} • تاريخ البدء: ${client.startDate != null ? ArabicDateFmt.date.format(client.startDate!) : "محدد"}',
                         style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFFCBD5E1), fontWeight: FontWeight.bold),
                       ),
                       if (todayShift != null) ...[
@@ -2990,7 +3093,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                           runSpacing: 4,
                           children: [
                             Text(
-                              DateFormat('yyyy/MM/dd').format(s.date),
+                              ArabicDateFmt.date.format(s.date),
                               style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                             Container(
@@ -3131,7 +3234,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              DateFormat('yyyy/MM/dd').format(t.date),
+                              ArabicDateFmt.date.format(t.date),
                               style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                             ),
                           ],
@@ -3243,7 +3346,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                   _infoRow(
                     icon: Icons.my_location_rounded,
                     label: 'إثبات الموقع الجغرافي (GPS)',
-                    val: 'متصل ومحدث ${caregiver.lastLocationUpdate != null ? "(" + DateFormat('yyyy/MM/dd hh:mm a').format(caregiver.lastLocationUpdate!) + ")" : ""}',
+                    val: 'متصل ومحدث ${caregiver.lastLocationUpdate != null ? "(" + ArabicDateFmt.dateTime.format(caregiver.lastLocationUpdate!) + ")" : ""}',
                   ),
                 ],
               ],
@@ -3291,7 +3394,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                         leading: const Icon(Icons.person_pin, color: Colors.blue, size: 18),
                         title: Text('الحالة: ${c.name}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold)),
                         subtitle: Text(
-                          'تاريخ البدء: ${c.startDate != null ? DateFormat('yyyy/MM/dd').format(c.startDate!) : "محدد"} • الحالة: ${_formatClientStatus(c.status)}',
+                          'تاريخ البدء: ${c.startDate != null ? ArabicDateFmt.date.format(c.startDate!) : "محدد"} • الحالة: ${_formatClientStatus(c.status)}',
                           style: const TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         ),
                       )),

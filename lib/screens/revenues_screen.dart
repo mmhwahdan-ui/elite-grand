@@ -8,6 +8,7 @@ import '../widgets/payment_dialog.dart';
 import '../widgets/draggable_floating_button.dart';
 import '../services/export_service.dart';
 import 'financial_reports_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class RevenuesScreen extends StatefulWidget {
   const RevenuesScreen({super.key});
@@ -112,7 +113,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final dateFormat = DateFormat('yyyy/MM/dd');
+    final dateFormat = ArabicDateFmt.date;
 
     // Filter by channel
     List<PaymentModel> filtered = provider.payments;
@@ -452,7 +453,7 @@ class _RevenuesScreenState extends State<RevenuesScreen> {
     );
   }
 
-  Widget _buildPaymentCard(BuildContext context, AppProvider provider, PaymentModel payment, DateFormat dateFormat) {
+  Widget _buildPaymentCard(BuildContext context, AppProvider provider, PaymentModel payment, ArabicDateFmt dateFormat) {
     Color channelColor;
     switch (payment.paymentChannel) {
       case 'wallet':

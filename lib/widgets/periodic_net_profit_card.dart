@@ -5,6 +5,7 @@ import '../providers/app_provider.dart';
 import '../models/period_financial_summary.dart';
 import '../theme/app_theme.dart';
 import '../screens/partner_settlement_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class PeriodicNetProfitCard extends StatefulWidget {
   const PeriodicNetProfitCard({super.key});
@@ -101,7 +102,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                     Expanded(
                       child: _buildKpiCard(
                         title: 'صافي الربح اليومي',
-                        periodSubtitle: DateFormat('yyyy/MM/dd').format(dailySummary.endDate),
+                        periodSubtitle: ArabicDateFmt.date.format(dailySummary.endDate),
                         summary: dailySummary,
                         badgeText: 'اليوم',
                         color: const Color(0xFF059669), // Green
@@ -161,7 +162,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                         Expanded(
                           child: _buildKpiCard(
                             title: 'صافي ربح اليوم',
-                            periodSubtitle: DateFormat('MM/dd').format(dailySummary.endDate),
+                            periodSubtitle: ArabicDateFmt.shortDate.format(dailySummary.endDate),
                             summary: dailySummary,
                             badgeText: 'اليوم',
                             color: const Color(0xFF059669),
@@ -315,7 +316,7 @@ class _PeriodicNetProfitCardState extends State<PeriodicNetProfitCard> {
                       const Icon(Icons.event, size: 18, color: Color(0xFF059669)),
                       const SizedBox(width: 8),
                       Text(
-                        'اليوم المحدد: ${DateFormat('yyyy/MM/dd').format(_selectedDailyDate)}',
+                        'اليوم المحدد: ${ArabicDateFmt.date.format(_selectedDailyDate)}',
                         style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontWeight: FontWeight.bold,

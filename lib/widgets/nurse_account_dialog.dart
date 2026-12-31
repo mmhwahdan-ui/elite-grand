@@ -9,6 +9,7 @@ import '../services/sms_service.dart';
 import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/arabic_date_format.dart';
 
 class NurseAccountDialog extends StatefulWidget {
   final CaregiverModel caregiver;
@@ -341,7 +342,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                                   ),
                                   if (lastSms != null)
                                     Text(
-                                      'آخر رسالة تم إرسالها: ${DateFormat('yyyy/MM/dd - hh:mm a').format(lastSms)}',
+                                      'آخر رسالة تم إرسالها: ${ArabicDateFmt.dateTime.format(lastSms)}',
                                       style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                                     ),
                                 ],

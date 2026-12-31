@@ -11,6 +11,7 @@ import '../widgets/add_edit_case_offer_dialog.dart';
 import '../widgets/finalize_case_dialog.dart';
 import '../widgets/draggable_floating_button.dart';
 import 'team_chat_screen.dart';
+import '../utils/arabic_date_format.dart';
 
 class CaseOffersScreen extends StatefulWidget {
   const CaseOffersScreen({super.key});
@@ -779,7 +780,7 @@ class _CaseOffersScreenState extends State<CaseOffersScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'نشرت بواسطة: ${offer.postedByUserName} • ${DateFormat('yyyy/MM/dd').format(offer.createdAt)}',
+                        'نشرت بواسطة: ${offer.postedByUserName} • ${ArabicDateFmt.date.format(offer.createdAt)}',
                         style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
                         overflow: TextOverflow.ellipsis,
                       ),

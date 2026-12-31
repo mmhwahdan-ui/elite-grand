@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
+import '../utils/arabic_date_format.dart';
 
 enum DeleteServiceDayAction {
   cancel,
@@ -31,7 +32,7 @@ Future<DeleteServiceDayAction?> showDeleteServiceDayDialog({
   required String nurseName,
   bool isExplicitManualRecord = true,
 }) {
-  final dateStr = DateFormat('yyyy/MM/dd', 'en_US').format(date);
+  final dateStr = ArabicDateFmt.date.format(date);
   final numFmt = NumberFormat('#,##0', 'en_US');
   final inContract = provider.isDateInClientContractSchedule(client, date);
   final currentBalance = provider.getClientBalance(client);

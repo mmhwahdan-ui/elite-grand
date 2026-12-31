@@ -5,6 +5,7 @@ import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import 'searchable_entity_picker.dart';
+import '../utils/arabic_date_format.dart';
 
 /// شباك تسجيل حركة موحّد بنفس بساطة وسرعة شيت الإكسيل:
 /// - تحصيل عميل (أو زيارة سريعة) مع من/إلى تاريخ وعدد الأيام
@@ -100,7 +101,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
     final provider = context.watch<AppProvider>();
     final mq = MediaQuery.of(context);
     final isMobile = mq.size.width < 600;
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
 
     final activeAndQuickClients = provider.clients
         .where((c) => c.status == 'active' || c.id == 'cli_quick_visit')
@@ -737,7 +738,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
     );
   }
 
-  Widget _buildPeriodDateRow(DateFormat dateFmt) {
+  Widget _buildPeriodDateRow(ArabicDateFmt dateFmt) {
     return Row(
       children: [
         Expanded(
@@ -830,7 +831,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
 
     setState(() => _isSaving = true);
     try {
-      final dateFmt = DateFormat('yyyy/MM/dd');
+      final dateFmt = ArabicDateFmt.date;
       final daysCount = int.tryParse(_daysCtrl.text.trim());
 
       if (_txType == 'client_payment') {
@@ -878,7 +879,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
                   ],
                 ),
                 content: Text(
-                  'تم تسجيل صرف مستحقات للممرض "$validNurseName" بنفس المبلغ (${dup.amount.toStringAsFixed(0)} ج.م) في نفس التاريخ (${DateFormat('yyyy/MM/dd').format(_date)}) بالفعل!\nهل أنت متأكد أنها حركة جديدة وليست تكراراً بالخطأ؟',
+                  'تم تسجيل صرف مستحقات للممرض "$validNurseName" بنفس المبلغ (${dup.amount.toStringAsFixed(0)} ج.م) في نفس التاريخ (${ArabicDateFmt.date.format(_date)}) بالفعل!\nهل أنت متأكد أنها حركة جديدة وليست تكراراً بالخطأ؟',
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
                 ),
                 actions: [
@@ -932,7 +933,7 @@ class _QuickExcelTransactionDialogState extends State<QuickExcelTransactionDialo
                   ],
                 ),
                 content: Text(
-                  'تم تسجيل سلفة للممرض "$validNurseName" بنفس المبلغ (${dupAdv.amount.toStringAsFixed(0)} ج.م) في نفس التاريخ (${DateFormat('yyyy/MM/dd').format(_date)}) بالفعل!\nهل أنت متأكد أنها سلفة جديدة وليست تكراراً بالخطأ؟',
+                  'تم تسجيل سلفة للممرض "$validNurseName" بنفس المبلغ (${dupAdv.amount.toStringAsFixed(0)} ج.م) في نفس التاريخ (${ArabicDateFmt.date.format(_date)}) بالفعل!\nهل أنت متأكد أنها سلفة جديدة وليست تكراراً بالخطأ؟',
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold),
                 ),
                 actions: [

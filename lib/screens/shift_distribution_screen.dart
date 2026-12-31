@@ -7,6 +7,7 @@ import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/delete_service_day_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 class ShiftDistributionScreen extends StatefulWidget {
   final String? initialClientId;
@@ -239,7 +240,7 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
       return (d / 60.0).clamp(0.5, 24.0);
     }
 
-    final dateFmt = DateFormat('yyyy/MM/dd');
+    final dateFmt = ArabicDateFmt.date;
 
     await showDialog(
       context: context,
@@ -1469,19 +1470,20 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
     final double profit = clientPrice - nursePrice;
     final cg = nurseName.isNotEmpty ? provider.findCaregiverByName(nurseName) : null;
 
+    final bool isWide = MediaQuery.of(context).size.width >= 750;
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       elevation: isChecked ? 3 : 1,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: isChecked ? const Color(0xFF0D9488) : borderColor,
-          width: isChecked ? 2 : 1.1,
+          width: isChecked ? 2 : 1.2,
         ),
       ),
       color: isChecked ? const Color(0xFFF0FDFA) : Colors.white,
       child: Padding(
-        padding: const EdgeInsets.all(11),
+        padding: EdgeInsets.all(isWide ? 16 : 11),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1489,8 +1491,8 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
             Row(
               children: [
                 SizedBox(
-                  width: 26,
-                  height: 26,
+                  width: 28,
+                  height: 28,
                   child: Checkbox(
                     value: isChecked,
                     activeColor: const Color(0xFF0F766E),
@@ -1505,20 +1507,20 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                     },
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     '${_arabicWeekdayName(date)}  •  ${dateFmt.format(date)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Cairo',
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
+                      fontSize: isWide ? 16 : 13.5,
+                      fontWeight: FontWeight.w900,
                       color: AppTheme.primary,
                     ),
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: EdgeInsets.symmetric(horizontal: isWide ? 12 : 8, vertical: isWide ? 5 : 3),
                   decoration: BoxDecoration(
                     color: statusBg,
                     borderRadius: BorderRadius.circular(20),
@@ -1528,15 +1530,15 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                     statusText,
                     style: TextStyle(
                       fontFamily: 'Cairo',
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
+                      fontSize: isWide ? 13 : 10.5,
+                      fontWeight: FontWeight.w900,
                       color: statusColor,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
             // Row 2: Nurse & Financial Info (supports displaying BOTH nurses on a handover split day!)
             if (isManualShift || isAutoContract) ...[
@@ -1604,15 +1606,15 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.medical_services_outlined, size: 16, color: AppTheme.primary),
-                          const SizedBox(width: 6),
+                          Icon(Icons.medical_services_outlined, size: isWide ? 20 : 16, color: AppTheme.primary),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               cg != null && cg.code.isNotEmpty ? '$nurseName (${cg.code})' : nurseName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Cairo',
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
+                                fontSize: isWide ? 15.5 : 13.5,
+                                fontWeight: FontWeight.w900,
                                 color: AppTheme.primary,
                               ),
                             ),

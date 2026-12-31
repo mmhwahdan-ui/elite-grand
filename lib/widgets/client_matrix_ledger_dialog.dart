@@ -10,6 +10,7 @@ import 'caregiver_matrix_ledger_dialog.dart';
 import 'client_status_dates_dialog.dart';
 import 'delete_service_day_dialog.dart';
 import 'swap_caregiver_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 /// جدول حسابات الحالة النشطة التفاعلي:
 /// - العمود الأول على اليمين: اسم مقدم الخدمة (مع إمكانية تعديله وتعديل حساباته)
@@ -715,7 +716,7 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                     },
                     child: InputDecorator(
                       decoration: const InputDecoration(labelText: 'ساري اعتباراً من تاريخ', border: OutlineInputBorder()),
-                      child: Text(DateFormat('yyyy/MM/dd').format(effDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      child: Text(ArabicDateFmt.date.format(effDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -770,7 +771,7 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
           child: AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Text(
-              existingShift == null ? 'إضافة تاريخ / وردية للجدول' : 'تعديل أو إلغاء يوم (${DateFormat('yyyy/MM/dd').format(selectedDate)})',
+              existingShift == null ? 'إضافة تاريخ / وردية للجدول' : 'تعديل أو إلغاء يوم (${ArabicDateFmt.date.format(selectedDate)})',
               style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold),
             ),
             content: SingleChildScrollView(
@@ -785,7 +786,7 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                     },
                     child: InputDecorator(
                       decoration: const InputDecoration(labelText: 'التاريخ', border: OutlineInputBorder(), prefixIcon: Icon(Icons.calendar_today_rounded, size: 17)),
-                      child: Text(DateFormat('yyyy/MM/dd').format(selectedDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      child: Text(ArabicDateFmt.date.format(selectedDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -911,7 +912,7 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
           child: AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Text(
-              'دفعات العميل يوم ${DateFormat('yyyy/MM/dd').format(date)}',
+              'دفعات العميل يوم ${ArabicDateFmt.date.format(date)}',
               style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold),
             ),
             content: SingleChildScrollView(
@@ -1033,7 +1034,7 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                     },
                     child: InputDecorator(
                       decoration: const InputDecoration(labelText: 'تاريخ نهاية المدة المراد تقفيلها', border: OutlineInputBorder()),
-                      child: Text(DateFormat('yyyy/MM/dd').format(endDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      child: Text(ArabicDateFmt.date.format(endDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1116,7 +1117,7 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                     },
                     child: InputDecorator(
                       decoration: const InputDecoration(labelText: 'تاريخ رد المبلغ', border: OutlineInputBorder()),
-                      child: Text(DateFormat('yyyy/MM/dd').format(refundDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      child: Text(ArabicDateFmt.date.format(refundDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: 10),

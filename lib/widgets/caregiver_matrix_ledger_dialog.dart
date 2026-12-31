@@ -8,6 +8,7 @@ import 'caregiver_status_dates_dialog.dart';
 import 'manual_adjust_caregiver_balance_dialog.dart';
 import 'quick_excel_transaction_dialog.dart';
 import 'delete_service_day_dialog.dart';
+import '../utils/arabic_date_format.dart';
 
 /// جدول حسابات مقدم الخدمة التفاعلي:
 /// - العمود الأول على اليمين: تاريخ الخدمة
@@ -394,7 +395,7 @@ class CaregiverMatrixLedgerDialog extends StatelessWidget {
         child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
-            'تعديل وردية ${shift.clientName} (${DateFormat('yyyy/MM/dd').format(shift.date)})',
+            'تعديل وردية ${shift.clientName} (${ArabicDateFmt.date.format(shift.date)})',
             style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.bold),
           ),
           content: Column(
@@ -515,7 +516,7 @@ class CaregiverMatrixLedgerDialog extends StatelessWidget {
                     },
                     child: InputDecorator(
                       decoration: const InputDecoration(labelText: 'التاريخ', border: OutlineInputBorder(), prefixIcon: Icon(Icons.calendar_today_rounded, size: 17)),
-                      child: Text(DateFormat('yyyy/MM/dd').format(selectedDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                      child: Text(ArabicDateFmt.date.format(selectedDate), style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: 10),
