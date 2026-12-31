@@ -552,45 +552,23 @@ class AppProvider extends ChangeNotifier {
       }
 
       if (!startNorm.isAfter(endLimit)) {
-        // قائمة السجلات اليدوية الدائمة (باستثناء أيام الإجازة و«سد إجازة ليوم واحد فقط») مرتبة بالتاريخ
-        // القاعدة: أي مقدم خدمة تم تبديله يدوياً يستمر تلقائياً للأيام التالية ولا يرجع للقديم أبداً إلا بتبديل يدوي!
-        final permanentManualShifts = explicitDays
-            .where((d) => d.shiftType != 'day_off' && !d.notes.contains('سد إجازة'))
-            .toList()
-          ..sort((a, b) {
-            final cmp = a.date.compareTo(b.date);
-            if (cmp != 0) return cmp;
-            return a.createdAt.compareTo(b.createdAt);
-          });
-
         DateTime cur = startNorm;
-        final fallbackNurse = (client.nurseAssigned != null && client.nurseAssigned!.trim().isNotEmpty)
+        final defaultNurse = (client.nurseAssigned != null && client.nurseAssigned!.trim().isNotEmpty)
             ? client.nurseAssigned!.trim()
             : 'ممرض غير محدد';
         while (!cur.isAfter(endLimit)) {
           if (client.isActiveOnWeekday(cur.weekday)) {
             final key = _dateKey(cur);
             if (!loggedByDate.containsKey(key)) {
-              String effectiveNurse = fallbackNurse;
-              double effectiveNursePrice = client.nurseDailyPrice;
-              for (int mIdx = permanentManualShifts.length - 1; mIdx >= 0; mIdx--) {
-                final ms = permanentManualShifts[mIdx];
-                final msNorm = DateTime(ms.date.year, ms.date.month, ms.date.day);
-                if (!msNorm.isAfter(cur)) {
-                  effectiveNurse = ms.nurseName;
-                  if (ms.nursePrice > 0) effectiveNursePrice = ms.nursePrice;
-                  break;
-                }
-              }
               effective.add(ServiceDayModel(
                 id: 'calc_${client.id}_$key',
                 clientId: client.id,
                 clientName: client.name,
                 date: cur,
-                nurseName: effectiveNurse,
+                nurseName: defaultNurse,
                 shiftType: client.serviceType,
                 clientPrice: client.dailyPrice,
-                nursePrice: effectiveNursePrice,
+                nursePrice: client.nurseDailyPrice,
                 notes: 'محسوب تلقائياً من عقد الحالة (${client.scheduleDescriptionArabic})',
                 recordedBy: client.createdBy,
                 createdAt: client.createdAt,
