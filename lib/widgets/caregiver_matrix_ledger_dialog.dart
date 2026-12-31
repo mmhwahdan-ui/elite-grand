@@ -442,6 +442,12 @@ class CaregiverMatrixLedgerDialog extends StatelessWidget {
                         date: shift.date,
                         notes: 'إلغاء اليوم من جدول مقدم الخدمة (رد ${shift.clientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
                       );
+                    } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                      await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                        clientId: shift.clientId,
+                        date: shift.date,
+                        notes: 'حذف يوم خدمة بدون زيادة رصيد العميل (وهدان)',
+                      );
                     } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
                       await provider.revertShiftToContractDefault(clientId: shift.clientId, date: shift.date);
                     }

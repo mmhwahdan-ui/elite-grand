@@ -856,6 +856,12 @@ class _ClientMatrixLedgerDialogState extends State<ClientMatrixLedgerDialog> {
                             date: selectedDate,
                             notes: 'تم إلغاء اليوم من جدول الحالة (رد ${existingShift.clientPrice.toStringAsFixed(0)} ج لرصيد العميل وأُلغي من الممرض)',
                           );
+                        } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                          await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                            clientId: client.id,
+                            date: selectedDate,
+                            notes: 'حذف يوم خدمة بدون زيادة رصيد العميل (وهدان)',
+                          );
                         } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
                           await provider.revertShiftToContractDefault(clientId: client.id, date: selectedDate);
                         }

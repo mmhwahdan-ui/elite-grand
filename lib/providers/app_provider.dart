@@ -4031,6 +4031,57 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// إلغاء / حذف يوم خدمة بدون زيادة رصيد العميل (صلاحية أ/ وهدان فقط)
+  /// يزيل اليوم من حساب الممرض ويُبقي رصيد العميل ثابتاً بنفس القيمة تماماً بدون زيادته وبدون المساس بالخزينة
+  Future<void> cancelServiceDayWithoutIncreasingClientBalance({
+    required String clientId,
+    required DateTime date,
+    String notes = 'إلغاء / حذف يوم خدمة بدون زيادة رصيد العميل (صلاحية الإدارة)',
+  }) async {
+    final clientIdx = _clients.indexWhere((c) => c.id == clientId);
+    if (clientIdx == -1) return;
+    final beforeClient = _clients[clientIdx];
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final double oldBalance = getClientBalance(beforeClient);
+
+    // 1) إلغاء اليوم من سجل الأيام وحساب الممرض
+    await markClientDayOff(
+      clientId: clientId,
+      date: normalizedDate,
+      notes: notes,
+    );
+
+    // 2) قياس الفرق الفعلي في رصيد العميل وتثبيته بالمللي حتى لا يزيد رصيد العميل إطلاقاً
+    final idxAfter = _clients.indexWhere((c) => c.id == clientId);
+    if (idxAfter == -1) return;
+    _invalidateDerivedCaches();
+    final afterClient = _clients[idxAfter];
+    final double newBalanceBeforeLock = getClientBalance(afterClient);
+    final double increaseDelta = newBalanceBeforeLock - oldBalance;
+
+    if (increaseDelta.abs() > 0.01) {
+      _clients[idxAfter] = afterClient.copyWith(
+        openingBalance: afterClient.openingBalance - increaseDelta,
+      );
+      await storageService.saveClients(_clients);
+      _invalidateDerivedCaches();
+    }
+
+    await _logAction(
+      title: 'حذف / إلغاء يوم بدون زيادة رصيد العميل (وهدان)',
+      description: 'تم إلغاء يوم (${ArabicDateFmt.date.format(normalizedDate)}) للعميل: ${beforeClient.name} مع تثبيت رصيد العميل كما هو (${oldBalance.toStringAsFixed(0)} ج.م بدون زيادة)',
+      actionType: 'service_days',
+      metadata: {
+        'clientId': clientId,
+        'date': _dateKey(normalizedDate),
+        'preservedBalance': oldBalance,
+        'lockedDelta': increaseDelta,
+      },
+    );
+    await _persistAndSync();
+    notifyListeners();
+  }
+
   /// إعادة يوم للوضع التلقائي من عقد العميل (حذف التعديل اليدوي أو الإجازة لهذا التاريخ)
   Future<void> revertShiftToContractDefault({
     required String clientId,

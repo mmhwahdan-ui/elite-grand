@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
+import '../models/caregiver_model.dart';
 import '../models/client_model.dart';
 import '../models/service_day_model.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
-import 'delete_service_day_dialog.dart';
 import '../utils/arabic_date_format.dart';
+import 'delete_service_day_dialog.dart';
+import 'searchable_entity_picker.dart';
 
 class EditServiceDayDialog extends StatefulWidget {
   final ServiceDayModel serviceDay;
@@ -42,17 +43,21 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
   late TextEditingController _notesController;
   late String _shiftType;
 
-  String? _startTime;
-  String? _endTime;
+  final FocusNode _mainNurseFocus = FocusNode();
+  final FocusNode _secondNurseFocus = FocusNode();
+  bool _showMainSuggestions = false;
+  bool _showSecondSuggestions = false;
+
+  late String _startTime;
+  late String _endTime;
   double? _hoursCount;
 
-  // تحويل اليوم إلى «يوم تبديل مشترك بين ممرضتين» (تسليم + استلام بالساعة وحساب أوتوماتيك)
-  bool _enableHandoverSplit = false;
+  // قسم التبديل بين ممرضتين مفعّل تلقائياً دائماً بدون سويتش — بمجرد اختيار الممرضة المستلمة يُحسب الاثنان بالساعة أوتوماتيك!
   late TextEditingController _secondNurseCtrl;
   late TextEditingController _secondNurseFullRateCtrl;
-  TimeOfDay _outStartTod = const TimeOfDay(hour: 8, minute: 0);
-  TimeOfDay _swapTod = const TimeOfDay(hour: 20, minute: 0);
-  TimeOfDay _inEndTod = const TimeOfDay(hour: 8, minute: 0);
+  late TimeOfDay _outStartTod;
+  late TimeOfDay _swapTod;
+  late TimeOfDay _inEndTod;
   late TextEditingController _outPayOverrideCtrl;
   late TextEditingController _inPayOverrideCtrl;
 
@@ -64,7 +69,6 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
     _date = widget.serviceDay.date;
     final outDay = widget.pairedOutgoingDay;
     final inDay = widget.pairedIncomingDay;
-    _enableHandoverSplit = widget.initialEnableHandoverSplit || (outDay != null && inDay != null);
 
     final initOutNurse = outDay?.nurseName ?? widget.initialOutgoingNurseName ?? widget.serviceDay.nurseName;
     final initInNurse = inDay?.nurseName ?? widget.initialIncomingNurseName ?? '';
@@ -82,26 +86,52 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
           : (widget.serviceDay.nursePrice > 0 ? widget.serviceDay.nursePrice.toStringAsFixed(0) : ''),
     );
     _notesController = TextEditingController(text: widget.serviceDay.notes);
-    _shiftType = widget.serviceDay.shiftType.isNotEmpty ? widget.serviceDay.shiftType : 'hours12';
-    _startTime = widget.serviceDay.startTime;
-    _endTime = widget.serviceDay.endTime;
-    _hoursCount = widget.serviceDay.hoursCount;
+    _shiftType = widget.serviceDay.shiftType.isNotEmpty
+        ? widget.serviceDay.shiftType
+        : (widget.client.serviceType.isNotEmpty ? widget.client.serviceType : 'hours24');
+
+    // تعبئة وقت استلام الخدمة ووقت إنهائها تلقائياً دائماً مع إمكانية التعديل بضغطة واحدة
+    final TimeOfDay initialStartTod = _parseTimeToTod(widget.serviceDay.startTime) ??
+        (widget.serviceDay.checkInAt != null
+            ? TimeOfDay.fromDateTime(widget.serviceDay.checkInAt!.toLocal())
+            : const TimeOfDay(hour: 8, minute: 0));
+    final TimeOfDay initialEndTod = _parseTimeToTod(widget.serviceDay.endTime) ??
+        (widget.serviceDay.checkOutAt != null
+            ? TimeOfDay.fromDateTime(widget.serviceDay.checkOutAt!.toLocal())
+            : _suggestEndTod(initialStartTod, _shiftType));
+
+    _startTime = (widget.serviceDay.startTime != null && widget.serviceDay.startTime!.trim().isNotEmpty)
+        ? widget.serviceDay.startTime!.trim()
+        : _formatTimeOfDay(initialStartTod);
+    _endTime = (widget.serviceDay.endTime != null && widget.serviceDay.endTime!.trim().isNotEmpty)
+        ? widget.serviceDay.endTime!.trim()
+        : _formatTimeOfDay(initialEndTod);
+    _hoursCount = widget.serviceDay.hoursCount ?? AppProvider.standardShiftHoursForType(_shiftType);
+
     _secondNurseCtrl = TextEditingController(text: initInNurse);
     _secondNurseFullRateCtrl = TextEditingController(
       text: widget.client.nurseDailyPrice > 0 ? widget.client.nurseDailyPrice.toStringAsFixed(0) : '400',
     );
-    _outStartTod = _parseTimeToTod(outDay?.startTime) ?? const TimeOfDay(hour: 8, minute: 0);
+    _outStartTod = _parseTimeToTod(outDay?.startTime) ?? initialStartTod;
     _swapTod = _parseTimeToTod(inDay?.startTime ?? outDay?.endTime) ?? const TimeOfDay(hour: 20, minute: 0);
-    _inEndTod = _parseTimeToTod(inDay?.endTime) ??
-        (_shiftType == 'hours24'
-            ? const TimeOfDay(hour: 8, minute: 0)
-            : const TimeOfDay(hour: 20, minute: 0));
+    _inEndTod = _parseTimeToTod(inDay?.endTime) ?? _suggestEndTod(_outStartTod, _shiftType);
     _outPayOverrideCtrl = TextEditingController(
       text: outDay != null ? outDay.nursePrice.toStringAsFixed(0) : '',
     );
     _inPayOverrideCtrl = TextEditingController(
       text: inDay != null ? inDay.nursePrice.toStringAsFixed(0) : '',
     );
+
+    _mainNurseFocus.addListener(() {
+      if (!_mainNurseFocus.hasFocus && mounted) {
+        setState(() => _showMainSuggestions = false);
+      }
+    });
+    _secondNurseFocus.addListener(() {
+      if (!_secondNurseFocus.hasFocus && mounted) {
+        setState(() => _showSecondSuggestions = false);
+      }
+    });
   }
 
   TimeOfDay? _parseTimeToTod(String? label) {
@@ -110,8 +140,18 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
     return TimeOfDay(hour: (mins ~/ 60) % 24, minute: mins % 60);
   }
 
+  TimeOfDay _suggestEndTod(TimeOfDay start, String shiftType) {
+    int addHours = 12;
+    if (shiftType == 'hours24') addHours = 24;
+    if (shiftType == 'hours8') addHours = 8;
+    if (shiftType == 'hours10') addHours = 10;
+    return TimeOfDay(hour: (start.hour + addHours) % 24, minute: start.minute);
+  }
+
   @override
   void dispose() {
+    _mainNurseFocus.dispose();
+    _secondNurseFocus.dispose();
     _nurseNameController.dispose();
     _clientPriceController.dispose();
     _nursePriceController.dispose();
@@ -141,35 +181,156 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
   }
 
   void _autoSuggestEndTime(TimeOfDay start) {
-    int addHours = 12;
-    if (_shiftType == 'hours24') addHours = 24;
-    if (_shiftType == 'hours8') addHours = 8;
-    if (_shiftType == 'hours10') addHours = 10;
-
-    final newHour = (start.hour + addHours) % 24;
-    final end = TimeOfDay(hour: newHour, minute: start.minute);
+    final end = _suggestEndTod(start, _shiftType);
     setState(() {
       _endTime = _formatTimeOfDay(end);
+      _outStartTod = start;
+      _inEndTod = end;
     });
+  }
+
+  List<String> _searchCaregiverNames(AppProvider provider, String query, {String? excludeExact}) {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    final allNames = provider.allNurseNames;
+    final ex = excludeExact?.trim();
+    final results = <String>[];
+    for (final name in allNames) {
+      if (ex != null && ex.isNotEmpty && name == ex) continue;
+      final cg = provider.findCaregiverByName(name);
+      final activeCase = provider.getCaregiverCurrentCase(name);
+      if (matchesCaregiverQuery(
+        query: q,
+        nurseName: name,
+        caregiver: cg,
+        activeClientName: activeCase,
+      )) {
+        results.add(name);
+        if (results.length >= 7) break;
+      }
+    }
+    return results;
+  }
+
+  Widget _buildSuggestionsDropdown({
+    required AppProvider provider,
+    required List<String> matches,
+    required void Function(String name, CaregiverModel? cg) onPick,
+  }) {
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF0F766E), width: 1.3),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: matches.map((name) {
+          final cg = provider.findCaregiverByName(name);
+          final isBlocked = cg?.isBlocked == true;
+          final activeCase = provider.getCaregiverCurrentCase(name);
+          return InkWell(
+            onTap: () => onPick(name, cg),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isBlocked ? Icons.block_rounded : Icons.person_rounded,
+                    size: 18,
+                    color: isBlocked ? Colors.red : const Color(0xFF0F766E),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: isBlocked ? Colors.red.shade700 : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        if (cg != null && (cg.phone.isNotEmpty || cg.code.isNotEmpty || activeCase != null))
+                          Text(
+                            '${cg.code.isNotEmpty ? "كود: ${cg.code}" : ""}${cg.phone.isNotEmpty ? " • 📱 ${cg.phone}" : ""}${activeCase != null ? " • 👤 $activeCase" : ""}',
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (cg != null && cg.dailyPrice > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${cg.dailyPrice.toStringAsFixed(0)} ج',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final dateFormat = ArabicDateFmt.date;
-    final allNurses = provider.allNurseNames;
-    final matchedCaregiver = provider.findCaregiverByName(_nurseNameController.text.trim());
+    final mainQuery = _nurseNameController.text.trim();
+    final secondQuery = _secondNurseCtrl.text.trim();
+    final matchedCaregiver = provider.findCaregiverByName(mainQuery);
+    final bool hasHandoverSecondNurse =
+        secondQuery.isNotEmpty && !provider.isNurseNameMatch(mainQuery, secondQuery);
+
+    final mainMatches = _showMainSuggestions
+        ? _searchCaregiverNames(provider, mainQuery, excludeExact: matchedCaregiver?.name)
+        : const <String>[];
+    final matchedSecondCg = provider.findCaregiverByName(secondQuery);
+    final secondMatches = _showSecondSuggestions
+        ? _searchCaregiverNames(provider, secondQuery, excludeExact: matchedSecondCg?.name)
+        : const <String>[];
+
+    final fullHrs = AppProvider.standardShiftHoursForType(_shiftType);
+    final outHrs = _hoursBetweenTod(_outStartTod, _swapTod).clamp(0.5, fullHrs - 0.5);
+    final inHrs = (fullHrs - outHrs).clamp(0.5, fullHrs);
+    final outFullRate = _currentNursePrice > 0 ? _currentNursePrice : widget.client.nurseDailyPrice;
+    final inFullRate = double.tryParse(_secondNurseFullRateCtrl.text.trim()) ?? widget.client.nurseDailyPrice;
+    final autoOutPay = (outFullRate * (outHrs / fullHrs)).roundToDouble();
+    final autoInPay = (inFullRate * (inHrs / fullHrs)).roundToDouble();
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Container(
-          width: 580,
+          width: 600,
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.9,
+            maxHeight: MediaQuery.of(context).size.height * 0.92,
           ),
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(22),
           child: Form(
             key: _formKey,
             child: Column(
@@ -200,18 +361,19 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             'تعديل الوردية أو تبديل الممرض',
                             style: TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w900,
                               fontFamily: 'Cairo',
                               color: AppTheme.primary,
                             ),
                           ),
                           Text(
                             'العميل: ${widget.client.name} | يوم: ${dateFormat.format(_date)}',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: const TextStyle(
+                              fontSize: 13,
                               fontFamily: 'Cairo',
                               color: Color(0xFF334155),
-                             fontWeight: FontWeight.bold,),
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ],
                       ),
@@ -222,7 +384,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // Scrollable Form Fields
                 Flexible(
@@ -254,30 +416,47 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.calendar_month, color: AppTheme.primary, size: 20),
+                                const Icon(Icons.calendar_month, color: AppTheme.primary, size: 22),
                                 const SizedBox(width: 10),
-                                const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                const Text('تاريخ الوردية:', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold)),
                                 const Spacer(),
                                 Text(
                                   dateFormat.format(_date),
-                                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppTheme.primary),
+                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w900, color: AppTheme.primary),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
 
-                        // Nurse Name Field
+                        // Smart Search Nurse Field (NO giant 200+ chip wall — shows results ONLY while typing!)
                         TextFormField(
                           controller: _nurseNameController,
+                          focusNode: _mainNurseFocus,
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w900),
                           decoration: InputDecoration(
-                            labelText: 'اسم الممرض / مقدم الخدمة القائم بالوردية *',
-                            prefixIcon: const Icon(Icons.medical_services_outlined, color: Colors.teal),
+                            labelText: hasHandoverSecondNurse
+                                ? '1) الممرض المسلّم (المغادر) — ابحث بالاسم / التليفون / الرقم القومي *'
+                                : 'اسم الممرض القائم بالوردية — ابحث بالاسم / التليفون / الرقم القومي *',
+                            prefixIcon: const Icon(Icons.search_rounded, color: Colors.teal),
+                            suffixIcon: _nurseNameController.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear_rounded, size: 19),
+                                    tooltip: 'مسح والبحث عن ممرض آخر',
+                                    onPressed: () {
+                                      setState(() {
+                                        _nurseNameController.clear();
+                                        _showMainSuggestions = true;
+                                      });
+                                      _mainNurseFocus.requestFocus();
+                                    },
+                                  )
+                                : null,
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                             filled: true,
                             fillColor: Colors.grey.shade50,
-                            helperText: 'يمكنك كتابة ممرض بديل أو اختيار من القائمة أدناه',
+                            hintText: 'اكتب أول حروف الاسم أو رقم التليفون أو الرقم القومي...',
                           ),
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
@@ -285,59 +464,22 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             }
                             return null;
                           },
-                          onChanged: (_) => setState(() {}),
+                          onTap: () => setState(() => _showMainSuggestions = true),
+                          onChanged: (_) => setState(() => _showMainSuggestions = true),
+                        ),
+                        _buildSuggestionsDropdown(
+                          provider: provider,
+                          matches: mainMatches,
+                          onPick: (name, cg) {
+                            setState(() {
+                              _nurseNameController.text = name;
+                              _showMainSuggestions = false;
+                            });
+                            _mainNurseFocus.unfocus();
+                          },
                         ),
 
-                        // Quick nurse picker chips
-                        if (allNurses.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Icon(Icons.swap_horiz, size: 14, color: Colors.grey),
-                              const SizedBox(width: 4),
-                              Text(
-                                'تبديل سريع للممرض:',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: allNurses.map((name) {
-                              final isSelected = _nurseNameController.text.trim() == name;
-                              final cg = provider.findCaregiverByName(name);
-                              return ActionChip(
-                                avatar: cg != null && cg.isBlocked
-                                    ? const Icon(Icons.block, size: 14, color: Colors.red)
-                                    : (isSelected ? const Icon(Icons.check, size: 14, color: Colors.teal) : null),
-                                label: Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'Cairo',
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.bold,
-                                    color: cg != null && cg.isBlocked ? Colors.red : null,
-                                  ),
-                                ),
-                                backgroundColor: isSelected ? Colors.teal.shade100 : Colors.grey.shade100,
-                                side: BorderSide(
-                                  color: isSelected
-                                      ? Colors.teal
-                                      : (cg != null && cg.isBlocked ? Colors.red.shade300 : Colors.grey.shade300),
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _nurseNameController.text = name;
-                                  });
-                                },
-                              );
-                            }).toList(),
-                          ),
-                        ],
-
-                        // Smart Nurse Inquiry / Alert (تسأل يسجل بنفس الحسابات أم لا)
+                        // Smart Nurse Status / Rate Match Box
                         if (matchedCaregiver != null) ...[
                           const SizedBox(height: 10),
                           if (matchedCaregiver.isBlocked) ...[
@@ -355,7 +497,7 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                   Expanded(
                                     child: Text(
                                       'تحذير: هذا الممرض محظور بسبب مشاكل: ${matchedCaregiver.blockReason ?? "غير محدد"}',
-                                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'),
+                                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12.5, fontFamily: 'Cairo'),
                                     ),
                                   ),
                                 ],
@@ -363,9 +505,9 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             ),
                           ] else ...[
                             Container(
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.all(11),
                               decoration: BoxDecoration(
-                                color: Colors.teal.shade50.withOpacity(0.6),
+                                color: Colors.teal.shade50.withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: Colors.teal.shade300),
                               ),
@@ -374,88 +516,36 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.verified, color: Colors.teal, size: 20),
+                                      const Icon(Icons.verified, color: Colors.teal, size: 19),
                                       const SizedBox(width: 6),
-                                      Text(
-                                        'مقدم الخدمة مسجل بقاعدة البيانات (${matchedCaregiver.code})',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.teal, fontFamily: 'Cairo'),
-                                      ),
-                                      const Spacer(),
-                                      if (matchedCaregiver.isCurrentlyWorking || provider.getCaregiverCurrentCase(matchedCaregiver.name) != null)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.green.shade100,
-                                            borderRadius: BorderRadius.circular(6),
-                                            border: Border.all(color: Colors.green),
-                                          ),
-                                          child: Text(
-                                            'يعمل الآن مع: ${provider.getCaregiverCurrentCase(matchedCaregiver.name) ?? matchedCaregiver.currentClientName ?? ""}',
-                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF14532D), fontFamily: 'Cairo'),
-                                          ),
+                                      Expanded(
+                                        child: Text(
+                                          'مقدم الخدمة مسجل بقاعدة البيانات (${matchedCaregiver.code}) • السعر المعتمد: ${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج/يوم',
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.teal, fontFamily: 'Cairo'),
                                         ),
+                                      ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'السعر المعتمد للممرض: ${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج.م / يوم (${matchedCaregiver.shiftPreferenceArabic})',
-                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade800, fontFamily: 'Cairo', fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (double.tryParse(_nursePriceController.text.trim()) == matchedCaregiver.dailyPrice) ...[
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.green.shade100,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.check, size: 14, color: Colors.green),
-                                          SizedBox(width: 4),
-                                          Text(
-                                            'يتم التسجيل بنفس الحسابات والسعر المعتمد للممرض',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green, fontFamily: 'Cairo'),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ] else ...[
-                                    Text(
-                                      'هل تريد تسجيل الوردية بنفس الحسابات والأسعار المسجلة له (${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج)؟',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontFamily: 'Cairo'),
-                                    ),
+                                  if (double.tryParse(_nursePriceController.text.trim()) != matchedCaregiver.dailyPrice &&
+                                      matchedCaregiver.dailyPrice > 0) ...[
                                     const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        ElevatedButton.icon(
-                                          onPressed: () {
-                                            setState(() {
-                                              _nursePriceController.text = matchedCaregiver.dailyPrice.toStringAsFixed(0);
-                                            });
-                                          },
-                                          icon: const Icon(Icons.check, size: 14),
-                                          label: Text(
-                                            'نعم، تطبيق حسابه المعتمد (${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج)',
-                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
-                                          ),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.teal,
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                            elevation: 0,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        TextButton(
-                                          onPressed: () {},
-                                          child: Text(
-                                            'لا، استخدام سعر مخصص (${_nursePriceController.text} ج)',
-                                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF334155), fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ],
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        setState(() {
+                                          _nursePriceController.text = matchedCaregiver.dailyPrice.toStringAsFixed(0);
+                                        });
+                                      },
+                                      icon: const Icon(Icons.check, size: 14),
+                                      label: Text(
+                                        'تطبيق سعره المعتمد (${matchedCaregiver.dailyPrice.toStringAsFixed(0)} ج)',
+                                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.teal,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        elevation: 0,
+                                      ),
                                     ),
                                   ],
                                 ],
@@ -463,11 +553,12 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             ),
                           ],
                         ],
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
 
                         // Shift Type Dropdown
                         DropdownButtonFormField<String>(
                           value: _shiftType,
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             labelText: 'نوع الوردية وساعات العمل',
                             prefixIcon: const Icon(Icons.schedule, color: Colors.indigo),
@@ -483,88 +574,78 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             DropdownMenuItem(value: 'custom', child: Text('ساعات عمل مخصصة')),
                           ],
                           onChanged: (val) {
-                            if (val != null) setState(() => _shiftType = val);
+                            if (val != null) {
+                              setState(() {
+                                _shiftType = val;
+                                final curStart = _parseTimeToTod(_startTime) ?? const TimeOfDay(hour: 8, minute: 0);
+                                final nextEnd = _suggestEndTod(curStart, val);
+                                _endTime = _formatTimeOfDay(nextEnd);
+                                _inEndTod = nextEnd;
+                                _hoursCount = AppProvider.standardShiftHoursForType(val);
+                              });
+                            }
                           },
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
 
-                        // Shift Timing (Check-in & Check-out Handover)
+                        // Always Auto-Filled Shift Timing (Editable in 1 click)
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.blueGrey.shade100),
+                            border: Border.all(color: Colors.blueGrey.shade200),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
+                              const Row(
                                 children: [
-                                  const Icon(Icons.timer_outlined, size: 16, color: AppTheme.primary),
-                                  const SizedBox(width: 6),
-                                  const Text(
-                                    'وقت استلام الخدمة ووقت إنهائها (التسليم):',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
-                                  ),
-                                  const Spacer(),
-                                  if (_startTime != null || _endTime != null)
-                                    TextButton(
-                                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                      onPressed: () {
-                                        setState(() {
-                                          _startTime = null;
-                                          _endTime = null;
-                                        });
-                                      },
-                                      child: const Text('مسح الأوقات', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold)),
+                                  Icon(Icons.timer_outlined, size: 18, color: AppTheme.primary),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'وقت استلام الخدمة ووقت إنهائها (مضبوط تلقائياً — اضغط للتعديل):',
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900),
                                     ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  // Start Time Picker
                                   Expanded(
                                     child: InkWell(
                                       onTap: () async {
-                                        final picked = await showTimePicker(
-                                          context: context,
-                                          initialTime: const TimeOfDay(hour: 8, minute: 0),
-                                        );
+                                        final init = _parseTimeToTod(_startTime) ?? const TimeOfDay(hour: 8, minute: 0);
+                                        final picked = await showTimePicker(context: context, initialTime: init);
                                         if (picked != null) {
-                                          setState(() {
-                                            _startTime = _formatTimeOfDay(picked);
-                                            _autoSuggestEndTime(picked);
-                                          });
+                                          setState(() => _startTime = _formatTimeOfDay(picked));
+                                          _autoSuggestEndTime(picked);
                                         }
                                       },
+                                      borderRadius: BorderRadius.circular(8),
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: Colors.grey.shade300),
+                                          border: Border.all(color: Colors.teal.shade300),
                                         ),
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             const Row(
                                               children: [
-                                                Icon(Icons.login, size: 14, color: Colors.teal),
+                                                Icon(Icons.login, size: 15, color: Colors.teal),
                                                 SizedBox(width: 4),
-                                                Text('وقت الاستلام (حضور)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                Text('وقت الاستلام (حضور)', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                               ],
                                             ),
                                             const SizedBox(height: 3),
                                             Text(
-                                              _startTime ?? 'انقر للتحديد',
-                                              style: TextStyle(
-                                                fontFamily: 'Cairo',
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.bold,
-                                                color: _startTime != null ? AppTheme.primary : Colors.grey.shade500,
-                                              ),
+                                              _startTime,
+                                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w900, color: AppTheme.primary),
                                             ),
                                           ],
                                         ),
@@ -572,46 +653,40 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  // End Time Picker
                                   Expanded(
                                     child: InkWell(
                                       onTap: () async {
-                                        final picked = await showTimePicker(
-                                          context: context,
-                                          initialTime: const TimeOfDay(hour: 20, minute: 0),
-                                        );
+                                        final init = _parseTimeToTod(_endTime) ?? const TimeOfDay(hour: 20, minute: 0);
+                                        final picked = await showTimePicker(context: context, initialTime: init);
                                         if (picked != null) {
                                           setState(() {
                                             _endTime = _formatTimeOfDay(picked);
+                                            _inEndTod = picked;
                                           });
                                         }
                                       },
+                                      borderRadius: BorderRadius.circular(8),
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: Colors.grey.shade300),
+                                          border: Border.all(color: Colors.deepOrange.shade300),
                                         ),
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             const Row(
                                               children: [
-                                                Icon(Icons.logout, size: 14, color: Colors.deepOrange),
+                                                Icon(Icons.logout, size: 15, color: Colors.deepOrange),
                                                 SizedBox(width: 4),
-                                                Text('وقت الإنهاء (تسليم)', style: TextStyle(fontSize: 10, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                                Text('وقت الإنهاء (تسليم)', style: TextStyle(fontSize: 11, color: Color(0xFF334155), fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                                               ],
                                             ),
                                             const SizedBox(height: 3),
                                             Text(
-                                              _endTime ?? 'انقر للتحديد',
-                                              style: TextStyle(
-                                                fontFamily: 'Cairo',
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.bold,
-                                                color: _endTime != null ? AppTheme.primary : Colors.grey.shade500,
-                                              ),
+                                              _endTime,
+                                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 14.5, fontWeight: FontWeight.w900, color: AppTheme.primary),
                                             ),
                                           ],
                                         ),
@@ -623,28 +698,28 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
 
-                        // Rates: Client Price & Nurse Daily Rate
+                        // Prices Row
                         Row(
                           children: [
                             Expanded(
                               child: TextFormField(
                                 controller: _clientPriceController,
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900),
                                 decoration: InputDecoration(
-                                  labelText: 'سعر اليوم للعميل (ج)*',
-                                  prefixIcon: const Icon(Icons.person, color: Colors.blue),
+                                  labelText: 'سعر اليوم للعميل (ج) *',
+                                  prefixIcon: const Icon(Icons.person_outline, color: Colors.blue),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                   filled: true,
                                   fillColor: Colors.grey.shade50,
                                 ),
-                                onChanged: (_) => setState(() {}),
-                                validator: (val) {
-                                  if (val == null || val.trim().isEmpty) return 'مطلوب';
-                                  if (double.tryParse(val.trim()) == null) return 'رقم غير صحيح';
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty || double.tryParse(v) == null) return 'أدخل سعراً صحيحاً';
                                   return null;
                                 },
+                                onChanged: (_) => setState(() {}),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -652,56 +727,225 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                               child: TextFormField(
                                 controller: _nursePriceController,
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900),
                                 decoration: InputDecoration(
-                                  labelText: 'يومية الممرض (ج)*',
+                                  labelText: hasHandoverSecondNurse ? 'يومية المسلّمة الكاملة (ج) *' : 'يومية الممرض (ج) *',
                                   prefixIcon: const Icon(Icons.medical_services, color: Colors.teal),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                   filled: true,
                                   fillColor: Colors.grey.shade50,
                                 ),
-                                onChanged: (_) => setState(() {}),
-                                validator: (val) {
-                                  if (val == null || val.trim().isEmpty) return 'مطلوب';
-                                  if (double.tryParse(val.trim()) == null) return 'رقم غير صحيح';
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty || double.tryParse(v) == null) return 'أدخل أجر الممرض';
                                   return null;
                                 },
+                                onChanged: (_) => setState(() {}),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
 
-                        // Profit difference preview badge
+                        // Profit Indicator
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: _currentProfit >= 0 ? const Color(0xFFE6FBF5) : Colors.red.shade50,
+                            color: _currentProfit >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: _currentProfit >= 0 ? const Color(0xFF00D09C) : Colors.red.shade200,
+                              color: _currentProfit >= 0 ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5),
                             ),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'ربح الشركة من هذه الوردية:',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'Cairo',
-                                  color: _currentProfit >= 0 ? const Color(0xFF047857) : Colors.red,
-                                ),
-                              ),
+                              const Text('ربح الشركة من هذه الوردية:', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold)),
                               Text(
                                 '${_currentProfit.toStringAsFixed(0)} ج.م',
                                 style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w900,
                                   fontFamily: 'Cairo',
                                   color: _currentProfit >= 0 ? const Color(0xFF047857) : Colors.red,
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Always-On Dual-Nurse Hourly Handover Section (NO switch needed!)
+                        Container(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: hasHandoverSecondNurse ? const Color(0xFFF5F3FF) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: hasHandoverSecondNurse ? const Color(0xFF8B5CF6) : const Color(0xFFCBD5E1),
+                              width: hasHandoverSecondNurse ? 1.6 : 1.1,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.swap_horiz_rounded, color: Color(0xFF6D28D9), size: 20),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '🔄 تبديل بين ممرضتين في نفس اليوم (حساب الاثنين بالساعة تلقائياً)',
+                                      style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'اختياري: ابحث عن الممرضة المستلمة الجديدة فقط إذا حدث تبديل في نفس اليوم — سيُحسب أجر الاثنتين بالساعة أوتوماتيك.',
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _secondNurseCtrl,
+                                focusNode: _secondNurseFocus,
+                                onTap: () => setState(() => _showSecondSuggestions = true),
+                                onChanged: (_) => setState(() => _showSecondSuggestions = true),
+                                style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900),
+                                decoration: InputDecoration(
+                                  labelText: '2) الممرضة المستلمة الجديدة (ابحث بالاسم / التليفون / الرقم القومي)',
+                                  hintText: 'اتركها فارغة إذا كانت وردية ممرضة واحدة فقط...',
+                                  prefixIcon: const Icon(Icons.person_search_rounded, color: Color(0xFF6D28D9)),
+                                  suffixIcon: _secondNurseCtrl.text.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear_rounded, size: 18),
+                                          onPressed: () {
+                                            setState(() {
+                                              _secondNurseCtrl.clear();
+                                              _showSecondSuggestions = false;
+                                            });
+                                          },
+                                        )
+                                      : null,
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                              _buildSuggestionsDropdown(
+                                provider: provider,
+                                matches: secondMatches,
+                                onPick: (name, cg) {
+                                  setState(() {
+                                    _secondNurseCtrl.text = name;
+                                    if (cg != null && cg.dailyPrice > 0) {
+                                      _secondNurseFullRateCtrl.text = cg.dailyPrice.toStringAsFixed(0);
+                                    }
+                                    _showSecondSuggestions = false;
+                                  });
+                                  _secondNurseFocus.unfocus();
+                                },
+                              ),
+                              if (hasHandoverSecondNurse) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _secondNurseFullRateCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setState(() {}),
+                                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900),
+                                        decoration: InputDecoration(
+                                          labelText: 'يومية الجديدة الكاملة (ج)',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton.icon(
+                                      icon: const Icon(Icons.access_time_rounded, size: 16),
+                                      label: Text('ساعة التبديل: ${_formatTimeOfDay(_swapTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900)),
+                                      onPressed: () async {
+                                        final p = await showTimePicker(context: context, initialTime: _swapTod);
+                                        if (p != null) setState(() => _swapTod = p);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    OutlinedButton(
+                                      onPressed: () async {
+                                        final p = await showTimePicker(context: context, initialTime: _outStartTod);
+                                        if (p != null) setState(() => _outStartTod = p);
+                                      },
+                                      child: Text('بداية المغادرة: ${_formatTimeOfDay(_outStartTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                    ),
+                                    OutlinedButton(
+                                      onPressed: () async {
+                                        final p = await showTimePicker(context: context, initialTime: _inEndTod);
+                                        if (p != null) setState(() => _inEndTod = p);
+                                      },
+                                      child: Text('نهاية الجديدة: ${_formatTimeOfDay(_inEndTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _outPayOverrideCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(
+                                          labelText: 'أجر المغادرة (${outHrs.toStringAsFixed(0)} س)',
+                                          hintText: '${autoOutPay.toStringAsFixed(0)} ج (تلقائي)',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _inPayOverrideCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(
+                                          labelText: 'أجر الجديدة (${inHrs.toStringAsFixed(0)} س)',
+                                          hintText: '${autoInPay.toStringAsFixed(0)} ج (تلقائي)',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0xFF6EE7B7)),
+                                  ),
+                                  child: Text(
+                                    '✅ العميل يُحسب عليه يوم واحد فقط (${_currentClientPrice.toStringAsFixed(0)} ج) — المغادرة (${outHrs.toStringAsFixed(0)} س): ${autoOutPay.toStringAsFixed(0)} ج | الجديدة (${inHrs.toStringAsFixed(0)} س): ${autoInPay.toStringAsFixed(0)} ج',
+                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -720,182 +964,13 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                             hintText: 'مثال: تم التبديل مع ممرض بديل لظرف طارئ',
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        // خيار تحويل هذا اليوم إلى يوم تبديل مشترك بين ممرضتين
-                        Builder(builder: (_) {
-                          final fullHrs = AppProvider.standardShiftHoursForType(_shiftType);
-                          final outHrs = _hoursBetweenTod(_outStartTod, _swapTod).clamp(0.5, fullHrs - 0.5);
-                          final inHrs = (fullHrs - outHrs).clamp(0.5, fullHrs);
-                          final outFullRate = _currentNursePrice > 0 ? _currentNursePrice : widget.client.nurseDailyPrice;
-                          final inFullRate = double.tryParse(_secondNurseFullRateCtrl.text.trim()) ?? widget.client.nurseDailyPrice;
-                          final autoOutPay = (outFullRate * (outHrs / fullHrs)).roundToDouble();
-                          final autoInPay = (inFullRate * (inHrs / fullHrs)).roundToDouble();
-
-                          return Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _enableHandoverSplit ? const Color(0xFFF5F3FF) : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: _enableHandoverSplit ? const Color(0xFF8B5CF6) : const Color(0xFFCBD5E1),
-                                width: _enableHandoverSplit ? 1.5 : 1.0,
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SwitchListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                  activeColor: const Color(0xFF6D28D9),
-                                  value: _enableHandoverSplit,
-                                  onChanged: (v) => setState(() => _enableHandoverSplit = v),
-                                  title: const Text(
-                                    '🔄 يوم تبديل بين ممرضتين (إظهار الاثنين بالساعة وحساب أوتوماتيك)',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
-                                  ),
-                                  subtitle: const Text(
-                                    'فعّل ده عشان تسجّل مين سلّمت الساعة كام ومين استلمت الساعة كام في نفس اليوم',
-                                    style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                                if (_enableHandoverSplit) ...[
-                                  const SizedBox(height: 8),
-                                  TextField(
-                                    controller: _secondNurseCtrl,
-                                    onChanged: (_) => setState(() {}),
-                                    decoration: InputDecoration(
-                                      labelText: 'اسم الممرضة المستلمة الجديدة *',
-                                      isDense: true,
-                                      filled: true,
-                                      fillColor: Colors.white,
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    ),
-                                  ),
-                                  if (allNurses.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 5,
-                                      runSpacing: 4,
-                                      children: allNurses.take(15).map((n) {
-                                        final sel = _secondNurseCtrl.text.trim() == n;
-                                        return ActionChip(
-                                          label: Text(n, style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
-                                          backgroundColor: sel ? const Color(0xFFDDD6FE) : Colors.white,
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: () {
-                                            final cg = provider.findCaregiverByName(n);
-                                            setState(() {
-                                              _secondNurseCtrl.text = n;
-                                              if (cg != null && cg.dailyPrice > 0) {
-                                                _secondNurseFullRateCtrl.text = cg.dailyPrice.toStringAsFixed(0);
-                                              }
-                                            });
-                                          },
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _secondNurseFullRateCtrl,
-                                          keyboardType: TextInputType.number,
-                                          onChanged: (_) => setState(() {}),
-                                          decoration: InputDecoration(
-                                            labelText: 'يومية الجديدة الكاملة (ج)',
-                                            isDense: true,
-                                            filled: true,
-                                            fillColor: Colors.white,
-                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      OutlinedButton.icon(
-                                        icon: const Icon(Icons.access_time_rounded, size: 15),
-                                        label: Text('ساعة التبديل: ${_formatTimeOfDay(_swapTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
-                                        onPressed: () async {
-                                          final p = await showTimePicker(context: context, initialTime: _swapTod);
-                                          if (p != null) setState(() => _swapTod = p);
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 6,
-                                    children: [
-                                      OutlinedButton(
-                                        onPressed: () async {
-                                          final p = await showTimePicker(context: context, initialTime: _outStartTod);
-                                          if (p != null) setState(() => _outStartTod = p);
-                                        },
-                                        child: Text('بداية المغادرة: ${_formatTimeOfDay(_outStartTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
-                                      ),
-                                      OutlinedButton(
-                                        onPressed: () async {
-                                          final p = await showTimePicker(context: context, initialTime: _inEndTod);
-                                          if (p != null) setState(() => _inEndTod = p);
-                                        },
-                                        child: Text('نهاية الجديدة: ${_formatTimeOfDay(_inEndTod)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _outPayOverrideCtrl,
-                                          keyboardType: TextInputType.number,
-                                          decoration: InputDecoration(
-                                            labelText: 'أجر المغادرة (${outHrs.toStringAsFixed(0)} س)',
-                                            hintText: '${autoOutPay.toStringAsFixed(0)} ج (تلقائي)',
-                                            isDense: true,
-                                            filled: true,
-                                            fillColor: Colors.white,
-                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _inPayOverrideCtrl,
-                                          keyboardType: TextInputType.number,
-                                          decoration: InputDecoration(
-                                            labelText: 'أجر الجديدة (${inHrs.toStringAsFixed(0)} س)',
-                                            hintText: '${autoInPay.toStringAsFixed(0)} ج (تلقائي)',
-                                            isDense: true,
-                                            filled: true,
-                                            fillColor: Colors.white,
-                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '✅ العميل يُحسب عليه يوم واحد فقط (${_currentClientPrice.toStringAsFixed(0)} ج) — المغادرة: ${autoOutPay.toStringAsFixed(0)} ج | الجديدة: ${autoInPay.toStringAsFixed(0)} ج',
-                                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-                        }),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
-                // Submit & Cancel Day Buttons
+                // Submit & Cancel/Delete Day Buttons
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -911,29 +986,22 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                           : const Icon(Icons.save_rounded),
                       label: Text(
-                        _isSubmitting ? 'جاري الحفظ...' : 'حفظ التعديلات وتحديث الحسابات',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
+                        _isSubmitting
+                            ? 'جاري الحفظ...'
+                            : (hasHandoverSecondNurse
+                                ? 'حفظ يوم التبديل (الاثنين بالساعة) وتحديث الحسابات'
+                                : 'حفظ التعديلات وتحديث الحسابات'),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, fontFamily: 'Cairo'),
                       ),
                       onPressed: _isSubmitting
                           ? null
                           : () async {
                               if (!_formKey.currentState!.validate()) return;
-                              if (_enableHandoverSplit) {
+                              if (hasHandoverSecondNurse) {
                                 final secName = _secondNurseCtrl.text.trim();
-                                if (secName.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('يرجى اختيار أو كتابة اسم الممرضة المستلمة الجديدة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)), backgroundColor: Colors.red),
-                                  );
-                                  return;
-                                }
                                 setState(() => _isSubmitting = true);
-                                final fullHrs = AppProvider.standardShiftHoursForType(_shiftType);
-                                final outHrs = _hoursBetweenTod(_outStartTod, _swapTod).clamp(0.5, fullHrs - 0.5);
-                                final inHrs = (fullHrs - outHrs).clamp(0.5, fullHrs);
-                                final outFullRate = _currentNursePrice > 0 ? _currentNursePrice : widget.client.nurseDailyPrice;
-                                final inFullRate = double.tryParse(_secondNurseFullRateCtrl.text.trim()) ?? widget.client.nurseDailyPrice;
-                                final outPay = double.tryParse(_outPayOverrideCtrl.text.trim()) ?? (outFullRate * (outHrs / fullHrs)).roundToDouble();
-                                final inPay = double.tryParse(_inPayOverrideCtrl.text.trim()) ?? (inFullRate * (inHrs / fullHrs)).roundToDouble();
+                                final outPay = double.tryParse(_outPayOverrideCtrl.text.trim()) ?? autoOutPay;
+                                final inPay = double.tryParse(_inPayOverrideCtrl.text.trim()) ?? autoInPay;
 
                                 await provider.saveHandoverSplitDay(
                                   clientId: widget.client.id,
@@ -1031,6 +1099,12 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                   notes:
                                       'إلغاء يوم خدمة من شاشة التعديل (رد ${widget.serviceDay.clientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
                                 );
+                              } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                                await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                                  clientId: widget.client.id,
+                                  date: _date,
+                                  notes: 'إلغاء يوم خدمة من شاشة التعديل بدون زيادة رصيد العميل (وهدان)',
+                                );
                               } else if (action == DeleteServiceDayAction.removeManualOverrideOnly && isExplicit) {
                                 await provider.deleteServiceDay(widget.serviceDay.id, markAsDayOff: false);
                               }
@@ -1041,17 +1115,86 @@ class _EditServiceDayDialogState extends State<EditServiceDayDialog> {
                                     content: Text(
                                       action == DeleteServiceDayAction.markDayOffRefund
                                           ? 'تم إلغاء اليوم ← زاد رصيد ${widget.client.name} بمبلغ +${widget.serviceDay.clientPrice.toStringAsFixed(0)} ج.م'
-                                          : 'تم حذف التعديل اليدوي فقط (يبقى اليوم تلقائياً في العقد)',
+                                          : (action == DeleteServiceDayAction.deleteWithoutClientRefund
+                                              ? 'تم إلغاء / حذف اليوم بدون زيادة رصيد ${widget.client.name} ✓'
+                                              : 'تم حذف التعديل اليدوي فقط (يبقى اليوم تلقائياً في العقد)'),
                                       style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                     ),
                                     backgroundColor: action == DeleteServiceDayAction.markDayOffRefund
                                         ? const Color(0xFF059669)
-                                        : Colors.blueGrey.shade700,
+                                        : (action == DeleteServiceDayAction.deleteWithoutClientRefund
+                                            ? const Color(0xFFD97706)
+                                            : Colors.blueGrey.shade700),
                                   ),
                                 );
                               }
                             },
                     ),
+                    if (provider.isManager) ...[
+                      const SizedBox(height: 6),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFB45309),
+                          backgroundColor: const Color(0xFFFFFBEB),
+                          side: const BorderSide(color: Color(0xFFF59E0B), width: 1.4),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.delete_forever_rounded, size: 19),
+                        label: const Text(
+                          'إلغاء / حذف هذا اليوم (بدون زيادة رصيد العميل — وهدان)',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, fontFamily: 'Cairo'),
+                        ),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () async {
+                                final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (c) => Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: AlertDialog(
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                      title: const Text('تأكيد الحذف بدون زيادة رصيد العميل', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 15.5)),
+                                      content: Text(
+                                        'سيتم حذف يوم ${dateFormat.format(_date)} وإلغاؤه من حساب الممرض، مع تثبيت رصيد العميل (${widget.client.name}) كما هو بالضبط بدون زيادته وبدون المساس بالخزينة.\n\nهل تريد المتابعة؟',
+                                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold, height: 1.5),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(c, false),
+                                          child: const Text('تراجع', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                        ),
+                                        ElevatedButton(
+                                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), foregroundColor: Colors.white),
+                                          onPressed: () => Navigator.pop(c, true),
+                                          child: const Text('نعم، احذف بدون زيادة الرصيد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                                if (ok != true) return;
+                                setState(() => _isSubmitting = true);
+                                await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                                  clientId: widget.client.id,
+                                  date: _date,
+                                  notes: 'إلغاء / حذف يوم خدمة بدون زيادة رصيد العميل (صلاحية أ/ وهدان)',
+                                );
+                                if (context.mounted) {
+                                  Navigator.pop(context, true);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'تم حذف يوم ${dateFormat.format(_date)} بدون زيادة رصيد ${widget.client.name} ✓',
+                                        style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                      ),
+                                      backgroundColor: const Color(0xFFD97706),
+                                    ),
+                                  );
+                                }
+                              },
+                      ),
+                    ],
                   ],
                 ),
               ],

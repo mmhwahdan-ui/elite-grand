@@ -7,6 +7,7 @@ import '../utils/arabic_date_format.dart';
 enum DeleteServiceDayAction {
   cancel,
   markDayOffRefund,
+  deleteWithoutClientRefund,
   removeManualOverrideOnly,
 }
 
@@ -192,6 +193,36 @@ Future<DeleteServiceDayAction?> showDeleteServiceDayDialog({
                   ),
                   textAlign: TextAlign.center,
                 ),
+                if (provider.isManager) ...[
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.pop(ctx, DeleteServiceDayAction.deleteWithoutClientRefund),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD97706),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 1,
+                    ),
+                    icon: const Icon(Icons.delete_forever_rounded, size: 20),
+                    label: const Text(
+                      'إلغاء / حذف هذا اليوم (بدون زيادة رصيد العميل — صلاحية أ/ وهدان)',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'يحذف اليوم ويخصمه من الممرض، مع تثبيت رصيد العميل كما هو بالمللي (بدون زيادته وبدون المساس بالخزينة).',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF92400E),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 if (inContract && isExplicitManualRecord) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

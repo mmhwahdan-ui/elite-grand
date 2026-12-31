@@ -1106,6 +1106,23 @@ class ClientDetailScreen extends StatelessWidget {
                                                       date: inDay.date,
                                                       notes: 'إلغاء يوم تبديل وردية (رد ${totalClientPrice.toStringAsFixed(0)} ج لرصيد العميل)',
                                                     );
+                                                  } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                                                    await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                                                      clientId: client.id,
+                                                      date: inDay.date,
+                                                      notes: 'إلغاء يوم تبديل بدون زيادة رصيد العميل (وهدان)',
+                                                    );
+                                                    if (context.mounted) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        SnackBar(
+                                                          content: Text(
+                                                            'تم حذف يوم ${dateFormat.format(inDay.date)} بدون زيادة رصيد ${client.name} ✓',
+                                                            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                          ),
+                                                          backgroundColor: const Color(0xFFD97706),
+                                                        ),
+                                                      );
+                                                    }
                                                   } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
                                                     await provider.deleteServiceDay(outDay.id, markAsDayOff: false);
                                                     await provider.deleteServiceDay(inDay.id, markAsDayOff: false);
@@ -1480,6 +1497,23 @@ class ClientDetailScreen extends StatelessWidget {
                                                       style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                                                     ),
                                                     backgroundColor: const Color(0xFF059669),
+                                                  ),
+                                                );
+                                              }
+                                            } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                                              await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                                                clientId: client.id,
+                                                date: day.date,
+                                                notes: 'إلغاء يوم خدمة بدون زيادة رصيد العميل (وهدان)',
+                                              );
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'تم حذف يوم ${dateFormat.format(day.date)} بدون زيادة رصيد ${client.name} ✓',
+                                                      style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                                                    ),
+                                                    backgroundColor: const Color(0xFFD97706),
                                                   ),
                                                 );
                                               }

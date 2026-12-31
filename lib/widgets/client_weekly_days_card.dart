@@ -365,6 +365,12 @@ class _ClientWeeklyDaysCardState extends State<ClientWeeklyDaysCard> {
             ),
           );
         }
+      } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+        await provider.cancelServiceDayWithoutIncreasingClientBalance(
+          clientId: client.id,
+          date: date,
+          notes: 'حذف يوم خدمة من الجدول الأسبوعي بدون زيادة رصيد العميل (وهدان)',
+        );
       } else if (action == DeleteServiceDayAction.removeManualOverrideOnly && isExplicit) {
         await provider.deleteServiceDay(logged.id, markAsDayOff: false);
       }

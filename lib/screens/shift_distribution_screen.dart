@@ -1728,6 +1728,23 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                             ),
                           );
                         }
+                      } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                        await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                          clientId: client.id,
+                          date: date,
+                          notes: 'حذف يوم خدمة بدون زيادة رصيد العميل (وهدان)',
+                        );
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'تم حذف يوم ${dateFmt.format(date)} بدون زيادة رصيد ${client.name} ✓',
+                                style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
+                              ),
+                              backgroundColor: const Color(0xFFD97706),
+                            ),
+                          );
+                        }
                       } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
                         await provider.revertShiftToContractDefault(clientId: client.id, date: date);
                         if (mounted) {
@@ -1787,6 +1804,12 @@ class _ShiftDistributionScreenState extends State<ShiftDistributionScreen> {
                               ),
                             );
                           }
+                        } else if (action == DeleteServiceDayAction.deleteWithoutClientRefund) {
+                          await provider.cancelServiceDayWithoutIncreasingClientBalance(
+                            clientId: client.id,
+                            date: date,
+                            notes: 'حذف يوم خدمة بدون زيادة رصيد العميل (وهدان)',
+                          );
                         } else if (action == DeleteServiceDayAction.removeManualOverrideOnly) {
                           await provider.revertShiftToContractDefault(clientId: client.id, date: date);
                         }
