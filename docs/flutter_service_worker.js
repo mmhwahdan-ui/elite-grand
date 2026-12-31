@@ -1,4 +1,4 @@
-const APP_CACHE = 'elite-grand-app-v81';
+const APP_CACHE = 'elite-grand-app-v82';
 const IMMUTABLE_CACHE = 'elite-grand-static-v2';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
@@ -35,6 +35,14 @@ self.addEventListener('activate', (event) => {
         })
       );
     }).then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((clients) => {
+        for (const client of clients) {
+          try {
+            client.postMessage({ type: 'EG_FORCE_UPDATE', cache: APP_CACHE });
+          } catch (_) {}
+        }
+      })
   );
 });
 
@@ -75,10 +83,12 @@ function isAppBundleAsset(event, url) {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // 1. NEVER cache Firebase RTDB, local APIs, or non-GET requests
+  // 1. NEVER cache Firebase RTDB, local APIs, app_version.json, or non-GET requests
   if (
     url.hostname.includes('firebaseio.com') ||
     url.pathname.includes('/api/') ||
+    url.pathname.endsWith('app_version.json') ||
+    url.pathname.endsWith('sw.js') ||
     event.request.method !== 'GET'
   ) {
     return;

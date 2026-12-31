@@ -80560,12 +80560,12 @@ B.b.A(i,A.a([h,A.cF(a1,a1,q?4:6)],g))}h=A.d(20)
 f=q?7:10
 e=B.j.aD(0.14)
 d=A.d(20)
-c=a2.go!=="v81"
+c=a2.go!=="v82"
 b=c?B.ax:B.rt
 b=A.I(b,c?1.5:1)
 a=A.a([B.Jr],g)
 if(p)B.b.A(a,A.a([B.aB,B.bg_],g))
-if(a2.go!=="v81")B.b.A(a,A.a([B.aB,A.f(a1,a1,B.i,a1,a1,B.xo,a1,7,a1,a1,a1,a1,7)],g))
+if(a2.go!=="v82")B.b.A(a,A.a([B.aB,A.f(a1,a1,B.i,a1,a1,B.xo,a1,7,a1,a1,a1,a1,7)],g))
 i.push(A.pO(A.aH(!1,h,!0,A.f(a1,A.o(a,B.h,B.e,B.y,0,a1,a1),B.i,a1,a1,new A.k(e,a1,b,d,a1,a1,B.l),a1,a1,B.dF,new A.a6(f,6,f,6),a1,a1,a1),a1,!0,a1,a1,a1,a1,a1,a1,a1,a1,a1,a1,new A.bs7(a3),a1,a1,a1,a1,a1,a1,a1),a1,"\u062f\u0644\u064a\u0644 \u0627\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0627\u0644\u0645\u0635\u0648\u0651\u0631 \u0628\u0627\u0644\u0639\u0627\u0645\u064a\u0629 (\u0634\u0627\u0645\u0644 \u0643\u0644 \u0627\u0644\u0634\u0627\u0634\u0627\u062a \u0648\u0637\u0631\u0642 \u0627\u0644\u062a\u0639\u062f\u064a\u0644)",a1,a1))
 i.push(A.cF(a1,a1,q?4:6))
 if(a2.gcI()||a2.gek()){h=A.d(20)
@@ -80763,7 +80763,7 @@ case 1:return B.ty
 case 3:return B.Id
 case 4:return B.Iw
 case 0:default:return B.Ie}},
-a7U(a,b){var s="\u0633\u062d\u0627\u0628\u064a \u0645\u062a\u0635\u0644 \u2022 v81"
+a7U(a,b){var s="\u0633\u062d\u0627\u0628\u064a \u0645\u062a\u0635\u0644 \u2022 v82"
 if(b)return"\u0645\u0639\u0644\u0642 \u0644\u0644\u0645\u0632\u0627\u0645\u0646\u0629"
 switch(a.a){case 2:return s
 case 1:return"\u062c\u0627\u0631\u064a \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629..."
@@ -101528,7 +101528,7 @@ A.bKM.prototype={
 $1(a){var s,r,q,p=this.a,o=p.c
 if(o==null)return
 s=A.bl(o,!1,t.C)
-s.Pk("v81")
+s.Pk("v82")
 if(p.a.c==null){o={}
 r=s.d
 q=r==null?null:r.b

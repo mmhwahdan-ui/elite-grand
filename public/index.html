@@ -13,10 +13,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <script>
+    window.__EG_CLIENT_VERSION__ = 'v82';
+    window.__EG_CLIENT_BUILD__ = 'v82_1798717660928';
+    // Remove temporary cache-bust query param from address bar after force-update lands cleanly
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has('eg_upd')) {
+        u.searchParams.delete('eg_upd');
+        window.history.replaceState({}, document.title, u.pathname + (u.search || '') + (u.hash || ''));
+      }
+    } catch (_) {}
+  </script>
   <!-- Start fetching Flutter bootstrap AND main.dart.js in parallel at millisecond 0 -->
-  <link rel="preload" href="flutter_bootstrap.js" as="script">
+  <link rel="preload" href="flutter_bootstrap.js?v=v82_1798717660928" as="script">
   <link rel="preload" href="main.dart.js" as="script">
-  <script src="flutter_bootstrap.js" defer></script>
+  <script src="flutter_bootstrap.js?v=v82_1798717660928" defer></script>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -460,17 +475,110 @@
       }
     });
 
-    // Single fast Service Worker with automatic seamless reload when a new version activates
-    if ('serviceWorker' in navigator) {
-      var _swReloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', function() {
-        if (_swReloading) return;
-        _swReloading = true;
+    // =========================================================================
+    // FORCE AUTO-UPDATE ENGINE (All Users: Desktop, Android PWA, iPhone Safari)
+    // Automatically purges old caches & reloads every open/returning client on every release!
+    // =========================================================================
+    var _egForceUpdating = false;
+    window.forceEliteGrandHardUpdate = globalThis.forceEliteGrandHardUpdate = async function(targetBuildId, labelVersion) {
+      if (_egForceUpdating) return;
+      try {
+        var guardKey = 'eg_force_reloaded_build';
+        if (targetBuildId && sessionStorage.getItem(guardKey) === targetBuildId) {
+          return; // Loop-safe guard: already reloaded once for this exact build
+        }
+        _egForceUpdating = true;
+        if (targetBuildId) sessionStorage.setItem(guardKey, targetBuildId);
+
+        // Show sleek RTL updating toast so user knows why page refreshes
+        try {
+          var banner = document.createElement('div');
+          banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:999999;background:#0A2540;color:#fff;border:2px solid #00D09C;border-radius:14px;padding:12px 22px;font-family:Cairo,sans-serif;font-weight:900;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,0.35);direction:rtl;text-align:center;';
+          banner.textContent = '⚡ جاري تحديث البرنامج تلقائياً إلى أحدث نسخة' + (labelVersion ? ' (' + labelVersion + ')' : '') + '...';
+          document.body.appendChild(banner);
+        } catch (_) {}
+
+        // 1. Purge all old app caches (keep immutable fonts/icons for speed)
+        if ('caches' in window) {
+          try {
+            var keys = await caches.keys();
+            await Promise.all(keys.map(function(k) {
+              if (!k.includes('immutable') && !k.includes('static')) {
+                return caches.delete(k).catch(function() {});
+              }
+              return Promise.resolve();
+            }));
+          } catch (_) {}
+        }
+
+        // 2. Ask Service Worker to update & activate immediately
+        if ('serviceWorker' in navigator) {
+          try {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(function(r) { return r.update().catch(function() {}); }));
+          } catch (_) {}
+        }
+
+        // 3. Hard cache-busting navigation to guarantee fresh index.html + main.dart.js
+        setTimeout(function() {
+          try {
+            var nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('eg_upd', targetBuildId || String(Date.now()));
+            window.location.replace(nextUrl.toString());
+          } catch (_) {
+            window.location.reload();
+          }
+        }, 450);
+      } catch (_) {
         window.location.reload();
+      }
+    };
+
+    // Poll app_version.json (uncached) to detect any new deployment across all devices
+    async function checkEliteGrandForceVersion() {
+      if (_egForceUpdating) return;
+      var currentBuild = window.__EG_CLIENT_BUILD__ || '';
+      if (!currentBuild || currentBuild.indexOf('__EG_') === 0) return;
+      try {
+        var resp = await fetch('app_version.json?t=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        if (!resp.ok) return;
+        var info = await resp.json();
+        if (info && info.buildId && info.buildId !== currentBuild) {
+          console.log('[AutoUpdate] New version detected:', info.buildId, 'current:', currentBuild);
+          window.forceEliteGrandHardUpdate(info.buildId, info.version || '');
+        }
+      } catch (_) {}
+    }
+
+    // Check 3s after boot, every 60 seconds, and on focus / tab return / reconnect
+    setTimeout(checkEliteGrandForceVersion, 3000);
+    setInterval(checkEliteGrandForceVersion, 60000);
+    window.addEventListener('focus', checkEliteGrandForceVersion);
+    window.addEventListener('online', checkEliteGrandForceVersion);
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible') {
+        checkEliteGrandForceVersion();
+      }
+    });
+
+    // Single fast Service Worker with automatic force reload when a new version activates
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', function() {
+        window.forceEliteGrandHardUpdate('sw_' + Date.now(), '');
+      });
+      navigator.serviceWorker.addEventListener('message', function(evt) {
+        if (evt.data && evt.data.type === 'EG_FORCE_UPDATE') {
+          window.forceEliteGrandHardUpdate(evt.data.cache || ('sw_' + Date.now()), '');
+        }
       });
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function(reg) {
           console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
+          reg.update().catch(function() {});
+          setInterval(function() { reg.update().catch(function() {}); }, 60000);
           window.addEventListener('focus', function() {
             reg.update().catch(function() {});
           });
