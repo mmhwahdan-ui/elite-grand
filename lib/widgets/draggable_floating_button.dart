@@ -12,6 +12,8 @@ class DraggableFabOverlay extends StatefulWidget {
   final IconData icon;
   final Color backgroundColor;
   final Color foregroundColor;
+  final double defaultRelX;
+  final double defaultRelY;
 
   const DraggableFabOverlay({
     super.key,
@@ -23,6 +25,8 @@ class DraggableFabOverlay extends StatefulWidget {
     required this.icon,
     required this.backgroundColor,
     this.foregroundColor = Colors.white,
+    this.defaultRelX = 0.0,
+    this.defaultRelY = 1.0,
   });
 
   @override
@@ -89,8 +93,8 @@ class _DraggableFabOverlayState extends State<DraggableFabOverlay> {
         final double availW = (maxW - _fabWidth - margin * 2).clamp(1.0, double.infinity);
         final double availH = (maxH - _fabHeight - margin * 2).clamp(1.0, double.infinity);
 
-        final double currentRelX = _relX ?? 0.0;
-        final double currentRelY = _relY ?? 1.0;
+        final double currentRelX = _relX ?? widget.defaultRelX;
+        final double currentRelY = _relY ?? widget.defaultRelY;
 
         final double leftPos = (margin + currentRelX * availW).clamp(margin, (maxW - _fabWidth - margin).clamp(margin, maxW));
         final double topPos = (margin + currentRelY * availH).clamp(margin, (maxH - _fabHeight - margin).clamp(margin, maxH));

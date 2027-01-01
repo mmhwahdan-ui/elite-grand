@@ -36,6 +36,8 @@ import '../widgets/daily_summary_dialog.dart';
 import '../widgets/financial_control_panel_dialog.dart';
 import '../widgets/dues_requests_dialog.dart';
 import '../widgets/smart_user_guide_dialog.dart';
+import '../widgets/smart_assistant_dialog.dart';
+import '../widgets/draggable_floating_button.dart';
 import '../data/app_guide_data.dart';
 import '../services/pwa_install_service.dart';
 
@@ -932,7 +934,22 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        body: Row(
+        body: DraggableFabOverlay(
+          showButton: provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canManageCaregivers,
+          storageKey: 'smart_ai_assistant',
+          defaultRelX: 1.0,
+          defaultRelY: 0.84,
+          backgroundColor: const Color(0xFF0F766E),
+          foregroundColor: Colors.white,
+          icon: Icons.auto_awesome_rounded,
+          label: isMobile ? 'المساعد الذكي' : 'المساعد الذكي ✨',
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (_) => const SmartAssistantDialog(),
+            );
+          },
+          child: Row(
           children: [
             // 1. Right Sidebar on Desktop (completely hidden when a full-screen window is active!)
             if (!isMobile && !hideChromeForFullScreenWindow && (!isDesktopWindowsActive || _showDesktopSidebarInWindowsMode))
@@ -1019,6 +1036,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+        ),
         ),
 
         // Clean Mobile Bottom Navigation (only 4 primary comfortable targets)
