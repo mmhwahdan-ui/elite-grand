@@ -208,6 +208,8 @@ class GuideVisualScreen extends StatelessWidget {
         return _buildTreasurySummary();
       case 'nurse_portal':
         return _buildNursePortal();
+      case 'smart_assistant':
+        return _buildSmartAssistant();
       default:
         return _buildHomeDesktop();
     }
@@ -666,6 +668,69 @@ class GuideVisualScreen extends StatelessWidget {
                 _mark('np_confirm_dues', _pill('✅ تأكيد طلب المستحقات', const Color(0xFF059669))),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 11. المساعد الذكي لإيليت هوم كير
+  Widget _buildSmartAssistant() {
+    return _mockFrame(
+      windowTitle: '⚡ المساعد الذكي لإيليت هوم كير (Gemini + Live)',
+      topButtons: [
+        _mark('sa_quick_edit', _pill('📝 تعديل سريع', const Color(0xFF0F766E))),
+        _mark('sa_settings_btn', _pill('🎛️ إعدادات وصلاحيات', const Color(0xFF1E3A5F))),
+      ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _mark('sa_fab_btn', _pill('⚡ المساعد الذكي (زر عائم)', const Color(0xFF0F766E))),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'متصل حياً بكل الحالات والـ 284 كادر ودليل الاستخدام',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFCBD5E1))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('📋 جدول الحالات النشطة / منصرف التمريض / كشف الكادر', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF0A2540))),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _mark('sa_table_wa', _pill('📲 إرسال واتساب للإدارة + نسخ', const Color(0xFF16A34A))),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          _mark(
+            'sa_voice_input',
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF0F766E))),
+              child: const Row(
+                children: [
+                  Text('🎤', style: TextStyle(fontSize: 14)),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text('اسألني بالكتابة أو بصوتك عن أي حاجة في البرنامج...', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                  ),
+                  Text('◀ إرسال', style: TextStyle(fontFamily: 'Cairo', fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF0F766E))),
+                ],
+              ),
+            ),
+            fillWidth: true,
           ),
         ],
       ),

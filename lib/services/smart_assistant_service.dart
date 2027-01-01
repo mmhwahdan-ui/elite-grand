@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/app_guide_data.dart';
 import '../models/caregiver_model.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
@@ -370,6 +371,111 @@ class SmartAssistantService {
     return null;
   }
 
+  /// كلمات استفهام وحروف جر شائعة لا يجوز مطابقتها كاسم فردي إلا بسياق صريح (مثل "ايه" ↔ "آية" أو "علي" ↔ "على")
+  static const Set<String> _ambiguousFirstWords = {
+    'ايه',
+    'علي',
+    'مني',
+    'عمر',
+    'عمل',
+    'يوم',
+    'شهر',
+    'اسبوع',
+    'حاله',
+    'عميل',
+    'كادر',
+    'طيب',
+    'تمام',
+    'خلاص',
+    'فين',
+    'مين',
+    'كام',
+    'كامل',
+    'شامل',
+    'صافي',
+    'جديد',
+    'حالي',
+    'نشط',
+    'ناشط',
+    'عام',
+    'خاص',
+    'سريع',
+    'عادي',
+    'توزيع',
+    'ورديه',
+    'حساب',
+    'سلفه',
+  };
+
+  static bool _canMatchSingleWordName(String rawText, String normText, String word) {
+    if (!_ambiguousFirstWords.contains(word)) return true;
+    if (word == 'ايه' && (rawText.contains('آية') || rawText.contains('آيه') || rawText.contains('أية'))) {
+      return true;
+    }
+    final personCue = RegExp(
+      '(حساب|ملف|بيانات|معلومات|كادر|الممرضه|الممرض|ممرضه|ممرض|مقدم الخدمه|سلفه|سلف|مستحقات|موقف|اسمها|اسمه|عميل|العميل|عند|للممرضه|للممرض)\\s+${RegExp.escape(word)}(\\s|\$)',
+    );
+    return personCue.hasMatch(normText);
+  }
+
+  /// إجابة فورية من دليل الاستخدام الشامل (تعمل حتى بدون إنترنت أو مفتاح Gemini)
+  static AssistantMessage? _tryAnswerFromAppGuide(String normText) {
+    final wantsGuide = normText.contains('دليل الاستخدام') ||
+        normText.contains('علمني') ||
+        normText.contains('ازاي ') ||
+        normText.startsWith('ازاي') ||
+        normText.contains('كيف ') ||
+        normText.startsWith('كيف') ||
+        normText.contains('طريقه عمل') ||
+        normText.contains('فين زر') ||
+        normText.contains('منين اعمل') ||
+        normText.contains('منين اعدل') ||
+        normText.contains('اشرحلي');
+    if (!wantsGuide) return null;
+
+    final queryWords = normText
+        .split(' ')
+        .where((w) => w.length >= 3 && !const {'ازاي', 'كيف', 'اعمل', 'عمل', 'طريقه', 'علمني', 'عايز', 'اعرف', 'فين', 'منين', 'علي', 'في', 'من', 'عن', 'البرنامج', 'النظام'}.contains(w))
+        .toList();
+    if (queryWords.isEmpty) return null;
+
+    AppGuideTopic? bestTopic;
+    int bestScore = 0;
+    for (final topic in AppGuideData.topics) {
+      final haystack = _norm(
+        '${topic.title} ${topic.subtitle} ${topic.steps.map((s) => '${s.buttonName} ${s.text}').join(' ')} ${topic.editWays.join(' ')}',
+      );
+      int score = 0;
+      for (final w in queryWords) {
+        if (haystack.contains(w)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestTopic = topic;
+      }
+    }
+
+    if (bestTopic == null || bestScore == 0) return null;
+    final buf = StringBuffer();
+    buf.writeln('${bestTopic.iconEmoji} ${bestTopic.title}:');
+    for (int i = 0; i < bestTopic.steps.length; i++) {
+      final s = bestTopic.steps[i];
+      buf.writeln('${i + 1}. «${s.buttonName}»: ${s.text}');
+    }
+    if (bestTopic.editWays.isNotEmpty) {
+      buf.writeln('\n🛠️ طرق التعديل والتغيير:');
+      for (final e in bestTopic.editWays) {
+        buf.writeln('• $e');
+      }
+    }
+    return AssistantMessage(
+      id: 'guide_${DateTime.now().microsecondsSinceEpoch}',
+      isUser: false,
+      text: buf.toString().trim(),
+      timestamp: DateTime.now(),
+    );
+  }
+
   static ClientModel? _findMentionedClient(AppProvider provider, String rawText) {
     final normText = _norm(rawText);
     ClientModel? best;
@@ -377,7 +483,8 @@ class SmartAssistantService {
     for (final c in provider.clients) {
       final cn = _norm(c.name);
       if (cn.length < 3) continue;
-      if (normText.contains(cn) && cn.length > bestLen) {
+      if (!cn.contains(' ') && !_canMatchSingleWordName(rawText, normText, cn)) continue;
+      if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(cn)}(\\s|\$)').hasMatch(normText) && cn.length > bestLen) {
         best = c;
         bestLen = cn.length;
       }
@@ -385,7 +492,9 @@ class SmartAssistantService {
     if (best != null) return best;
     for (final c in provider.clients) {
       final first = _norm(c.name).split(' ').first;
-      if (first.length >= 4 && RegExp('(^|\\s)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
+      if (first.length >= 4 &&
+          _canMatchSingleWordName(rawText, normText, first) &&
+          RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
         final sameFirst = provider.clients.where((x) => _norm(x.name).split(' ').first == first).length;
         if (sameFirst == 1) return c;
       }
@@ -424,7 +533,8 @@ class SmartAssistantService {
     for (final c in sorted) {
       final nn = _norm(c.name);
       if (nn.length < 3 || nn == excludeNorm) continue;
-      if (normText.contains(nn)) return c;
+      if (!nn.contains(' ') && !_canMatchSingleWordName(rawText, normText, nn)) continue;
+      if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(nn)}(\\s|\$)').hasMatch(normText)) return c;
     }
 
     // 4. First + second name match across ALL 284 caregivers
@@ -443,13 +553,13 @@ class SmartAssistantService {
     for (final c in sorted) {
       final first = _norm(c.name).split(' ').first;
       if (first.length < 3 || first == excludeNorm) continue;
+      if (!_canMatchSingleWordName(rawText, normText, first)) continue;
       if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
         matchedFirst.add(c);
       }
     }
     if (matchedFirst.length == 1) return matchedFirst.first;
     if (matchedFirst.length > 1) {
-      // Prefer active or previously worked caregiver
       final active = matchedFirst.where((c) => provider.getCaregiverCurrentCase(c.name) != null || provider.getNurseElapsedShifts(c.name).isNotEmpty).toList();
       if (active.length == 1) return active.first;
     }
@@ -466,11 +576,15 @@ class SmartAssistantService {
     for (final n in sortedNames) {
       final nn = _norm(n);
       if (nn.length < 3 || nn == excludeNorm) continue;
-      if (normText.contains(nn)) return provider.getCanonicalNurseName(n);
+      if (!nn.contains(' ') && !_canMatchSingleWordName(rawText, normText, nn)) continue;
+      if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(nn)}(\\s|\$)').hasMatch(normText)) {
+        return provider.getCanonicalNurseName(n);
+      }
     }
     for (final n in sortedNames) {
       final first = _norm(n).split(' ').first;
       if (first.length < 3 || first == excludeNorm) continue;
+      if (!_canMatchSingleWordName(rawText, normText, first)) continue;
       if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
         return provider.getCanonicalNurseName(n);
       }
@@ -630,9 +744,13 @@ class SmartAssistantService {
         norm.contains('منين اعمل') ||
         norm.contains('فين زر');
 
-    if (isHowToIntent && apiKey.isNotEmpty) {
-      final geminiGuide = await _tryGeminiParse(provider, trimmed, apiKey);
-      if (geminiGuide != null) return geminiGuide;
+    if (isHowToIntent) {
+      if (apiKey.isNotEmpty) {
+        final geminiGuide = await _tryGeminiParse(provider, trimmed, apiKey);
+        if (geminiGuide != null) return geminiGuide;
+      }
+      final localGuide = _tryAnswerFromAppGuide(norm);
+      if (localGuide != null) return localGuide;
     }
 
     final range = _extractDateRange(trimmed);
@@ -789,10 +907,18 @@ class SmartAssistantService {
         );
       }
 
-      // 1D-0. جدول توزيع الورديات للعملاء النشطين / الناشطين حالياً
+      // 1D-0. جدول توزيع الورديات والحالات النشطة / الناشطة / الشغالة حالياً
       final asksShiftDistribution = norm.contains('توزيع الورديات') ||
           norm.contains('توزيع التمريض') ||
           norm.contains('توزيع الحالات') ||
+          norm.contains('الحالات النشطه') ||
+          norm.contains('الحالات الناشطه') ||
+          norm.contains('حالات نشطه') ||
+          norm.contains('حالات ناشطه') ||
+          norm.contains('الحالات الشغاله') ||
+          norm.contains('الحالات الحاليه') ||
+          norm.contains('الحالات اللي شغاله') ||
+          norm.contains('حالاتنا النشطه') ||
           (norm.contains('توزيع') && (norm.contains('ورديات') || norm.contains('عملاء') || norm.contains('ناشط') || norm.contains('نشط')));
       if (asksShiftDistribution) {
         final onlyActive = norm.contains('نشط') || norm.contains('ناشط') || norm.contains('حاليا') || !norm.contains('الكل');
@@ -1691,6 +1817,12 @@ class SmartAssistantService {
           .map((n) => '$n | حالة:${provider.getCaregiverCurrentCase(n) ?? '—'} | مستحق:${provider.getNurseElapsedEarned(n).round()} | مستلم:${provider.getNurseTotalReceived(n).round()} | صافي:${provider.getNurseElapsedRemainingBalance(n).round()}')
           .join('\n');
 
+      final fullGuideSummary = AppGuideData.topics.map((t) {
+        final stepsText = t.steps.map((s) => '(${s.buttonName}: ${s.text})').join(' | ');
+        final editsText = t.editWays.join(' • ');
+        return '[${t.title}]: $stepsText | طرق التعديل: $editsText';
+      }).join('\n');
+
       final systemPrompt = '''
 أنت المساعد الذكي المالي والتشغيلي الرسمي لشركة إيليت هوم كير (إيليت جراند) للتمريض المنزلي.
 تاريخ اليوم: ${ArabicDateFmt.date.format(now)}.
@@ -1701,14 +1833,9 @@ class SmartAssistantService {
 - الدورة المالية الشهرية تبدأ وتنتهي يوم 23 من كل شهر.
 - قروض وسلف الشركاء مخصومة من الاحتياطي النقدي (36,000 ج.م)، الأقساط الشهرية: وهدان 1000، شيماء 1000، زيزو 650.
 - ورديات الـ 24 ساعة تنضج مالياً بعد مرور 24 ساعة كاملة من الاستلام.
-- دليل الاستخدام السريع في البرنامج (للإجابة على أي سؤال «إزاي أعمل كذا»):
-  1) تبديل مقدم الخدمة وتعديل السعر: افتح شباك «العملاء والحالات» ← كارت العميل ← زر «تبديل مقدم الخدمة» وحدد التاريخ والساعة وسعر العميل والممرض.
-  2) تسجيل تحصيل من عميل: زر «تسجيل حركة سريعة» الأخضر فوق ← تحصيل عميل، أو من داخل كارت العميل.
-  3) صرف مستحقات أو سلفة لتمريض: شباك «حسابات ومستحقات التمريض» أو «تسجيل حركة سريعة».
-  4) إلغاء يوم خدمة بدون زيادة رصيد العميل: داخل كارت العميل ← أيام الخدمة الأسبوعية ← زر إلغاء اليوم (متاح لـ أ/ وهدان).
-  5) تغيير تصنيف كادر (مرشح / غير مرشح / محظور): شباك «سجل الكوادر» ← كارت الكادر ← زر التصنيف (متاح لـ وهدان وشيماء).
-  6) ملخص اليوم والتراجع عن أي حركة: زر «ملخص اليوم» فوق في الشريط العلوي (صلاحية أ/ وهدان).
-  7) ربط جروبات واتساب: شباك «جروبات واتساب» من الرئيسية.
+
+دليل الاستخدام الكامل والمحدّث لبرنامج إيليت هوم كير (استخدمه بدقة عند أي سؤال عن كيفية استخدام البرنامج أو التعديل فيه):
+$fullGuideSummary
 
 البيانات الحية الآن:
 - الخزينة: ${provider.totalTreasuryBalance.round()} ج.م | الاحتياطي: ${provider.effectiveCashReserveInTreasury.round()} ج.م | الربح القابل للتوزيع B49: ${provider.totalDistributableTreasuryCash.round()} ج.م | الربح التشغيلي: ${provider.netAccruedProfit.round()} ج.م | متبقي مديونية التأسيس: ${provider.establishmentDebt.totalRemaining.round()} ج.م
