@@ -1693,6 +1693,9 @@ class AppProvider extends ChangeNotifier {
       cloudSyncService.setInitialRemoteTimestamp(storageService.loadLastRemoteTimestamp());
     }
 
+    // Ensure every caregiver has a unique non-empty code on startup
+    _ensureUniqueCaregiverCodesInternal();
+
     final savedUserId = storageService.getCurrentUserId();
     if (savedUserId != null) {
       final matches = _users.where((u) => u.id == savedUserId);
@@ -1703,6 +1706,11 @@ class AppProvider extends ChangeNotifier {
       }
     } else {
       _currentUser = null;
+    }
+
+    // Enforce active nurse session security on startup (blocks / password changes)
+    if (_currentUser != null && _currentUser!.roleType == 'nurse') {
+      _enforceActiveNurseSessionSync();
     }
 
     // Defer cloud sync & alert checks until right after the first frame paints for instant startup
@@ -2079,9 +2087,12 @@ class AppProvider extends ChangeNotifier {
       }
     }
 
-    // 4. Check directly in _caregivers if a user record doesn't exist yet in _users
+    // 4. Check directly in _caregivers by CODE OR REGISTERED PHONE NUMBER
     if (foundUser == null) {
       CaregiverModel? matchedCg;
+      final cleanDigitsOnly = _toWesternDigits(cleanUser).replaceAll(RegExp(r'[^0-9]'), '');
+
+      // 4A. Match by exact/normalized caregiver code
       for (var cg in _caregivers) {
         final cgCodeNorm = _toWesternDigits(cg.code).toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
         final cgDigits = _toWesternDigits(cg.code).replaceAll(RegExp(r'[^0-9]'), '');
@@ -2091,16 +2102,32 @@ class AppProvider extends ChangeNotifier {
           matchedCg = cg;
           break;
         }
-        if (inputNum != null && cgNum != null && inputNum == cgNum) {
+        // Only treat pure short numbers (< 8 digits) as numeric code shorthand so phone numbers don't collide!
+        if (cleanDigitsOnly.length < 8 && inputNum != null && cgNum != null && inputNum == cgNum) {
           matchedCg = cg;
           break;
         }
       }
 
+      // 4B. Match by registered caregiver phone number (10+ digits)
+      if (matchedCg == null && cleanDigitsOnly.length >= 10) {
+        for (var cg in _caregivers) {
+          if (cg.phone.trim().isNotEmpty && _isPhoneMatch(cg.phone, cleanDigitsOnly)) {
+            matchedCg = cg;
+            break;
+          }
+        }
+      }
+
       if (matchedCg != null) {
-        final pass = matchedCg.loginPassword?.isNotEmpty == true ? matchedCg.loginPassword! : '123456';
+        final pass = matchedCg.loginPassword?.isNotEmpty == true ? matchedCg.loginPassword!.trim() : '123456';
         final existingIdx = _users.indexWhere((u) => u.caregiverId == matchedCg!.id);
         if (existingIdx != -1) {
+          // Keep user's password synced with authoritative CaregiverModel.loginPassword
+          if (matchedCg.loginPassword != null && matchedCg.loginPassword!.trim().isNotEmpty && _users[existingIdx].password.trim() != pass) {
+            _users[existingIdx] = _users[existingIdx].copyWith(password: pass);
+            await storageService.saveUsers(_users);
+          }
           foundUser = _users[existingIdx];
         } else {
           foundUser = UserModel(
@@ -2123,12 +2150,109 @@ class AppProvider extends ChangeNotifier {
     return foundUser;
   }
 
+  String? sessionRevokedReason;
+
+  void clearSessionRevokedReason() {
+    if (sessionRevokedReason != null) {
+      sessionRevokedReason = null;
+      notifyListeners();
+    }
+  }
+
+  /// استخراج كلمة المرور المعتمدة والحالية لمقدم الخدمة (CaregiverModel هو المصدر الأعلى دائماً)
+  String _getAuthoritativePassword(UserModel user) {
+    if (user.roleType == 'nurse') {
+      final cg = _caregivers
+          .where((c) => (user.caregiverId != null && c.id == user.caregiverId) || isNurseNameMatch(c.name, user.displayName))
+          .firstOrNull;
+      if (cg != null && cg.loginPassword != null && cg.loginPassword!.trim().isNotEmpty) {
+        return _toWesternDigits(cg.loginPassword!).trim();
+      }
+    }
+    return _toWesternDigits(user.password).trim();
+  }
+
+  /// التحقق الفوري من صلاحية جلسة مقدم الخدمة (طرد تلقائي فور تغيير كلمة المرور أو حظر الحساب!)
+  bool _enforceActiveNurseSessionSync() {
+    if (_currentUser == null || _currentUser!.roleType != 'nurse' || isImpersonating) {
+      return false;
+    }
+    final cur = _currentUser!;
+    final cg = _caregivers
+        .where((c) => (cur.caregiverId != null && c.id == cur.caregiverId) || isNurseNameMatch(c.name, cur.displayName))
+        .firstOrNull;
+    final latestUser = _users.where((u) => u.id == cur.id || (cur.caregiverId != null && u.caregiverId == cur.caregiverId)).firstOrNull;
+
+    String? revokeMsg;
+    if (cg != null && cg.isBlocked) {
+      revokeMsg = '⛔ تم إيقاف هذا الحساب من قِبل الإدارة${(cg.blockReason ?? '').isNotEmpty ? " (${cg.blockReason})" : ""}. يرجى التواصل مع الإدارة.';
+    } else if (latestUser == null && (cg == null || !cg.hasLoginAccount)) {
+      revokeMsg = '🔒 تم تعطيل حساب الدخول الخاص بك من قِبل الإدارة — يرجى التواصل مع الإدارة.';
+    } else {
+      final authoritativePass = (cg != null && cg.loginPassword != null && cg.loginPassword!.trim().isNotEmpty)
+          ? _toWesternDigits(cg.loginPassword!).trim()
+          : (latestUser != null ? _toWesternDigits(latestUser.password).trim() : _toWesternDigits(cur.password).trim());
+      final savedSessionPass = storageService.getSessionPassword();
+
+      if (savedSessionPass != null && savedSessionPass.isNotEmpty) {
+        if (_toWesternDigits(savedSessionPass).trim() != authoritativePass) {
+          revokeMsg = '🔒 تم تغيير كلمة المرور الخاصة بك من قِبل الإدارة — يرجى تسجيل الدخول مرة أخرى بكلمة المرور الجديدة.';
+        }
+      } else {
+        // جلسة قديمة قبل التحديث: إذا كانت كلمة المرور الحالية مختلفة عن الافتراضية، يتم تسجيل الخروج لضمان الأمان
+        final isDefault = authoritativePass == '123456' || authoritativePass == '123' || authoritativePass.isEmpty;
+        if (!isDefault) {
+          revokeMsg = '🔒 تم تحديث كلمة المرور الخاصة بك من قِبل الإدارة — يرجى تسجيل الدخول بكلمة المرور الجديدة.';
+        }
+      }
+    }
+
+    if (revokeMsg != null) {
+      _currentUser = null;
+      sessionRevokedReason = revokeMsg;
+      storageService.setCurrentUserId(null);
+      storageService.setSessionPassword(null);
+      return true;
+    }
+    return false;
+  }
+
+  /// ضمان عدم وجود أي كود مكرر أو فارغ بين جميع مقدمي الخدمة
+  bool _ensureUniqueCaregiverCodesInternal() {
+    final seen = <String>{};
+    bool changed = false;
+    for (int i = 0; i < _caregivers.length; i++) {
+      final cg = _caregivers[i];
+      if (cg.isBlockedOffice) continue;
+      final normCode = _toWesternDigits(cg.code).trim().toUpperCase();
+      if (normCode.isEmpty || seen.contains(normCode)) {
+        final freshCode = generateNextCaregiverCode();
+        seen.add(freshCode.toUpperCase());
+        _caregivers[i] = cg.copyWith(
+          code: freshCode,
+          loginUsername: (cg.loginUsername == null || cg.loginUsername!.trim().isEmpty || _toWesternDigits(cg.loginUsername!).trim().toUpperCase() == normCode)
+              ? freshCode
+              : cg.loginUsername,
+        );
+        final uIdx = _users.indexWhere((u) => u.caregiverId == cg.id);
+        if (uIdx != -1 && _toWesternDigits(_users[uIdx].username).trim().toUpperCase() == normCode) {
+          _users[uIdx] = _users[uIdx].copyWith(username: freshCode);
+        }
+        changed = true;
+      } else {
+        seen.add(normCode);
+      }
+    }
+    return changed;
+  }
+
   bool _verifyUserPassword(UserModel user, String cleanPass) {
-    final userPass = _toWesternDigits(user.password).trim();
-    final isDefault = userPass == '123' || userPass == '123456' || userPass.isEmpty;
-    return cleanPass == userPass ||
-        (isDefault && (cleanPass == '123' || cleanPass == '123456')) ||
-        (cleanPass == '506472' && (user.username.toUpperCase().contains('014') || user.displayName.contains('سميه')));
+    final userPass = _getAuthoritativePassword(user);
+    if (userPass.isEmpty) return cleanPass == '123456' || cleanPass == '123';
+    if (userPass == '123456' || userPass == '123') {
+      return cleanPass == '123456' || cleanPass == '123';
+    }
+    return cleanPass == userPass;
   }
 
   void notifyLoginComplete() {
@@ -2137,11 +2261,12 @@ class AppProvider extends ChangeNotifier {
 
   Future<bool> login(String username, String password, {bool autoNotify = true}) async {
     loginError = null;
+    sessionRevokedReason = null;
     final cleanInput = _toWesternDigits(username).trim();
     final cleanPass = _toWesternDigits(password).trim();
 
     if (cleanInput.isEmpty) {
-      loginError = 'يرجى إدخال كود مقدم الخدمة أو اسم المستخدم';
+      loginError = 'يرجى إدخال كود مقدم الخدمة أو رقم التليفون المسجل أو اسم المستخدم';
       notifyListeners();
       return false;
     }
@@ -2157,29 +2282,7 @@ class AppProvider extends ChangeNotifier {
       inputNum: inputNum,
     );
 
-    // 5. If user tried to log in with a phone number (10+ digits starting with 01), guide them to use their code
-    if (foundUser == null && cleanDigits.length >= 10) {
-      // Pull from cloud first if local caregivers list is empty so phone guidance works on new phones too
-      if (_caregivers.isEmpty) {
-        try {
-          await syncWithCloud(silent: true, force: true);
-        } catch (_) {}
-      }
-      CaregiverModel? phoneCg;
-      for (var cg in _caregivers) {
-        if (cg.phone.trim().isNotEmpty && _isPhoneMatch(cg.phone, cleanDigits)) {
-          phoneCg = cg;
-          break;
-        }
-      }
-      if (phoneCg != null) {
-        loginError = 'تم اعتماد كود مقدم الخدمة (${phoneCg.code}) لتسجيل الدخول بدلاً من رقم الهاتف.\nيرجى كتابة الكود: ${phoneCg.code} في خانة اسم المستخدم.';
-        notifyListeners();
-        return false;
-      }
-    }
-
-    // 6. If user not found in local memory (e.g. mobile opening for first time), force-pull from Cloud Sync
+    // 5. If user not found in local memory (e.g. mobile opening for first time), force-pull from Cloud Sync
     bool pulledCloud = false;
     if (foundUser == null) {
       pulledCloud = true;
@@ -2194,14 +2297,14 @@ class AppProvider extends ChangeNotifier {
     }
 
     if (foundUser == null) {
-      loginError = 'كود مقدم الخدمة أو اسم المستخدم غير مسجل بالنظام';
+      loginError = 'كود مقدم الخدمة أو رقم التليفون أو اسم المستخدم غير مسجل بالنظام';
       notifyListeners();
       return false;
     }
 
-    // 7. Check password; if mismatch and we haven't pulled fresh cloud data yet, sync once in case password was updated
+    // 6. Check password; ALWAYS pull fresh cloud data once if mismatch (or for nurses, verify against latest cloud password!)
     bool isPasswordCorrect = _verifyUserPassword(foundUser, cleanPass);
-    if (!isPasswordCorrect && !pulledCloud) {
+    if (!pulledCloud && (!isPasswordCorrect || foundUser.roleType == 'nurse')) {
       try {
         await syncWithCloud(silent: true, force: true);
         final refreshed = await _resolveLoginUser(
@@ -2217,7 +2320,7 @@ class AppProvider extends ChangeNotifier {
     }
 
     if (!isPasswordCorrect) {
-      loginError = 'كلمة المرور غير صحيحة، يرجى كتابة كلمة المرور المعتمدة لحسابك';
+      loginError = 'كلمة المرور غير صحيحة — يرجى إدخال كلمة المرور المعتمدة من الإدارة';
       notifyListeners();
       return false;
     }
@@ -2231,6 +2334,10 @@ class AppProvider extends ChangeNotifier {
         notifyListeners();
         return false;
       }
+      final authPass = _getAuthoritativePassword(authenticatedUser);
+      await storageService.setSessionPassword(authPass.isNotEmpty ? authPass : cleanPass);
+    } else {
+      await storageService.setSessionPassword(null);
     }
 
     _currentUser = authenticatedUser;
@@ -2247,6 +2354,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> logout() async {
     _currentUser = null;
     await storageService.setCurrentUserId(null);
+    await storageService.setSessionPassword(null);
     notifyListeners();
   }
 
@@ -6211,6 +6319,14 @@ class AppProvider extends ChangeNotifier {
         if (result.lastUpdated != null && result.lastUpdated!.isNotEmpty) {
           await storageService.saveLastRemoteTimestamp(result.lastUpdated);
         }
+        // ضمان عدم تكرار الأكواد + فحص جلسة مقدم الخدمة الفوري (طرد فوري عند تغيير كلمة المرور أو الحظر!)
+        if (_ensureUniqueCaregiverCodesInternal()) {
+          await storageService.saveCaregivers(_caregivers);
+          await storageService.saveUsers(_users);
+        }
+        if (_enforceActiveNurseSessionSync()) {
+          shouldNotify = true;
+        }
         SoundService.syncSwContext(
           role: isNurse ? 'nurse' : (_currentUser != null ? 'admin' : 'unknown'),
           lastUpdated: result.lastUpdated,
@@ -9436,17 +9552,22 @@ class AppProvider extends ChangeNotifier {
     return list;
   }
 
-  /// إضافة مقدم خدمة جديد إلى قاعدة البيانات
+  /// إضافة مقدم خدمة جديد إلى قاعدة البيانات (مع ضمان عدم تكرار الكود أبداً)
   Future<void> addCaregiver(CaregiverModel caregiver) async {
-    _caregivers.add(caregiver);
+    final normCode = _toWesternDigits(caregiver.code).trim().toUpperCase();
+    final isTaken = normCode.isEmpty ||
+        (!caregiver.isBlockedOffice &&
+            _caregivers.any((c) => !c.isBlockedOffice && _toWesternDigits(c.code).trim().toUpperCase() == normCode));
+    final finalCg = isTaken ? caregiver.copyWith(code: generateNextCaregiverCode()) : caregiver;
+    _caregivers.add(finalCg);
     await _logAction(
       title: 'إضافة مقدم خدمة بقاعدة البيانات',
-      description: '${_currentUser?.displayName ?? 'المستخدم'} قام بإضافة: ${caregiver.name} (كود: ${caregiver.code}) - السعر: ${caregiver.dailyPrice.toStringAsFixed(0)} ج',
+      description: '${_currentUser?.displayName ?? 'المستخدم'} قام بإضافة: ${finalCg.name} (كود: ${finalCg.code}) - السعر: ${finalCg.dailyPrice.toStringAsFixed(0)} ج',
       actionType: 'add_caregiver',
       metadata: {
-        'caregiverId': caregiver.id,
-        'name': caregiver.name,
-        'undo': {'kind': 'add_caregiver', 'id': caregiver.id},
+        'caregiverId': finalCg.id,
+        'name': finalCg.name,
+        'undo': {'kind': 'add_caregiver', 'id': finalCg.id},
       },
     );
     await _persistAndSync();
@@ -9739,12 +9860,34 @@ class AppProvider extends ChangeNotifier {
     );
   }
 
-  /// تعديل بيانات مقدم خدمة
+  /// تعديل بيانات مقدم خدمة (مع منع تكرار الكود ومزامنة كلمة المرور مع حساب الدخول)
   Future<void> updateCaregiver(CaregiverModel caregiver) async {
     final idx = _caregivers.indexWhere((c) => c.id == caregiver.id);
     if (idx != -1) {
+      final normCode = _toWesternDigits(caregiver.code).trim().toUpperCase();
+      if (normCode.isNotEmpty && !caregiver.isBlockedOffice) {
+        final conflict = _caregivers
+            .where((c) => c.id != caregiver.id && !c.isBlockedOffice && _toWesternDigits(c.code).trim().toUpperCase() == normCode)
+            .firstOrNull;
+        if (conflict != null) {
+          throw 'الكود ($normCode) مستخدم بالفعل لمقدم خدمة آخر (${conflict.name}) — يرجى اختيار كود غير مكرر.';
+        }
+      }
       final beforeCg = _caregivers[idx].toMap();
       _caregivers[idx] = caregiver;
+      // مزامنة كلمة المرور مع UserModel إن وُجدت
+      if (caregiver.hasLoginAccount && (caregiver.loginPassword ?? '').trim().isNotEmpty) {
+        for (int i = 0; i < _users.length; i++) {
+          if (_users[i].caregiverId == caregiver.id) {
+            _users[i] = _users[i].copyWith(
+              password: caregiver.loginPassword!.trim(),
+              phone: caregiver.phone,
+              displayName: caregiver.name,
+            );
+          }
+        }
+        await storageService.saveUsers(_users);
+      }
       await _logAction(
         title: 'تعديل ملف مقدم خدمة',
         description: '${_currentUser?.displayName ?? 'المستخدم'} قام بتعديل بيانات: ${caregiver.name} (كود: ${caregiver.code})',
@@ -10169,22 +10312,25 @@ class AppProvider extends ChangeNotifier {
       throw 'اسم المستخدم مستخدم بالفعل لحساب آخر، يرجى اختيار اسم مستخدم مختلف.';
     }
 
-    // العثور على حساب الممرض أو إنشائه
-    final userIdx = _users.indexWhere(
-      (u) => u.caregiverId == caregiver.id || u.username.toLowerCase() == cleanUsername.toLowerCase(),
-    );
-
-    if (userIdx != -1) {
-      _users[userIdx] = _users[userIdx].copyWith(
-        username: cleanUsername,
-        password: cleanPassword,
-        displayName: caregiver.name,
-        roleTitle: 'طاقم تمريض / مقدم خدمة',
-        roleType: 'nurse',
-        caregiverId: caregiver.id,
-        phone: caregiver.phone,
-      );
-    } else {
+    // العثور على كافة حسابات الممرض وتحديثها أو إنشاء حساب جديد (لمنع بقاء أي حساب قديم بكلمة مرور قديمة)
+    bool updatedExisting = false;
+    for (int i = 0; i < _users.length; i++) {
+      final u = _users[i];
+      if (u.caregiverId == caregiver.id ||
+          (u.roleType == 'nurse' && u.username.toLowerCase() == cleanUsername.toLowerCase())) {
+        _users[i] = u.copyWith(
+          username: cleanUsername,
+          password: cleanPassword,
+          displayName: caregiver.name,
+          roleTitle: 'طاقم تمريض / مقدم خدمة',
+          roleType: 'nurse',
+          caregiverId: caregiver.id,
+          phone: caregiver.phone,
+        );
+        updatedExisting = true;
+      }
+    }
+    if (!updatedExisting) {
       final newUserId = 'usr_cg_${caregiver.id}';
       final newUser = UserModel(
         id: newUserId,

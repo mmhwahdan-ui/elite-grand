@@ -1273,6 +1273,18 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
+    // طرد فوري لشاشة الدخول عند تسجيل الخروج القسري (تغيير كلمة المرور أو حظر الحساب من الإدارة)
+    if (provider.currentUser == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            (_) => false,
+          );
+        }
+      });
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final caregiver = provider.currentNurseCaregiver;
     final activeClient = provider.currentNurseActiveClient;
     final allClients = provider.currentNurseAllAssignedClients;

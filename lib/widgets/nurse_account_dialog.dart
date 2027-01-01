@@ -30,6 +30,7 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
   @override
   void initState() {
     super.initState();
+    _sendSmsNow = !widget.caregiver.hasLoginAccount;
     // Default username is strictly Caregiver Code (e.g. CG-014)
     final defaultUsername = widget.caregiver.code.trim().isNotEmpty
         ? widget.caregiver.code.trim().toUpperCase()
@@ -307,6 +308,19 @@ class _NurseAccountDialogState extends State<NurseAccountDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFF59E0B)),
+                        ),
+                        child: const Text(
+                          '🔒 تنبيه أمني: بمجرد تغيير كلمة المرور وحفظها، يتم تسجيل خروج مقدم الخدمة تلقائياً من جهازه ولن يتمكن من الدخول مرة أخرى إلا بكلمة المرور الجديدة. ويمكنه الدخول بالكود أو برقم التليفون المسجل.',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                        ),
+                      ),
                       // Target Phone Indicator
                       Container(
                         padding: const EdgeInsets.all(12),

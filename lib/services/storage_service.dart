@@ -25,6 +25,7 @@ class StorageService {
   static const String _keyPayments = 'eg_payments_data';
   static const String _keyExpenses = 'eg_expenses_data';
   static const String _keyCurrentUser = 'eg_current_user_id';
+  static const String _keySessionPassword = 'eg_current_session_password';
   static const String _keyCloudEndpoint = 'eg_cloud_endpoint';
   static const String _keySmsGatewayEndpoint = 'eg_sms_gateway_endpoint';
   static const String _keyLastSync = 'eg_last_sync_time';
@@ -126,6 +127,18 @@ class StorageService {
       await prefs.remove(_keyCurrentUser);
     } else {
       await prefs.setString(_keyCurrentUser, userId);
+    }
+  }
+
+  String? getSessionPassword() {
+    return prefs.getString(_keySessionPassword);
+  }
+
+  Future<void> setSessionPassword(String? password) async {
+    if (password == null || password.isEmpty) {
+      await prefs.remove(_keySessionPassword);
+    } else {
+      await prefs.setString(_keySessionPassword, password);
     }
   }
 

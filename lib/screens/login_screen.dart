@@ -306,19 +306,49 @@ class _LoginScreenState extends State<LoginScreen> {
                                   fontFamily: 'Cairo',
                                  fontWeight: FontWeight.bold,),
                               ),
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 16),
+
+                              if (provider.sessionRevokedReason != null && provider.sessionRevokedReason!.isNotEmpty) ...[
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 14),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF2F2),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFFF87171), width: 1.4),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(Icons.lock_reset_rounded, color: Color(0xFFDC2626), size: 20),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          provider.sessionRevokedReason!,
+                                          style: const TextStyle(
+                                            fontFamily: 'Cairo',
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFF991B1B),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
 
                               // Username Input
                               TextFormField(
                                 controller: _usernameController,
                                 decoration: const InputDecoration(
-                                  labelText: 'كود مقدم الخدمة أو اسم المستخدم (Code / Username)',
-                                  hintText: 'لمقدمي الخدمة: الكود (مثال: CG-014) | للموظفين: اسم المستخدم',
+                                  labelText: 'كود مقدم الخدمة أو رقم التليفون المسجل',
+                                  hintText: 'التمريض: الكود (مثال: CG-014) أو رقم الموبايل (010...)',
                                   prefixIcon: Icon(Icons.badge_outlined),
-                                  helperText: 'تسجيل دخول التمريض يتم بكود مقدم الخدمة (وليس برقم الهاتف)',
+                                  helperText: 'يمكن لمقدم الخدمة الدخول بالكود الخاص به أو برقم التليفون المسجل',
                                   helperStyle: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.accentBright, fontWeight: FontWeight.bold),
                                 ),
-                                validator: (v) => v == null || v.trim().isEmpty ? 'يرجى إدخال الكود أو اسم المستخدم' : null,
+                                validator: (v) => v == null || v.trim().isEmpty ? 'يرجى إدخال الكود أو رقم التليفون أو اسم المستخدم' : null,
                               ),
                               const SizedBox(height: 16),
 
