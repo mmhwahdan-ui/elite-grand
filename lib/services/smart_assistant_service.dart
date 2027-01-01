@@ -542,6 +542,12 @@ class SmartAssistantService {
     final inProg = provider.getNurseInProgress24hAmount(canonical);
     final activeCase = provider.getCaregiverCurrentCase(canonical);
 
+    final workedClients = <String>{
+      if (activeCase != null && activeCase.trim().isNotEmpty) activeCase.trim(),
+      if (effCg != null) ...effCg.pastClients.where((e) => e.trim().isNotEmpty).map((e) => e.trim()),
+      ...shifts.map((s) => s.clientName.trim()).where((e) => e.isNotEmpty),
+    }.toList();
+
     String statusLabel = 'مرشح ومتاح ✓';
     if (effCg != null) {
       if (effCg.isBlocked || effCg.isBlockedOffice) {
@@ -567,6 +573,7 @@ class SmartAssistantService {
       }
       if ((effCg.notes ?? '').isNotEmpty) buf.writeln('• الملاحظات: ${effCg.notes}');
     }
+    buf.writeln('• العملاء الذين عمل معهم: ${workedClients.isNotEmpty ? workedClients.join('، ') : 'لم يعمل على حالات مسجلة بعد'}');
     buf.writeln('• الموقف المالي: ${shifts.length} وردية مكتملة | المستحق: ${_fmtM(earned)} | السلف: ${_fmtM(advances)} | المنصرف: ${_fmtM(payouts)} | صافي المتبقي: ${_fmtM(rem)}');
     if (inProg > 0) {
       buf.writeln('• ⏳ وردية 24 ساعة جارية حالياً: ${_fmtM(inProg)} (تُضاف تلقائياً بعد تمام 24 ساعة)');
@@ -609,11 +616,23 @@ class SmartAssistantService {
     final now = DateTime.now();
     final msgId = 'msg_${now.microsecondsSinceEpoch}';
 
-    // Optional Gemini enhancement ONLY if user saved a Gemini API key
+    // Load optional Gemini API key (used smartly for open-ended / how-to / analytical queries
+    // AFTER our exact local structured-table & edit-action engine so tables & edits ALWAYS work!)
     final apiKey = await loadGeminiApiKey();
-    if (apiKey.isNotEmpty) {
-      final geminiReply = await _tryGeminiParse(provider, trimmed, apiKey);
-      if (geminiReply != null) return geminiReply;
+
+    final bool isHowToIntent = norm.contains('ازاي ') ||
+        norm.startsWith('ازاي') ||
+        norm.contains('كيف ') ||
+        norm.startsWith('كيف') ||
+        norm.contains('علمني') ||
+        norm.contains('طريقه عمل') ||
+        norm.contains('اشرحلي') ||
+        norm.contains('منين اعمل') ||
+        norm.contains('فين زر');
+
+    if (isHowToIntent && apiKey.isNotEmpty) {
+      final geminiGuide = await _tryGeminiParse(provider, trimmed, apiKey);
+      if (geminiGuide != null) return geminiGuide;
     }
 
     final range = _extractDateRange(trimmed);
@@ -770,6 +789,51 @@ class SmartAssistantService {
         );
       }
 
+      // 1D-0. جدول توزيع الورديات للعملاء النشطين / الناشطين حالياً
+      final asksShiftDistribution = norm.contains('توزيع الورديات') ||
+          norm.contains('توزيع التمريض') ||
+          norm.contains('توزيع الحالات') ||
+          (norm.contains('توزيع') && (norm.contains('ورديات') || norm.contains('عملاء') || norm.contains('ناشط') || norm.contains('نشط')));
+      if (asksShiftDistribution) {
+        final onlyActive = norm.contains('نشط') || norm.contains('ناشط') || norm.contains('حاليا') || !norm.contains('الكل');
+        final list = provider.clients.where((c) => onlyActive ? c.status == 'active' : true).toList();
+        double sumDailyClient = 0;
+        double sumDailyNurse = 0;
+        final rows = list.map((c) {
+          final profit = c.dailyPrice - c.nurseDailyPrice;
+          if (c.status == 'active') {
+            sumDailyClient += c.dailyPrice;
+            sumDailyNurse += c.nurseDailyPrice;
+          }
+          final shiftLbl = c.serviceType == 'hours24'
+              ? 'إقامة 24س'
+              : (c.serviceType == 'hours12' ? 'شيفت 12س' : c.serviceType);
+          return <String>[
+            c.name,
+            c.nurseAssigned ?? 'غير معيّن',
+            shiftLbl,
+            '${c.dailyPrice.round()}/${c.nurseDailyPrice.round()}',
+            _fmtM(profit),
+            _fmtM(provider.getClientBalance(c)),
+          ];
+        }).toList();
+
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '📋 جدول توزيع الورديات للعملاء ${onlyActive ? 'النشطين حالياً' : 'بالكامل'} (${list.length} حالة):\n'
+              '• إجمالي تعاقدات اليوم: ${_fmtM(sumDailyClient)} | أجور التمريض اليومية: ${_fmtM(sumDailyNurse)}\n'
+              '• صافي الربح اليومي المتوقع من الحالات النشطة: ${_fmtM(sumDailyClient - sumDailyNurse)}',
+          timestamp: now,
+          table: AssistantTableData(
+            title: 'جدول توزيع الورديات (${list.length} حالة)',
+            columns: const ['العميل', 'مقدم الخدمة', 'النظام', 'عميل/تمريض', 'ربح اليوم', 'الرصيد'],
+            rows: rows,
+            footer: '${list.length} حالة | صافي الربح اليومي: ${_fmtM(sumDailyClient - sumDailyNurse)}',
+          ),
+        );
+      }
+
       // 1D. الورديات اليومية / الأسبوعية / الشهرية / دورة 23 وأرباحها
       if (norm.contains('ورديات') ||
           norm.contains('مين شغال') ||
@@ -825,6 +889,8 @@ class SmartAssistantService {
       // 1E. جدول العملاء / المتأخرات / الأمانات المقدمة
       if ((norm.contains('جدول') && norm.contains('عملاء')) ||
           norm.contains('العملاء النشطين') ||
+          norm.contains('العملاء الناشطين') ||
+          norm.contains('العملاء النشطون') ||
           norm.contains('مين العملاء') ||
           norm.contains('متاخرات') ||
           norm.contains('مديونيات العملاء') ||
@@ -832,11 +898,12 @@ class SmartAssistantService {
           norm.contains('امانات العملاء')) {
         final onlyDebts = norm.contains('متاخر') || norm.contains('مديون');
         final onlyAdv = norm.contains('مقدم') || norm.contains('امانات');
+        final wantActive = norm.contains('نشط') || norm.contains('ناشط');
         final list = provider.clients.where((c) {
           final b = provider.getClientBalance(c);
           if (onlyDebts) return b < -0.5;
           if (onlyAdv) return b > 0.5 && c.id != 'cli_quick_visit';
-          return norm.contains('نشط') ? c.status == 'active' : true;
+          return wantActive ? c.status == 'active' : true;
         }).toList();
 
         final rows = list.map((c) {
@@ -1338,6 +1405,40 @@ class SmartAssistantService {
       final cost = provider.getClientAccruedCost(client);
       final paid = provider.getClientTotalPaid(client.id);
       final bal = provider.getClientBalance(client);
+
+      if (range != null) {
+        final periodDays = days.where((d) => _inRange(d.date, range)).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+        final periodCost = periodDays.fold<double>(0.0, (s, d) => s + d.clientPrice);
+        final periodNurse = periodDays.fold<double>(0.0, (s, d) => s + d.nursePrice);
+        final periodRows = periodDays
+            .map((d) => [
+                  ArabicDateFmt.date.format(d.date),
+                  provider.getCanonicalNurseName(d.nurseName),
+                  _fmtM(d.clientPrice),
+                  _fmtM(d.nursePrice),
+                  _fmtM(d.companyDayProfit),
+                ])
+            .toList();
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '📅 كشف أيام خدمة العميل «${client.name}» خلال ${range.label}:\n'
+              '• عدد أيام الخدمة الفعلية في الفترة: ${periodDays.length} يوم (من إجمالي ${days.length} يوم)\n'
+              '• تكلفة العميل في الفترة: ${_fmtM(periodCost)} | أجور التمريض: ${_fmtM(periodNurse)} | ربح الشركة: ${_fmtM(periodCost - periodNurse)}\n'
+              '• صافي رصيد العميل الإجمالي الآن: ${_fmtM(bal)}',
+          timestamp: now,
+          table: periodRows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'أيام خدمة «${client.name}» — ${range.label}',
+                  columns: const ['التاريخ', 'مقدم الخدمة', 'العميل', 'التمريض', 'الربح'],
+                  rows: periodRows,
+                  footer: '${periodDays.length} يوم | إجمالي الفترة: ${_fmtM(periodCost)}',
+                ),
+        );
+      }
+
       final nurseMap = provider.getNurseDaysBreakdownForClient(client.id);
       final nurseCostMap = provider.getNurseCostBreakdownForClient(client.id);
 
@@ -1371,7 +1472,15 @@ class SmartAssistantService {
     }
 
     // =====================================================================
-    // 4. UNIVERSAL SMART SEARCH ACROSS ALL DATA (Never gives up blindly!)
+    // 4. GEMINI SMART AI FALLBACK (Open-ended questions, custom tables & app guide!)
+    // =====================================================================
+    if (apiKey.isNotEmpty) {
+      final geminiReply = await _tryGeminiParse(provider, trimmed, apiKey);
+      if (geminiReply != null) return geminiReply;
+    }
+
+    // =====================================================================
+    // 5. UNIVERSAL SMART SEARCH ACROSS ALL DATA (Offline fallback)
     // =====================================================================
     final words = norm.split(' ').where((w) => w.length >= 3 && !['عايز', 'اعرف', 'ايه', 'كام', 'ممكن', 'قولي', 'هات', 'جدول', 'بتاع', 'علي', 'على', 'في', 'من', 'عن', 'هذا', 'اللي'].contains(w)).toList();
     if (words.isNotEmpty) {
@@ -1550,37 +1659,81 @@ class SmartAssistantService {
     return '${results.join('\n')}\n\n☁️ تم الحفظ والمزامنة في السحابة فوراً (ومسجّل في ملخص اليوم للتراجع في أي وقت).';
   }
 
-  /// ربط اختياري بـ Google Gemini API إذا أدخل المدير مفتاح API
+  /// ربط اختياري بـ Google Gemini API مع دعم الجداول المرسومة + دليل الاستخدام الكامل
   static Future<AssistantMessage?> _tryGeminiParse(
     AppProvider provider,
     String userText,
     String apiKey,
   ) async {
     try {
+      final now = DateTime.now();
       final clientsSummary = provider.clients
-          .map((c) => '${c.name} (id:${c.id}, status:${c.status}, nurse:${c.nurseAssigned ?? ''}, clientPrice:${c.dailyPrice}, nursePrice:${c.nurseDailyPrice}, balance:${provider.getClientBalance(c).round()})')
+          .map((c) => '${c.name} | status:${c.status} | shift:${c.serviceType} | nurse:${c.nurseAssigned ?? 'غير معيّن'} | clientPrice:${c.dailyPrice.round()} | nursePrice:${c.nurseDailyPrice.round()} | servedDays:${provider.getClientServedDaysCount(c)} | balance:${provider.getClientBalance(c).round()}')
           .join('\n');
+
+      final recentShifts = provider.allEffectiveServiceDays.toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+      final shiftsSummary = recentShifts
+          .take(40)
+          .map((s) => '${ArabicDateFmt.date.format(s.date)} | ${s.clientName} | ${provider.getCanonicalNurseName(s.nurseName)} | عميل:${s.clientPrice.round()} | تمريض:${s.nursePrice.round()} | ربح:${s.companyDayProfit.round()}')
+          .join('\n');
+
       final recentTx = provider.nurseTransactions
           .where((t) => t.amount > 0)
-          .take(25)
-          .map((t) => '${ArabicDateFmt.date.format(t.date)} | ${t.type} | ${t.nurseName} | ${t.amount.round()} | ${t.clientName ?? ''}')
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+      final txSummary = recentTx
+          .take(30)
+          .map((t) => '${ArabicDateFmt.date.format(t.date)} | ${t.type == 'advance' ? 'سلفة' : 'صرف مستحقات'} | ${provider.getCanonicalNurseName(t.nurseName)} | ${t.amount.round()} ج.م | ${t.clientName ?? ''}')
+          .join('\n');
+
+      final nurseBalancesSummary = provider.allNurseNames
+          .map((n) => '$n | حالة:${provider.getCaregiverCurrentCase(n) ?? '—'} | مستحق:${provider.getNurseElapsedEarned(n).round()} | مستلم:${provider.getNurseTotalReceived(n).round()} | صافي:${provider.getNurseElapsedRemainingBalance(n).round()}')
           .join('\n');
 
       final systemPrompt = '''
-أنت المساعد الذكي المالي والتشغيلي الرسمي لشركة إيليت هوم كير للتمريض المنزلي.
-تتحدث بالعامية المصرية المهذبة والمختصرة بدون أي رموز markdown مثل النجوم *.
-البيانات الحية الآن:
-- الخزينة: ${provider.totalTreasuryBalance.round()} ج.م | الربح القابل للتوزيع B49: ${provider.totalDistributableTreasuryCash.round()} ج.م | الربح التشغيلي: ${provider.netAccruedProfit.round()} ج.م
-- إجمالي الكوادر: ${provider.caregivers.length}
-- العملاء:
-$clientsSummary
-- آخر حركات وصرف التمريض:
-$recentTx
+أنت المساعد الذكي المالي والتشغيلي الرسمي لشركة إيليت هوم كير (إيليت جراند) للتمريض المنزلي.
+تاريخ اليوم: ${ArabicDateFmt.date.format(now)}.
+تتحدث بالعامية المصرية المهذبة والواضحة وبدون استخدام أي رموز markdown مثل النجوم * أو #.
 
-أجب بصيغة JSON فقط بدون أي نص خارجي:
+قواعد العمل الأساسية:
+- نسب الشركاء: أ/ وهدان 40%، أ/ شيماء 40% (تم إلغاء الحد الأدنى 6000)، أ/ زيزو 20%.
+- الدورة المالية الشهرية تبدأ وتنتهي يوم 23 من كل شهر.
+- قروض وسلف الشركاء مخصومة من الاحتياطي النقدي (36,000 ج.م)، الأقساط الشهرية: وهدان 1000، شيماء 1000، زيزو 650.
+- ورديات الـ 24 ساعة تنضج مالياً بعد مرور 24 ساعة كاملة من الاستلام.
+- دليل الاستخدام السريع في البرنامج (للإجابة على أي سؤال «إزاي أعمل كذا»):
+  1) تبديل مقدم الخدمة وتعديل السعر: افتح شباك «العملاء والحالات» ← كارت العميل ← زر «تبديل مقدم الخدمة» وحدد التاريخ والساعة وسعر العميل والممرض.
+  2) تسجيل تحصيل من عميل: زر «تسجيل حركة سريعة» الأخضر فوق ← تحصيل عميل، أو من داخل كارت العميل.
+  3) صرف مستحقات أو سلفة لتمريض: شباك «حسابات ومستحقات التمريض» أو «تسجيل حركة سريعة».
+  4) إلغاء يوم خدمة بدون زيادة رصيد العميل: داخل كارت العميل ← أيام الخدمة الأسبوعية ← زر إلغاء اليوم (متاح لـ أ/ وهدان).
+  5) تغيير تصنيف كادر (مرشح / غير مرشح / محظور): شباك «سجل الكوادر» ← كارت الكادر ← زر التصنيف (متاح لـ وهدان وشيماء).
+  6) ملخص اليوم والتراجع عن أي حركة: زر «ملخص اليوم» فوق في الشريط العلوي (صلاحية أ/ وهدان).
+  7) ربط جروبات واتساب: شباك «جروبات واتساب» من الرئيسية.
+
+البيانات الحية الآن:
+- الخزينة: ${provider.totalTreasuryBalance.round()} ج.م | الاحتياطي: ${provider.effectiveCashReserveInTreasury.round()} ج.م | الربح القابل للتوزيع B49: ${provider.totalDistributableTreasuryCash.round()} ج.م | الربح التشغيلي: ${provider.netAccruedProfit.round()} ج.م | متبقي مديونية التأسيس: ${provider.establishmentDebt.totalRemaining.round()} ج.م
+- إجمالي الكوادر المسجلة: ${provider.caregivers.length} كادر
+- العملاء والحالات:
+$clientsSummary
+- حسابات التمريض:
+$nurseBalancesSummary
+- آخر 40 وردية فعلية:
+$shiftsSummary
+- آخر 30 حركة صرف وسلف للتمريض:
+$txSummary
+
+قاعدة مهمة جداً للجداول:
+إذا طلب المستخدم «جدول» أو قائمة مقارنة أو كشف بيانات (عملاء، ورديات، تمريض، سلف، أرباح، مصروفات)، يجب إرجاع كائن "table" كامل بالأعمدة والصفوف الحقيقية، مع كتابة ملخص قصير (سطر أو سطرين) فقط في "reply" بدلاً من سرد الجدول كفقرة نصية!
+
+أجب بصيغة JSON صالحة فقط بدون أي نص خارجي:
 {
-  "reply": "ردك الواضح بالعربية بدون نجوم",
-  "actions": []
+  "reply": "ردك الواضح بالعربية بدون أي نجوم *",
+  "table": {
+    "title": "عنوان الجدول (أو اجعل table: null لو السؤال لا يحتاج جدول)",
+    "columns": ["عمود 1", "عمود 2"],
+    "rows": [["قيمة 1", "قيمة 2"]],
+    "footer": "ملخص أسفل الجدول"
+  }
 }
 ''';
 
@@ -1603,7 +1756,7 @@ $recentTx
               'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.1},
             }),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 20));
 
       if (resp.statusCode != 200) return null;
       final body = jsonDecode(resp.body);
@@ -1611,13 +1764,46 @@ $recentTx
       if (rawText == null || rawText.trim().isEmpty) return null;
 
       final parsed = jsonDecode(rawText) as Map<String, dynamic>;
-      final reply = (parsed['reply'] ?? '').toString().replaceAll('*', '').trim();
-      if (reply.isNotEmpty) {
+      final reply = (parsed['reply'] ?? '').toString().replaceAll('*', '').replaceAll('#', '').trim();
+
+      AssistantTableData? tableData;
+      final rawTable = parsed['table'];
+      if (rawTable is Map<String, dynamic>) {
+        final cols = (rawTable['columns'] as List?)
+                ?.map((e) => e.toString().replaceAll('*', '').trim())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            <String>[];
+        final rawRows = rawTable['rows'] as List?;
+        if (cols.isNotEmpty && rawRows != null && rawRows.isNotEmpty) {
+          final safeRows = <List<String>>[];
+          for (final r in rawRows) {
+            if (r is List) {
+              final cells = r.map((c) => c.toString().replaceAll('*', '').trim()).toList();
+              while (cells.length < cols.length) {
+                cells.add('—');
+              }
+              safeRows.add(cells.take(cols.length).toList());
+            }
+          }
+          if (safeRows.isNotEmpty) {
+            tableData = AssistantTableData(
+              title: (rawTable['title'] ?? 'جدول البيانات').toString().replaceAll('*', '').trim(),
+              columns: cols,
+              rows: safeRows,
+              footer: rawTable['footer'] != null ? rawTable['footer'].toString().replaceAll('*', '').trim() : null,
+            );
+          }
+        }
+      }
+
+      if (reply.isNotEmpty || tableData != null) {
         return AssistantMessage(
           id: 'msg_${DateTime.now().microsecondsSinceEpoch}',
           isUser: false,
-          text: reply,
+          text: reply.isNotEmpty ? reply : 'تم تجهيز الجدول المطلوب:',
           timestamp: DateTime.now(),
+          table: tableData,
         );
       }
       return null;
