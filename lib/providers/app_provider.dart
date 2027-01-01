@@ -10486,7 +10486,11 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// إرسال طلب صرف مستحقات من شاشة مقدم الخدمة (مع إشعار فوري لكل مستخدمي الإدارة)
-  Future<DuesRequestModel> submitCaregiverDuesRequest({String walletOrNotes = ''}) async {
+  Future<DuesRequestModel> submitCaregiverDuesRequest({
+    String transferMethod = 'wallet',
+    String transferPhone = '',
+    String walletOrNotes = '',
+  }) async {
     final cg = currentNurseCaregiver;
     if (cg == null) {
       throw 'لا يمكن التعرف على حساب مقدم الخدمة الحالي';
@@ -10498,6 +10502,18 @@ class AppProvider extends ChangeNotifier {
     final payouts = getNurseTotalPayouts(canonicalName);
     final remaining = getNurseElapsedRemainingBalance(canonicalName);
     final requestedAmt = remaining > 0 ? remaining : 0.0;
+
+    // توحيد الأرقام العربية إلى إنجليزية وتنظيف المسافات لسهولة النسخ المباشر
+    const arDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    String cleanPhone = transferPhone.trim();
+    for (int i = 0; i < 10; i++) {
+      cleanPhone = cleanPhone.replaceAll(arDigits[i], i.toString());
+    }
+    cleanPhone = cleanPhone.replaceAll(RegExp(r'[\s\-]'), '');
+    if (cleanPhone.isEmpty) cleanPhone = cg.phone.trim();
+
+    final cleanMethod = (transferMethod == 'instapay' || transferMethod == 'wallet') ? transferMethod : 'wallet';
+    final methodLabel = cleanMethod == 'instapay' ? 'إنستاباي' : 'محفظة إلكترونية';
 
     String clientId = '';
     String clientName = '';
@@ -10528,6 +10544,8 @@ class AppProvider extends ChangeNotifier {
       advancesAmount: advances,
       payoutsAmount: payouts,
       daysCount: elapsedShifts.length,
+      transferMethod: cleanMethod,
+      transferPhone: cleanPhone,
       walletOrNotes: walletOrNotes.trim(),
       status: 'pending',
       requestedAt: DateTime.now(),
@@ -10540,7 +10558,8 @@ class AppProvider extends ChangeNotifier {
       title: '💰 طلب صرف مستحقات — $canonicalName',
       description: 'مقدم الخدمة ($canonicalName) طالب مستحقاته بمبلغ ${requestedAmt.toStringAsFixed(0)} ج.م'
           '${clientName.isNotEmpty ? " • الحالة: $clientName" : ""}'
-          '${walletOrNotes.trim().isNotEmpty ? " • ملاحظة/تحويل: ${walletOrNotes.trim()}" : ""}',
+          ' • الاستلام: $methodLabel ($cleanPhone)'
+          '${walletOrNotes.trim().isNotEmpty ? " • ملاحظة: ${walletOrNotes.trim()}" : ""}',
       actionType: 'dues_request',
       metadata: {
         'requestId': req.id,
@@ -10548,6 +10567,8 @@ class AppProvider extends ChangeNotifier {
         'clientId': clientId,
         'clientName': clientName,
         'requestedAmount': requestedAmt,
+        'transferMethod': cleanMethod,
+        'transferPhone': cleanPhone,
       },
     );
 

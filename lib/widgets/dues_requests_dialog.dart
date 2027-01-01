@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../models/dues_request_model.dart';
@@ -29,6 +30,102 @@ class _DuesRequestsDialogState extends State<DuesRequestsDialog> {
   }
 
   String _fmt(double v) => '${_moneyFmt.format(v.round())} ج.م';
+
+  Widget _buildTransferDetailsBox(BuildContext context, DuesRequestModel req) {
+    final phoneToCopy = req.effectiveTransferPhone;
+    final methodLabel = req.transferMethodArabic;
+    final isInsta = req.transferMethod == 'instapay';
+    if (phoneToCopy.isEmpty && methodLabel.isEmpty && req.walletOrNotes.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: isInsta ? const Color(0xFFEFF6FF) : const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isInsta ? const Color(0xFF93C5FD) : const Color(0xFF5EEAD4),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (methodLabel.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: isInsta ? const Color(0xFF1D4ED8) : const Color(0xFF0F766E),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                'طريقة التحويل المختارة: $methodLabel',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white),
+              ),
+            ),
+          if (phoneToCopy.isNotEmpty)
+            Row(
+              children: [
+                Icon(Icons.phone_android_rounded, size: 17, color: isInsta ? const Color(0xFF1D4ED8) : const Color(0xFF0F766E)),
+                const SizedBox(width: 6),
+                const Text(
+                  'رقم التحويل:',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SelectableText(
+                    phoneToCopy,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: phoneToCopy));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('✅ تم نسخ الرقم ($phoneToCopy) بنجاح — جاهز للصق مباشرة بدون أخطاء', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        backgroundColor: const Color(0xFF059669),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isInsta ? const Color(0xFF1D4ED8) : const Color(0xFF0F766E),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  icon: const Icon(Icons.copy_rounded, size: 14),
+                  label: const Text('نسخ الرقم', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          if (req.walletOrNotes.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              '📝 ملاحظات إضافية: ${req.walletOrNotes}',
+              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -247,13 +344,7 @@ class _DuesRequestsDialogState extends State<DuesRequestsDialog> {
                                           }).toList(),
                                         ),
                                       ],
-                                      if (req.walletOrNotes.isNotEmpty) ...[
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          '📝 بيانات التحويل / ملاحظات مقدم الخدمة: ${req.walletOrNotes}',
-                                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
-                                        ),
-                                      ],
+                                      _buildTransferDetailsBox(context, req),
                                     ],
                                   ),
                                 ),
@@ -335,7 +426,7 @@ class _DuesRequestsDialogState extends State<DuesRequestsDialog> {
     final defaultAmt = liveRemaining > 0 ? liveRemaining : req.requestedAmount;
     final amtCtrl = TextEditingController(text: defaultAmt.toStringAsFixed(0));
     final notesCtrl = TextEditingController();
-    String channel = 'bank';
+    String channel = req.transferMethod == 'wallet' ? 'wallet' : 'bank';
     // التشغيل الذكي: مفعّل أوتوماتيك لو الممرض منتهي/مُبدَّل، وموقوف أوتوماتيك لو لسه مستمر في الحالة — وقابل للتبديل بضغطة!
     final bool smartDefaultRadar = provider.shouldDefaultEnablePostPayoutRadar(req.nurseName, req.clientId);
     bool enableTwoHourRadar = smartDefaultRadar;
@@ -357,6 +448,8 @@ class _DuesRequestsDialogState extends State<DuesRequestsDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _buildTransferDetailsBox(context, req),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: amtCtrl,
                     keyboardType: TextInputType.number,

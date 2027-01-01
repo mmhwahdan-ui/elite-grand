@@ -232,6 +232,8 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     final existingPending = provider.duesRequests
         .where((r) => r.isPending && provider.isNurseNameMatch(r.nurseName, nurseName))
         .firstOrNull;
+    String transferMethod = 'wallet'; // 'wallet' | 'instapay'
+    final phoneCtrl = TextEditingController(text: cg.phone.trim());
     final noteCtrl = TextEditingController();
     bool sending = false;
 
@@ -328,13 +330,163 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    '1️⃣ اختر طريقة استلام المستحقات:',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setDlgState(() => transferMethod = 'wallet'),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                            decoration: BoxDecoration(
+                              color: transferMethod == 'wallet' ? const Color(0xFF0F766E) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: transferMethod == 'wallet' ? const Color(0xFF0F766E) : const Color(0xFFCBD5E1),
+                                width: transferMethod == 'wallet' ? 2 : 1.2,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.account_balance_wallet_rounded,
+                                  color: transferMethod == 'wallet' ? Colors.white : const Color(0xFF475569),
+                                  size: 22,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '📱 محفظة إلكترونية',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Cairo',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: transferMethod == 'wallet' ? Colors.white : const Color(0xFF334155),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setDlgState(() => transferMethod = 'instapay'),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                            decoration: BoxDecoration(
+                              color: transferMethod == 'instapay' ? const Color(0xFF1D4ED8) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: transferMethod == 'instapay' ? const Color(0xFF1D4ED8) : const Color(0xFFCBD5E1),
+                                width: transferMethod == 'instapay' ? 2 : 1.2,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.account_balance_rounded,
+                                  color: transferMethod == 'instapay' ? Colors.white : const Color(0xFF475569),
+                                  size: 22,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '🏦 إنستاباي (InstaPay)',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Cairo',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: transferMethod == 'instapay' ? Colors.white : const Color(0xFF334155),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    transferMethod == 'instapay'
+                        ? '2️⃣ رقم التليفون المرتبط بإنستاباي (في سطر مستقل):'
+                        : '2️⃣ رقم تليفون المحفظة (في سطر مستقل):',
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                          decoration: InputDecoration(
+                            hintText: '010XXXXXXXX',
+                            prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF0F766E)),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'نسخ رقم التليفون',
+                        child: InkWell(
+                          onTap: () {
+                            final numText = phoneCtrl.text.trim();
+                            if (numText.isEmpty) return;
+                            Clipboard.setData(ClipboardData(text: numText));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('✅ تم نسخ الرقم: $numText', style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                backgroundColor: const Color(0xFF0F766E),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF10B981)),
+                            ),
+                            child: const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.copy_rounded, size: 18, color: Color(0xFF047857)),
+                                SizedBox(height: 2),
+                                Text('نسخ', style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF047857))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: noteCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم المحفظة / إنستاباي أو ملاحظة (اختياري)',
-                      hintText: 'مثال: فودافون كاش 010... أو إنستاباي...',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: transferMethod == 'instapay'
+                          ? 'ملاحظة أو عنوان إنستاباي (اختياري)'
+                          : 'اسم صاحب المحفظة أو ملاحظة (اختياري)',
+                      hintText: transferMethod == 'instapay'
+                          ? 'مثال: name@instapay أو اسم صاحب الحساب'
+                          : 'مثال: فودافون كاش / اتصالات كاش...',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                 ],
@@ -349,9 +501,35 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 onPressed: sending || remaining <= 0.5
                     ? null
                     : () async {
+                        final digitsOnly = phoneCtrl.text
+                            .trim()
+                            .replaceAll('٠', '0')
+                            .replaceAll('١', '1')
+                            .replaceAll('٢', '2')
+                            .replaceAll('٣', '3')
+                            .replaceAll('٤', '4')
+                            .replaceAll('٥', '5')
+                            .replaceAll('٦', '6')
+                            .replaceAll('٧', '7')
+                            .replaceAll('٨', '8')
+                            .replaceAll('٩', '9')
+                            .replaceAll(RegExp(r'[^0-9]'), '');
+                        if (digitsOnly.length < 11) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('⚠️ يرجى كتابة رقم التليفون بشكل صحيح (11 رقم) قبل التأكيد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                              backgroundColor: Color(0xFFDC2626),
+                            ),
+                          );
+                          return;
+                        }
                         setDlgState(() => sending = true);
                         try {
-                          await provider.submitCaregiverDuesRequest(walletOrNotes: noteCtrl.text.trim());
+                          await provider.submitCaregiverDuesRequest(
+                            transferMethod: transferMethod,
+                            transferPhone: digitsOnly,
+                            walletOrNotes: noteCtrl.text.trim(),
+                          );
                           if (ctx.mounted) Navigator.pop(ctx);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(

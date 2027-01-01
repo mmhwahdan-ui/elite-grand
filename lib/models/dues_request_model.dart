@@ -10,6 +10,8 @@ class DuesRequestModel {
   final double advancesAmount;
   final double payoutsAmount;
   final int daysCount;
+  final String transferMethod; // 'wallet' | 'instapay' | ''
+  final String transferPhone; // رقم التليفون المخصص للتحويل في سطر مستقل
   final String walletOrNotes;
   final String status; // 'pending' | 'paid' | 'rejected'
   final DateTime requestedAt;
@@ -33,6 +35,8 @@ class DuesRequestModel {
     this.advancesAmount = 0.0,
     this.payoutsAmount = 0.0,
     this.daysCount = 0,
+    this.transferMethod = '',
+    this.transferPhone = '',
     this.walletOrNotes = '',
     this.status = 'pending',
     required this.requestedAt,
@@ -48,6 +52,18 @@ class DuesRequestModel {
   bool get isPending => status == 'pending';
   bool get isPaid => status == 'paid';
   bool get isRejected => status == 'rejected';
+
+  String get transferMethodArabic {
+    if (transferMethod == 'wallet') return '📱 محفظة إلكترونية';
+    if (transferMethod == 'instapay') return '🏦 إنستاباي (InstaPay)';
+    return '';
+  }
+
+  /// رقم التليفون الفعلي للتحويل (يعرض transferPhone إن وُجد، وإلا رقم الممرض المسجل)
+  String get effectiveTransferPhone {
+    if (transferPhone.trim().isNotEmpty) return transferPhone.trim();
+    return phone.trim();
+  }
 
   /// هل الرادار مجدول في انتظار مرور الساعتين؟
   bool get isRadarPendingCountdown =>
@@ -65,6 +81,8 @@ class DuesRequestModel {
     double? advancesAmount,
     double? payoutsAmount,
     int? daysCount,
+    String? transferMethod,
+    String? transferPhone,
     String? walletOrNotes,
     String? status,
     DateTime? requestedAt,
@@ -88,6 +106,8 @@ class DuesRequestModel {
       advancesAmount: advancesAmount ?? this.advancesAmount,
       payoutsAmount: payoutsAmount ?? this.payoutsAmount,
       daysCount: daysCount ?? this.daysCount,
+      transferMethod: transferMethod ?? this.transferMethod,
+      transferPhone: transferPhone ?? this.transferPhone,
       walletOrNotes: walletOrNotes ?? this.walletOrNotes,
       status: status ?? this.status,
       requestedAt: requestedAt ?? this.requestedAt,
@@ -114,6 +134,8 @@ class DuesRequestModel {
       'advancesAmount': advancesAmount,
       'payoutsAmount': payoutsAmount,
       'daysCount': daysCount,
+      'transferMethod': transferMethod,
+      'transferPhone': transferPhone,
       'walletOrNotes': walletOrNotes,
       'status': status,
       'requestedAt': requestedAt.toIso8601String(),
@@ -140,6 +162,8 @@ class DuesRequestModel {
       advancesAmount: (map['advancesAmount'] as num?)?.toDouble() ?? 0.0,
       payoutsAmount: (map['payoutsAmount'] as num?)?.toDouble() ?? 0.0,
       daysCount: (map['daysCount'] as num?)?.toInt() ?? 0,
+      transferMethod: (map['transferMethod'] ?? '').toString(),
+      transferPhone: (map['transferPhone'] ?? '').toString(),
       walletOrNotes: (map['walletOrNotes'] ?? '').toString(),
       status: (map['status'] ?? 'pending').toString(),
       requestedAt: map['requestedAt'] != null
