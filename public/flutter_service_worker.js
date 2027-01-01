@@ -1,5 +1,5 @@
-const APP_CACHE = 'elite-grand-app-v88';
-const IMMUTABLE_CACHE = 'elite-grand-static-v2';
+const APP_CACHE = 'elite-grand-app-v89';
+const IMMUTABLE_CACHE = 'elite-grand-static-v3';
 
 // Pre-cache ONLY tiny shell assets (~15 KB total) so SW install NEVER competes
 // with the app's startup bandwidth. Heavy renderer WASM & fonts are cached
@@ -48,6 +48,10 @@ self.addEventListener('activate', (event) => {
 
 function isImmutableAsset(url) {
   const p = url.pathname;
+  // NEVER freeze Flutter's tree-shaken icon fonts in IMMUTABLE_CACHE because they change on every build!
+  if (p.includes('MaterialIcons') || p.includes('CupertinoIcons')) {
+    return false;
+  }
   return (
     url.hostname.includes('fonts.googleapis.com') ||
     url.hostname.includes('fonts.gstatic.com') ||

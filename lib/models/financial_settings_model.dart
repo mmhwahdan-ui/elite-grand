@@ -9,6 +9,8 @@ class FinancialSettingsModel {
   final double shimaaMinGuaranteeAmount; // مبلغ الحد الأدنى لو تم تفعيله (0 افتراضياً)
   final bool allPartnerLoansFromReserve; // اعتبار كل سلف الشركاء المعلقة قروض طويلة الأجل تُخصم من الاحتياطي
   final bool singleInstallmentPerPartner; // خصم قسط واحد موحّد شهرياً لكل شريك حتى لو لديه أكثر من قرض
+  final bool assistantEnabledForZezo; // إظهار المساعد الذكي لحساب أ/ زيزو (بتحكم أ/ وهدان)
+  final bool assistantEnabledForShimaa; // إظهار المساعد الذكي لحساب أ/ شيماء (بتحكم أ/ وهدان)
   final String updatedAt;
   final String updatedBy;
 
@@ -21,6 +23,8 @@ class FinancialSettingsModel {
     this.shimaaMinGuaranteeAmount = 0.0,
     this.allPartnerLoansFromReserve = true,
     this.singleInstallmentPerPartner = true,
+    this.assistantEnabledForZezo = true,
+    this.assistantEnabledForShimaa = true,
     this.updatedAt = '',
     this.updatedBy = '',
   });
@@ -36,6 +40,8 @@ class FinancialSettingsModel {
     double? shimaaMinGuaranteeAmount,
     bool? allPartnerLoansFromReserve,
     bool? singleInstallmentPerPartner,
+    bool? assistantEnabledForZezo,
+    bool? assistantEnabledForShimaa,
     String? updatedAt,
     String? updatedBy,
   }) {
@@ -48,6 +54,8 @@ class FinancialSettingsModel {
       shimaaMinGuaranteeAmount: shimaaMinGuaranteeAmount ?? this.shimaaMinGuaranteeAmount,
       allPartnerLoansFromReserve: allPartnerLoansFromReserve ?? this.allPartnerLoansFromReserve,
       singleInstallmentPerPartner: singleInstallmentPerPartner ?? this.singleInstallmentPerPartner,
+      assistantEnabledForZezo: assistantEnabledForZezo ?? this.assistantEnabledForZezo,
+      assistantEnabledForShimaa: assistantEnabledForShimaa ?? this.assistantEnabledForShimaa,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedBy: updatedBy ?? this.updatedBy,
     );
@@ -63,6 +71,8 @@ class FinancialSettingsModel {
       'shimaaMinGuaranteeAmount': shimaaMinGuaranteeAmount,
       'allPartnerLoansFromReserve': allPartnerLoansFromReserve,
       'singleInstallmentPerPartner': singleInstallmentPerPartner,
+      'assistantEnabledForZezo': assistantEnabledForZezo,
+      'assistantEnabledForShimaa': assistantEnabledForShimaa,
       'updatedAt': updatedAt,
       'updatedBy': updatedBy,
     };
@@ -79,6 +89,8 @@ class FinancialSettingsModel {
       shimaaMinGuaranteeAmount: (map['shimaaMinGuaranteeAmount'] as num?)?.toDouble() ?? 0.0,
       allPartnerLoansFromReserve: map['allPartnerLoansFromReserve'] != false,
       singleInstallmentPerPartner: map['singleInstallmentPerPartner'] != false,
+      assistantEnabledForZezo: map['assistantEnabledForZezo'] != false,
+      assistantEnabledForShimaa: map['assistantEnabledForShimaa'] != false,
       updatedAt: map['updatedAt']?.toString() ?? '',
       updatedBy: map['updatedBy']?.toString() ?? '',
     );

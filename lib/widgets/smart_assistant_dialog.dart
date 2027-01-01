@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../services/smart_assistant_service.dart';
+import '../services/voice_dictation_service.dart';
+import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/arabic_date_format.dart';
 
-/// نافذة المساعد الذكي لإيليت هوم كير:
-/// - يقرأ كل بيانات وقواعد البرنامج لحظياً
-/// - يراجع الحسابات ويكتشف الأخطاء
-/// - ينفّذ تعديلات العملاء والتمريض والورديات بأمان بعد عرض معاينة واضحة وتأكيد المستخدم
+/// نافذة المساعد الذكي لإيليت هوم كير (v89):
+/// - يفهم كل الفترات الزمنية (اليوم / الأسبوع / الشهر / دورة يوم 23) + كل الكوادر الـ 284 + كل الحالات
+/// - ينشئ جداول منظمة قابلة للإرسال المباشر على واتساب للإدارة (وهدان / زيزو / شيماء)
+/// - يدعم الإملاء الصوتي بالعامية المصرية 🎤 (Web Speech API)
+/// - صلاحية تحكم من أ/ وهدان في فتح/قفل المساعد لـ زيزو وشيماء
 class SmartAssistantDialog extends StatefulWidget {
   const SmartAssistantDialog({super.key});
 
@@ -21,6 +25,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
   final ScrollController _scrollCtrl = ScrollController();
   final List<AssistantMessage> _messages = [];
   bool _isThinking = false;
+  bool _isListening = false;
   bool _hasGeminiKey = false;
 
   @override
@@ -48,6 +53,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
 
   @override
   void dispose() {
+    VoiceDictationService.stopListening();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -57,7 +63,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent + 120,
+          _scrollCtrl.position.maxScrollExtent + 160,
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOut,
         );
@@ -65,7 +71,43 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
     });
   }
 
+  void _toggleVoiceMic() {
+    if (_isListening) {
+      VoiceDictationService.stopListening();
+      setState(() => _isListening = false);
+      return;
+    }
+    setState(() => _isListening = true);
+    VoiceDictationService.startListening(
+      onResult: (text, isFinal) {
+        if (!mounted) return;
+        setState(() {
+          _inputCtrl.text = text;
+          _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: _inputCtrl.text.length));
+        });
+      },
+      onError: (err) {
+        if (!mounted) return;
+        setState(() => _isListening = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err, style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+            backgroundColor: Colors.orange.shade800,
+          ),
+        );
+      },
+      onDone: () {
+        if (!mounted) return;
+        setState(() => _isListening = false);
+      },
+    );
+  }
+
   Future<void> _sendMessage([String? presetText]) async {
+    if (_isListening) {
+      VoiceDictationService.stopListening();
+      setState(() => _isListening = false);
+    }
     final text = (presetText ?? _inputCtrl.text).trim();
     if (text.isEmpty || _isThinking) return;
     if (presetText == null) _inputCtrl.clear();
@@ -114,7 +156,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
           AssistantMessage(
             id: 'res_${DateTime.now().microsecondsSinceEpoch}',
             isUser: false,
-            text: '✅ **تم تنفيذ التعديل بنجاح:**\n$resultText',
+            text: '✅ تم تنفيذ التعديل بنجاح:\n$resultText',
             timestamp: DateTime.now(),
           ),
         );
@@ -138,12 +180,12 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
     }
   }
 
-  Future<void> _showGeminiSettingsDialog() async {
-    final currentKey = await SmartAssistantService.loadGeminiApiKey();
-    if (!mounted) return;
-    final ctrl = TextEditingController(text: currentKey);
+  void _showWhatsAppAdminPicker(AssistantMessage msg) {
+    final provider = context.read<AppProvider>();
+    final formatted = SmartAssistantService.formatReplyForWhatsApp(msg);
+    final admins = provider.users.where((u) => !u.isNurse).toList();
 
-    await showDialog(
+    showDialog(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
@@ -151,33 +193,64 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, color: Color(0xFF0F766E)),
+              Icon(Icons.chat_rounded, color: Color(0xFF16A34A)),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'ترقية عقل المساعد بـ Gemini (اختياري)',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold),
+                  'إرسال التقرير / الجدول على واتساب للإدارة 📲',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900),
                 ),
               ),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'المساعد الذكي يعمل بالفعل مباشرة بدون أي مفتاح، ولكن يمكنك اختيارياً إضافة مفتاح Google Gemini API لفهم الصياغات الحرة المعقدة بشكل أعمق (مع الحفاظ على نفس نظام المعاينة والتأكيد).',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'مفتاح Gemini API Key (اتركه فارغاً للمحرك المدمج)',
-                  labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ...admins.map((u) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.send_rounded, size: 17),
+                      label: Text(
+                        'إرسال إلى ${u.displayName} (${u.roleTitle})',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        WhatsAppService.sendDirectMessage(
+                          context: context,
+                          phone: (u.phone != null && u.phone!.isNotEmpty) ? u.phone : null,
+                          message: formatted,
+                        );
+                      },
+                    ),
+                  )),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0F766E),
+                  side: const BorderSide(color: Color(0xFF0F766E)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
+                icon: const Icon(Icons.share_rounded, size: 17),
+                label: const Text(
+                  'اختيار أي جهة اتصال أو جروب على واتساب',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  WhatsAppService.sendDirectMessage(
+                    context: context,
+                    phone: null,
+                    message: formatted,
+                  );
+                },
               ),
             ],
           ),
@@ -186,24 +259,127 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
-              onPressed: () async {
-                await SmartAssistantService.saveGeminiApiKey(ctrl.text);
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  setState(() => _hasGeminiKey = ctrl.text.trim().isNotEmpty);
-                }
-              },
-              child: const Text('حفظ الإعداد', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-            ),
           ],
         ),
       ),
     );
   }
 
-  /// نافذة تصحيح مركّب سريعة بالاختيار (عميل + ممرضة + تاريخ + أجر + رصيد)
+  Future<void> _showAssistantSettingsDialog() async {
+    final provider = context.read<AppProvider>();
+    final currentKey = await SmartAssistantService.loadGeminiApiKey();
+    if (!mounted) return;
+    final ctrl = TextEditingController(text: currentKey);
+    bool allowZezo = provider.financialSettings.assistantEnabledForZezo;
+    bool allowShimaa = provider.financialSettings.assistantEnabledForShimaa;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.tune_rounded, color: Color(0xFF0F766E)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'إعدادات وصلاحيات المساعد الذكي',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (provider.isManager) ...[
+                    const Text(
+                      '🔐 التحكم في ظهور المساعد الذكي لفريق الإدارة (صلاحية أ/ وهدان):',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A2540)),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      activeColor: const Color(0xFF0F766E),
+                      title: const Text('تفعيل المساعد الذكي لحساب أ/ زيزو', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
+                      value: allowZezo,
+                      onChanged: (v) => setS(() => allowZezo = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      activeColor: const Color(0xFF0F766E),
+                      title: const Text('تفعيل المساعد الذكي لحساب أ/ شيماء', style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold)),
+                      value: allowShimaa,
+                      onChanged: (v) => setS(() => allowShimaa = v),
+                    ),
+                    const Divider(height: 20),
+                  ],
+                  const Text(
+                    '✨ ربط مفتاح Google Gemini API (اختياري):',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A2540)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'المساعد يجيب بالفعل على كل أسئلة الفترات والحالات والكوادر والجداول مباشرة بدون مفتاح، وإضافة مفتاح Gemini المجاني تفتح له فهم أي صياغة حرة مفتوحة.',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: ctrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'مفتاح Gemini API Key (اختياري)',
+                      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
+                onPressed: () async {
+                  await SmartAssistantService.saveGeminiApiKey(ctrl.text);
+                  if (provider.isManager) {
+                    await provider.updateFinancialSettings(
+                      provider.financialSettings.copyWith(
+                        assistantEnabledForZezo: allowZezo,
+                        assistantEnabledForShimaa: allowShimaa,
+                      ),
+                    );
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    setState(() => _hasGeminiKey = ctrl.text.trim().isNotEmpty);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('✅ تم حفظ إعدادات وصلاحيات المساعد الذكي ومزامنتها على السحابة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                        backgroundColor: Color(0xFF0F766E),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('حفظ الإعدادات', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showQuickGuidedFixDialog() async {
     final provider = context.read<AppProvider>();
     String? selectedClientId = provider.activeClients.isNotEmpty ? provider.activeClients.first.id : null;
@@ -235,7 +411,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               title: const Row(
                 children: [
-                  Icon(Icons.build_circle_rounded, color: Color(0xFF0F766E)),
+                  Icon(Icons.build_rounded, color: Color(0xFF0F766E)),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -311,7 +487,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                           );
                           if (picked != null) setS(() => effDate = picked);
                         },
-                        icon: const Icon(Icons.calendar_month_rounded, size: 17),
+                        icon: const Icon(Icons.calendar_month, size: 17),
                         label: Text(
                           'اعتباراً من تاريخ: ${ArabicDateFmt.date.format(effDate)}',
                           style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 12),
@@ -384,7 +560,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 17),
+                  icon: const Icon(Icons.check_circle_outline, size: 17),
                   label: const Text('تجهيز المعاينة', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
                   onPressed: () {
                     final cl = provider.clients.where((c) => c.id == selectedClientId).firstOrNull;
@@ -442,7 +618,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                           AssistantMessage(
                             id: 'plan_${DateTime.now().microsecondsSinceEpoch}',
                             isUser: false,
-                            text: '✅ **جهّزتلك خطة التصحيح المطلوبة (${built.length} خطوات) — راجعها واضغط اعتماد وتنفيذ:**',
+                            text: '✅ جهّزتلك خطة التصحيح المطلوبة (${built.length} خطوات) — راجعها واضغط اعتماد وتنفيذ:',
                             timestamp: DateTime.now(),
                             proposedActions: built,
                           ),
@@ -470,17 +646,17 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
-        insetPadding: EdgeInsets.all(isMobile ? 8 : 24),
+        insetPadding: EdgeInsets.all(isMobile ? 6 : 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: isMobile ? screen.width - 16 : 660,
-          height: isMobile ? screen.height * 0.88 : 700,
+          width: isMobile ? screen.width - 12 : 720,
+          height: isMobile ? screen.height * 0.90 : 730,
           child: Column(
             children: [
               // Top Executive Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     colors: [Color(0xFF0A2540), Color(0xFF0F766E)],
@@ -497,7 +673,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                         shape: BoxShape.circle,
                         border: Border.all(color: const Color(0xFF5EEAD4)),
                       ),
-                      child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF5EEAD4), size: 22),
+                      child: const Icon(Icons.bolt_rounded, color: Color(0xFF5EEAD4), size: 22),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -539,16 +715,16 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.build_circle_outlined, color: Color(0xFFFDE68A), size: 22),
+                      icon: const Icon(Icons.edit_note_rounded, color: Color(0xFFFDE68A), size: 23),
                       tooltip: 'نموذج تصحيح مركّب سريع 🛠️',
                       visualDensity: VisualDensity.compact,
                       onPressed: _showQuickGuidedFixDialog,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 20),
-                      tooltip: 'إعدادات ربط Gemini (اختياري)',
+                      icon: const Icon(Icons.tune_rounded, color: Colors.white, size: 21),
+                      tooltip: 'إعدادات وصلاحيات المساعد الذكي ⚙️',
                       visualDensity: VisualDensity.compact,
-                      onPressed: _showGeminiSettingsDialog,
+                      onPressed: _showAssistantSettingsDialog,
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, color: Colors.white),
@@ -569,10 +745,13 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
+                      _quickChip('💸 منصرف التمريض هذا الأسبوع', () => _sendMessage('ما تم صرفه من مستحقات التمريض هذا الأسبوع')),
                       _quickChip('🔍 راجع الحسابات كلها', () => _sendMessage('راجع الحسابات كلها')),
-                      _quickChip('💰 موقف الخزينة والربح', () => _sendMessage('موقف الخزينة والربح')),
+                      _quickChip('💰 الخزينة ودورة 23', () => _sendMessage('موقف الخزينة ودورة يوم 23')),
+                      _quickChip('📅 ورديات وأرباح اليوم', () => _sendMessage('ورديات وأرباح اليوم')),
+                      _quickChip('👥 جدول العملاء', () => _sendMessage('جدول العملاء النشطين')),
+                      _quickChip('🩺 مستحقات التمريض', () => _sendMessage('جدول مستحقات التمريض')),
                       _quickChip('🛠️ تصحيح حساب سريع', _showQuickGuidedFixDialog),
-                      _quickChip('👩‍⚕️ بنات 24 ساعة غير مدخن', () => _sendMessage('مين متاح بنات 24 ساعة غير مدخن؟')),
                     ],
                   ),
                 ),
@@ -594,7 +773,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                             children: [
                               SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0F766E))),
                               SizedBox(width: 10),
-                              Text('جاري تحليل البيانات وتجهيز الرد...', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                              Text('جاري تحليل البيانات وتجهيز الجدول والرد...', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
                             ],
                           ),
                         );
@@ -606,46 +785,95 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                 ),
               ),
 
-              // Bottom Input Bar
+              // Bottom Input Bar + Arabic Voice Dictation Mic 🎤
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   border: Border(top: BorderSide(color: Colors.grey.shade200)),
                 ),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _inputCtrl,
-                        minLines: 1,
-                        maxLines: 3,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _sendMessage(),
-                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
-                        decoration: InputDecoration(
-                          hintText: 'اكتب سؤالك أو التعديل المطلوب (مثلاً: صحّح حساب ابتسام)...',
-                          hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF64748B)),
-                          filled: true,
-                          fillColor: const Color(0xFFF1F5F9),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
+                    if (_isListening)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.red.shade300),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.mic_rounded, color: Colors.red, size: 17),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '🎙️ جاري الاستماع الآن بالعامية المصرية... تكلّم بوضوح ثم اضغط إرسال',
+                                style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C)),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _isThinking ? null : () => _sendMessage(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F766E),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: const Icon(Icons.send_rounded, size: 20),
+                    Row(
+                      children: [
+                        // Voice Dictation Mic Button
+                        Tooltip(
+                          message: _isListening ? 'إيقاف الميكروفون' : 'تحدث بصوتك (إملاء صوتي بالعامية المصرية 🎤)',
+                          child: InkWell(
+                            onTap: _toggleVoiceMic,
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: _isListening ? Colors.red.shade600 : const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: _isListening ? Colors.red.shade800 : const Color(0xFFBFDBFE)),
+                              ),
+                              child: Icon(
+                                _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                                color: _isListening ? Colors.white : const Color(0xFF1D4ED8),
+                                size: 21,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: TextField(
+                            controller: _inputCtrl,
+                            minLines: 1,
+                            maxLines: 3,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _sendMessage(),
+                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+                            decoration: InputDecoration(
+                              hintText: 'اسألني عن أي حاجة أو اضغط 🎤 وتكلّم...',
+                              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Color(0xFF64748B)),
+                              filled: true,
+                              fillColor: const Color(0xFFF1F5F9),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        ElevatedButton(
+                          onPressed: _isThinking ? null : () => _sendMessage(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0F766E),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Icon(Icons.send_rounded, size: 20),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -669,13 +897,74 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
     );
   }
 
+  Widget _buildTableWidget(AssistantTableData t) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            color: const Color(0xFF0A2540),
+            child: Text(
+              '📊 ${t.title}',
+              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.white),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingRowHeight: 32,
+              dataRowMinHeight: 30,
+              dataRowMaxHeight: 44,
+              columnSpacing: 14,
+              horizontalMargin: 10,
+              headingRowColor: WidgetStateProperty.all(const Color(0xFFF1F5F9)),
+              columns: t.columns
+                  .map((c) => DataColumn(
+                        label: Text(c, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0A2540))),
+                      ))
+                  .toList(),
+              rows: t.rows
+                  .map((r) => DataRow(
+                        cells: r
+                            .map((cell) => DataCell(
+                                  Text(cell, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+                                ))
+                            .toList(),
+                      ))
+                  .toList(),
+            ),
+          ),
+          if (t.footer != null && t.footer!.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              color: const Color(0xFFECFDF5),
+              child: Text(
+                t.footer!,
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF047857)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMessageBubble(AssistantMessage msg) {
     final isUser = msg.isUser;
+    final cleanText = msg.text.replaceAll('*', '');
+
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: 640),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isUser ? AppTheme.primary : Colors.white,
@@ -694,7 +983,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SelectableText(
-              msg.text.replaceAll('**', ''),
+              cleanText,
               style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12.5,
@@ -703,6 +992,7 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                 color: isUser ? Colors.white : const Color(0xFF0F172A),
               ),
             ),
+            if (msg.table != null) _buildTableWidget(msg.table!),
             if (msg.proposedActions.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(
@@ -814,6 +1104,70 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                     ],
                   ],
                 ),
+              ),
+            ],
+            // Action bar for every Assistant response: Send to WhatsApp (Management) + Copy
+            if (!isUser && msg.id != 'welcome') ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  InkWell(
+                    onTap: () => _showWhatsAppAdminPicker(msg),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF16A34A)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.chat_rounded, size: 14, color: Color(0xFF16A34A)),
+                          SizedBox(width: 4),
+                          Text(
+                            'إرسال واتساب للإدارة 📲',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF15803D)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: SmartAssistantService.formatReplyForWhatsApp(msg)));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('📋 تم نسخ التقرير والجدول بنجاح', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.copy_rounded, size: 14, color: Color(0xFF475569)),
+                          SizedBox(width: 4),
+                          Text(
+                            'نسخ',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],

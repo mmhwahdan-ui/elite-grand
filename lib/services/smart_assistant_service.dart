@@ -16,6 +16,7 @@ enum AssistantActionType {
   recordClientPayment,
   recordNurseTransaction,
   updateCaregiverClassification,
+  addClient,
 }
 
 /// خطوة تنفيذية واحدة قابلة للتنفيذ الآمن عبر AppProvider
@@ -37,12 +38,28 @@ class AssistantAction {
   });
 }
 
+/// جدول منظم يُعرض داخل شاشة المساعد الذكي ويمكن إرساله مباشرة على واتساب للإدارة
+class AssistantTableData {
+  final String title;
+  final List<String> columns;
+  final List<List<String>> rows;
+  final String? footer;
+
+  const AssistantTableData({
+    required this.title,
+    required this.columns,
+    required this.rows,
+    this.footer,
+  });
+}
+
 /// رسالة داخل محادثة المساعد الذكي
 class AssistantMessage {
   final String id;
   final bool isUser;
   final String text;
   final DateTime timestamp;
+  final AssistantTableData? table;
   final List<AssistantAction> proposedActions;
   bool isExecuted;
   bool isCancelled;
@@ -53,6 +70,7 @@ class AssistantMessage {
     required this.isUser,
     required this.text,
     required this.timestamp,
+    this.table,
     this.proposedActions = const [],
     this.isExecuted = false,
     this.isCancelled = false,
@@ -60,10 +78,18 @@ class AssistantMessage {
   });
 }
 
-/// محرك المساعد الذكي الشامل لإيليت هوم كير:
-/// - يقرأ ويفهم كل بيانات وقواعد البرنامج لحظياً (حالات، كوادر، ورديات، خزينة، أرباح، سلف، قاعدة الـ 24 ساعة).
-/// - يحلل أوامر وأسئلة الإدارة بالعامية المصرية ويحوّل طلبات التصحيح لخطة تنفيذية واضحة (قبل ← بعد).
-/// - يدعم اختيارياً ربط مفتاح Google Gemini لفهم صياغات أكثر تعقيداً مع نفس طبقة الأمان والتأكيد.
+class _DateRangeQuery {
+  final String label;
+  final DateTime start;
+  final DateTime end;
+  const _DateRangeQuery(this.label, this.start, this.end);
+}
+
+/// محرك المساعد الذكي الشامل لإيليت هوم كير (v89):
+/// - يفهم كل الفترات الزمنية: اليوم / امبارح / هذا الأسبوع (دورة الخميس) / الأسبوع الماضي / هذا الشهر / الشهر الماضي / دورة يوم 23 / تاريخ محدد.
+/// - يقرأ ويجيب عن كل العملاء، كل الكوادر الـ 284، الورديات، الإيرادات، المصروفات، منصرف وسلف التمريض، الشركاء، الرادار، طلبات المستحقات، وملخص اليوم.
+/// - ينشئ جداول منظمة قابلة للإرسال الفوري على واتساب للإدارة (وهدان / زيزو / شيماء).
+/// - ينفّذ تعديلات وإضافات بأمان كامل بعد معاينة واضحة وتأكيد المستخدم.
 class SmartAssistantService {
   static const String _geminiKeyPref = 'eg_smart_assistant_gemini_key';
   static final NumberFormat _money = NumberFormat('#,##0', 'en_US');
@@ -90,7 +116,7 @@ class SmartAssistantService {
   }
 
   static String _norm(String s) {
-    return s
+    return _toWesternDigits(s)
         .trim()
         .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
         .replaceAll('ة', 'ه')
@@ -111,6 +137,32 @@ class SmartAssistantService {
 
   static String _fmtM(num v) => '${_money.format(v.round())} ج.م';
 
+  static String formatReplyForWhatsApp(AssistantMessage msg) {
+    final buf = StringBuffer();
+    buf.writeln('🩺 إيليت هوم كير — تقرير المساعد الذكي');
+    buf.writeln('━━━━━━━━━━━━━━━━━━━━');
+    buf.writeln(msg.text);
+    if (msg.table != null) {
+      final t = msg.table!;
+      buf.writeln('');
+      buf.writeln('📊 ${t.title}:');
+      for (int i = 0; i < t.rows.length; i++) {
+        final r = t.rows[i];
+        final parts = <String>[];
+        for (int c = 0; c < r.length && c < t.columns.length; c++) {
+          if (r[c].trim().isEmpty) continue;
+          parts.add('${t.columns[c]}: ${r[c]}');
+        }
+        buf.writeln('${i + 1}) ${parts.join(' | ')}');
+      }
+      if (t.footer != null && t.footer!.trim().isNotEmpty) {
+        buf.writeln('────────────────────');
+        buf.writeln(t.footer!);
+      }
+    }
+    return buf.toString().trim();
+  }
+
   /// ملخص ما تعلّمه المساعد الذكي من البرنامج لحظياً
   static String buildKnowledgeDigest(AppProvider provider) {
     final activeClients = provider.clients.where((c) => c.status == 'active').length;
@@ -118,85 +170,139 @@ class SmartAssistantService {
     final treasury = provider.totalTreasuryBalance;
     final unpaidNurses = provider.totalUnpaidCaregiverDues;
     final clientDebts = provider.totalClientDebtsOwedToCompany;
-    final uncoded = provider.uncodedNurseNames.length;
-    return '🧠 **أنا مُلِم بكل بيانات وقواعد إيليت هوم كير لحظياً:**\n'
-        '• **الخزينة الفعلية:** ${_fmtM(treasury)} (بنك: ${_fmtM(provider.currentBankBalance)} | محفظة: ${_fmtM(provider.currentWalletBalance)} | كاش: ${_fmtM(provider.currentCashBalance)})\n'
-        '• **الربح القابل للتوزيع (B49):** ${_fmtM(b49)} | **الربح التشغيلي:** ${_fmtM(provider.netAccruedProfit)}\n'
-        '• **الحالات:** $activeClients حالة نشطة (من إجمالي ${provider.clients.length}) | متأخرات العملاء: ${_fmtM(clientDebts)}\n'
-        '• **التمريض والكوادر:** ${provider.caregivers.length} كادر مسجل | مستحقات تمريض معلقة: ${_fmtM(unpaidNurses)}${uncoded > 0 ? ' | كوادر بدون تكويد: $uncoded' : ''}\n'
-        '• **القواعد المحفوظة عندي:** قاعدة الـ 24 ساعة للورديات، قروض الشركاء من الاحتياطي (${_fmtM(provider.capitalLoanOutstanding)})، إلغاء الحد الأدنى لشيماء، نسب 40/40/20، وحماية الخزينة من أي تعديل غير مقصود.\n\n'
-        'اكتب لي أي استفسار أو طلب تصحيح بالعامية (مثلاً: *"في خطأ في حساب ابتسام، المفروض الممرضة بسنت من يوم 28/12 بأجر 350 وسعر العميل 450 وحساب بسنت 1400"*) وهعرضلك المعاينة قبل التنفيذ فوراً.';
+    return '🧠 أهلاً يا فندم! أنا متعلّم كل بيانات وقواعد إيليت هوم كير لحظياً:\n'
+        '• الخزينة الفعلية: ${_fmtM(treasury)} (بنك: ${_fmtM(provider.currentBankBalance)} | محفظة: ${_fmtM(provider.currentWalletBalance)} | كاش: ${_fmtM(provider.currentCashBalance)})\n'
+        '• الربح القابل للتوزيع (B49): ${_fmtM(b49)} | الربح التشغيلي: ${_fmtM(provider.netAccruedProfit)}\n'
+        '• الحالات: $activeClients نشطة من ${provider.clients.length} | متأخرات العملاء: ${_fmtM(clientDebts)}\n'
+        '• الكوادر والتمريض: ${provider.caregivers.length} كادر مسجل | مستحقات تمريض معلقة: ${_fmtM(unpaidNurses)}\n\n'
+        'اسألني بصوتك (🎤) أو بالكتابة عن أي فترة (اليوم / هذا الأسبوع / هذا الشهر / دورة يوم 23)، أو عن أي عميل أو كادر من الـ ${provider.caregivers.length}، أو اطلب جدول وإرساله على واتساب، أو أمر تعديل مباشر وهعرضلك المعاينة قبل التنفيذ.';
   }
 
-  /// فحص شامل للنظام كله واكتشاف أي ملاحظات أو أخطاء حسابية
-  static String buildFullSystemAudit(AppProvider provider) {
-    final buf = StringBuffer();
-    buf.writeln('🔍 **تقرير المراجعة الشاملة للبرنامج (لحظياً):**\n');
-    buf.writeln('💰 **1. موقف الخزينة والأرباح:**');
-    buf.writeln('• رصيد الخزائن الفعلي: **${_fmtM(provider.totalTreasuryBalance)}**');
-    buf.writeln('• الاحتياطي النقدي المحجوز: **${_fmtM(provider.effectiveCashReserveInTreasury)}** (36,000 − قروض الشركاء ${_fmtM(provider.capitalLoanOutstanding)})');
-    buf.writeln('• الربح القابل للتوزيع (B49): **${_fmtM(provider.totalDistributableTreasuryCash)}**');
-    buf.writeln('• صافي الربح التشغيلي التراكمي: **${_fmtM(provider.netAccruedProfit)}**\n');
+  /// استخراج الفترة الزمنية من أي سؤال عربي (اليوم / امبارح / الأسبوع / الشهر / دورة 23 / تاريخ معين)
+  static _DateRangeQuery? _extractDateRange(String rawText) {
+    final norm = _norm(rawText);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final endToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
-    // Clients with debts
-    final debtClients = provider.clients.where((c) => provider.getClientBalance(c) < -0.5).toList();
-    buf.writeln('👥 **2. متأخرات العملاء (${debtClients.length} عميل | ${_fmtM(provider.totalClientDebtsOwedToCompany)}):**');
-    if (debtClients.isEmpty) {
-      buf.writeln('• ممتاز! لا توجد متأخرات قائمة على العملاء حالياً ✓');
-    } else {
-      for (final c in debtClients) {
-        buf.writeln('• **${c.name}**: عليه ${_fmtM(provider.getClientBalance(c).abs())} (الممرض: ${c.nurseAssigned ?? 'غير محدد'})');
+    // 1. دورة يوم 23 المالية (23 الشهر السابق ← 22 الشهر الحالي، أو 23 الحالي ← اليوم لو عدّينا 23)
+    if (norm.contains('دوره 23') ||
+        norm.contains('يوم 23') ||
+        norm.contains('الدوره الماليه') ||
+        norm.contains('الدوره الحاليه') ||
+        norm.contains('دوره التقفيل') ||
+        norm.contains('دوره الشهر')) {
+      DateTime start;
+      DateTime end;
+      if (now.day >= 23) {
+        start = DateTime(now.year, now.month, 23);
+        end = endToday;
+      } else {
+        int prevM = now.month - 1;
+        int prevY = now.year;
+        if (prevM == 0) {
+          prevM = 12;
+          prevY -= 1;
+        }
+        start = DateTime(prevY, prevM, 23);
+        end = endToday;
       }
-    }
-    buf.writeln('');
-
-    // Nurses with unpaid dues & overpaid advances
-    final unpaid = <String, double>{};
-    final overpaid = <String, double>{};
-    final inProgress = <String, double>{};
-    for (final name in provider.allNurseNames) {
-      final rem = provider.getNurseElapsedRemainingBalance(name);
-      if (rem > 0.5) unpaid[name] = rem;
-      if (rem < -0.5) overpaid[name] = rem.abs();
-      final ip = provider.getNurseInProgress24hAmount(name);
-      if (ip > 0) inProgress[name] = ip;
+      return _DateRangeQuery(
+        'الدورة المالية (دورة يوم 23: ${ArabicDateFmt.date.format(start)} ← ${ArabicDateFmt.date.format(end)})',
+        start,
+        end,
+      );
     }
 
-    buf.writeln('🩺 **3. مستحقات التمريض المعلقة (${unpaid.length} كادر | ${_fmtM(provider.totalUnpaidCaregiverDues)}):**');
-    final sortedUnpaid = unpaid.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    for (final e in sortedUnpaid.take(8)) {
-      buf.writeln('• **${e.key}**: له ${_fmtM(e.value)}');
+    // 2. هذا الأسبوع / الأسبوع ده / دورة الخميس (آخر 7 أيام تشمل دورة الخميس الحالية!)
+    if (norm.contains('هذا الاسبوع') ||
+        norm.contains('الاسبوع ده') ||
+        norm.contains('الاسبوع الحالي') ||
+        norm.contains('خلال الاسبوع') ||
+        norm.contains('في الاسبوع') ||
+        norm.contains('دوره الخميس')) {
+      // دورة الخميس: من الجمعة السابقة إلى الخميس (أو آخر 7 أيام حتى اليوم)
+      // If today is Friday (weekday == 5), show the Thursday cycle that JUST closed yesterday (last Friday -> yesterday Thursday + today)!
+      final start = today.subtract(const Duration(days: 7));
+      return _DateRangeQuery(
+        'هذا الأسبوع / دورة الخميس (${ArabicDateFmt.date.format(start)} ← ${ArabicDateFmt.date.format(today)})',
+        start,
+        endToday,
+      );
     }
-    if (sortedUnpaid.length > 8) buf.writeln('• ...و ${sortedUnpaid.length - 8} كوادر أخرى.');
 
-    if (overpaid.isNotEmpty) {
-      buf.writeln('\n⚠️ **4. كوادر برصيد سالب / سلف زائدة (${overpaid.length} كادر — يُنصح بمراجعتهم):**');
-      for (final e in overpaid.entries) {
-        buf.writeln('• **${e.key}**: رصيد سالب (${_fmtM(e.value)})');
+    // 3. الأسبوع الماضي / اللي فات
+    if (norm.contains('الاسبوع الماضي') || norm.contains('الاسبوع اللي فات') || norm.contains('الاسبوع السابق')) {
+      final end = today.subtract(const Duration(days: 7));
+      final start = end.subtract(const Duration(days: 6));
+      return _DateRangeQuery(
+        'الأسبوع الماضي (${ArabicDateFmt.date.format(start)} ← ${ArabicDateFmt.date.format(end)})',
+        start,
+        DateTime(end.year, end.month, end.day, 23, 59, 59),
+      );
+    }
+
+    // 4. هذا الشهر / الشهر ده
+    if (norm.contains('هذا الشهر') || norm.contains('الشهر ده') || norm.contains('الشهر الحالي') || norm.contains('خلال الشهر')) {
+      // لو النهاردة أول الشهر (يوم 1 أو 2) نعرض الشهر الحالي لو فيه حركات أو آخر 30 يوم لو المستخدم بيقصد الشهر الأخير
+      final start = now.day <= 2 ? today.subtract(const Duration(days: 30)) : DateTime(now.year, now.month, 1);
+      final lbl = now.day <= 2
+          ? 'آخر 30 يوم (${ArabicDateFmt.date.format(start)} ← ${ArabicDateFmt.date.format(today)})'
+          : 'هذا الشهر (${ArabicDateFmt.date.format(start)} ← ${ArabicDateFmt.date.format(today)})';
+      return _DateRangeQuery(lbl, start, endToday);
+    }
+
+    // 5. الشهر الماضي / اللي فات
+    if (norm.contains('الشهر الماضي') || norm.contains('الشهر اللي فات') || norm.contains('الشهر السابق') || norm.contains('ديسمبر')) {
+      int prevM = norm.contains('ديسمبر') ? 12 : now.month - 1;
+      int prevY = now.year;
+      if (prevM == 0) {
+        prevM = 12;
+        prevY -= 1;
+      } else if (norm.contains('ديسمبر') && now.month == 1) {
+        prevY = now.year - 1;
       }
+      final start = DateTime(prevY, prevM, 1);
+      final lastDay = DateTime(prevY, prevM + 1, 0, 23, 59, 59);
+      return _DateRangeQuery(
+        'شهر $prevM/$prevY (${ArabicDateFmt.date.format(start)} ← ${ArabicDateFmt.date.format(lastDay)})',
+        start,
+        lastDay,
+      );
     }
 
-    if (inProgress.isNotEmpty) {
-      buf.writeln('\n⏳ **5. ورديات 24 ساعة جارية حالياً (لم تكمل 24 ساعة بعد):**');
-      for (final e in inProgress.entries) {
-        buf.writeln('• **${e.key}**: ${_fmtM(e.value)} (تُضاف للمستحق تلقائياً فور تمام 24 ساعة)');
-      }
+    // 6. أول امبارح / امبارح / اليوم
+    if (norm.contains('اول امبارح') || norm.contains('اول امس')) {
+      final d = today.subtract(const Duration(days: 2));
+      return _DateRangeQuery('أول أمس (${ArabicDateFmt.date.format(d)})', d, DateTime(d.year, d.month, d.day, 23, 59, 59));
+    }
+    if (norm.contains('امبارح') || norm.contains('امس')) {
+      final d = today.subtract(const Duration(days: 1));
+      return _DateRangeQuery('أمس (${ArabicDateFmt.date.format(d)})', d, DateTime(d.year, d.month, d.day, 23, 59, 59));
+    }
+    if (norm.contains('النهارده') || norm.contains('اليوم')) {
+      return _DateRangeQuery('اليوم (${ArabicDateFmt.date.format(today)})', today, endToday);
     }
 
-    final uncoded = provider.uncodedNurseNames;
-    if (uncoded.isNotEmpty) {
-      buf.writeln('\n📝 **6. كوادر بدون تكويد (${uncoded.length}):** ${uncoded.join('، ')}');
+    // 7. تاريخ صريح في الجملة
+    final singleDate = _extractDate(rawText);
+    if (singleDate != null) {
+      return _DateRangeQuery(
+        'تاريخ ${ArabicDateFmt.date.format(singleDate)}',
+        singleDate,
+        DateTime(singleDate.year, singleDate.month, singleDate.day, 23, 59, 59),
+      );
     }
 
-    if (provider.activeLeakageAlertsCount > 0) {
-      buf.writeln('\n🚨 **تنبيه رادار التسريب:** يوجد ${provider.activeLeakageAlertsCount} إنذار نشط يحتاج متابعة!');
-    }
-
-    buf.writeln('\nلو عايزني أصحّح أي رقم من دول، اكتبلي اسمه والمبلغ الصح فوراً.');
-    return buf.toString();
+    return null;
   }
 
-  /// استخراج التاريخ من الجملة العربية
+  static bool _inRange(DateTime dt, _DateRangeQuery? range) {
+    if (range == null) return true;
+    final local = dt.toLocal();
+    return !local.isBefore(range.start) && !local.isAfter(range.end);
+  }
+
   static DateTime? _extractDate(String rawText) {
     final text = _toWesternDigits(rawText);
     final now = DateTime.now();
@@ -212,7 +318,6 @@ class SmartAssistantService {
       return today;
     }
 
-    // YYYY/MM/DD or YYYY-MM-DD
     final isoMatch = RegExp(r'(20\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})').firstMatch(text);
     if (isoMatch != null) {
       final y = int.parse(isoMatch.group(1)!);
@@ -221,25 +326,22 @@ class SmartAssistantService {
       if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return DateTime(y, mo, d);
     }
 
-    // DD/MM/YYYY or DD/MM
     final dmyMatch = RegExp(r'(\d{1,2})[/\-.](\d{1,2})(?:[/\-.](20\d{2}))?').firstMatch(text);
     if (dmyMatch != null) {
       final d = int.parse(dmyMatch.group(1)!);
       final mo = int.parse(dmyMatch.group(2)!);
       int y = dmyMatch.group(3) != null ? int.parse(dmyMatch.group(3)!) : now.year;
       if (dmyMatch.group(3) == null) {
-        // Smart year inference (e.g., if today is Jan 2027 and user mentions 28/12 -> Dec 2026!)
         if (mo == 12 && now.month == 1) y = now.year - 1;
         if (mo == 1 && now.month == 12) y = now.year + 1;
       }
       if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return DateTime(y, mo, d);
     }
 
-    // "من يوم 28" / "يوم 28"
     final dayOnlyMatch = RegExp(r'(?:من\s+)?يوم\s+(\d{1,2})(?!\d)').firstMatch(text);
     if (dayOnlyMatch != null) {
       final d = int.parse(dayOnlyMatch.group(1)!);
-      if (d >= 1 && d <= 31) {
+      if (d >= 1 && d <= 31 && d != 23) {
         int y = now.year;
         int mo = now.month;
         if (d > now.day + 3) {
@@ -256,7 +358,6 @@ class SmartAssistantService {
     return null;
   }
 
-  /// استخراج رقم مرتبط بكلمة مفتاحية (مثلاً: "سعر العميل 450" أو "أجر 350" أو "حساب حسناء 800")
   static double? _extractNumberNear(String text, List<RegExp> patterns) {
     final clean = _toWesternDigits(text).replaceAll(',', '');
     for (final p in patterns) {
@@ -269,7 +370,6 @@ class SmartAssistantService {
     return null;
   }
 
-  /// مطابقة أفضل عميل مذكور في النص
   static ClientModel? _findMentionedClient(AppProvider provider, String rawText) {
     final normText = _norm(rawText);
     ClientModel? best;
@@ -283,7 +383,6 @@ class SmartAssistantService {
       }
     }
     if (best != null) return best;
-    // Try first word match for 2-word client names if unique (e.g. "ياسر" -> "ياسر اسماعيل")
     for (final c in provider.clients) {
       final first = _norm(c.name).split(' ').first;
       if (first.length >= 4 && RegExp('(^|\\s)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
@@ -294,56 +393,213 @@ class SmartAssistantService {
     return null;
   }
 
-  /// مطابقة أفضل مقدم خدمة مذكور في النص (مع مراعاة الكود أو الاسم الكامل أو الاسم الأول الفريد)
-  static String? _findMentionedNurse(AppProvider provider, String rawText, {ClientModel? excludeClient}) {
+  /// مطابقة أي كادر من الـ 284 كادر (بالاسم الكامل، اسم ثنائي، الكود، الهاتف، الرقم القومي، أو الاسم الأول)
+  static CaregiverModel? _findMentionedCaregiverFull(AppProvider provider, String rawText, {ClientModel? excludeClient}) {
     final normText = _norm(rawText);
     final excludeNorm = excludeClient != null ? _norm(excludeClient.name) : '';
+    final digitsOnly = _toWesternDigits(rawText).replaceAll(RegExp(r'[^0-9]'), '');
 
-    // 1. Check caregiver code like CG-206
-    final codeMatch = RegExp(r'\b(cg-\d+|bl-\d+)\b', caseSensitive: false).firstMatch(rawText);
+    // 1. Code match (CG-083 / BL-012 / BO-001)
+    final codeMatch = RegExp(r'\b(cg-\d+|bl-\d+|bo-\d+)\b', caseSensitive: false).firstMatch(rawText);
     if (codeMatch != null) {
       final code = codeMatch.group(1)!.toLowerCase();
       final byCode = provider.caregivers.where((c) => c.code.toLowerCase() == code).firstOrNull;
-      if (byCode != null) return byCode.name;
+      if (byCode != null) return byCode;
     }
 
-    // 2. Full name match (longest first) across allNurseNames & caregivers
-    final candidates = <String>{
-      ...provider.allNurseNames,
-      ...provider.caregivers.map((c) => c.name.trim()),
-    }.where((n) => n.isNotEmpty).toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
-
-    for (final n in candidates) {
-      final nn = _norm(n);
-      if (nn.length < 3 || nn == excludeNorm) continue;
-      if (normText.contains(nn)) return provider.getCanonicalNurseName(n);
-    }
-
-    // 3. First + second token match
-    for (final n in candidates) {
-      final parts = _norm(n).split(' ').where((w) => w.isNotEmpty).toList();
-      if (parts.length >= 2) {
-        final two = '${parts[0]} ${parts[1]}';
-        if (two.length >= 5 && two != excludeNorm && normText.contains(two)) {
-          return provider.getCanonicalNurseName(n);
+    // 2. Phone or National ID match
+    if (digitsOnly.length >= 10) {
+      for (final c in provider.caregivers) {
+        final cp = _toWesternDigits(c.phone).replaceAll(RegExp(r'[^0-9]'), '');
+        final cnid = _toWesternDigits(c.nationalId).replaceAll(RegExp(r'[^0-9]'), '');
+        if ((cp.length >= 10 && digitsOnly.contains(cp)) || (cnid.length >= 12 && digitsOnly.contains(cnid))) {
+          return c;
         }
       }
     }
 
-    // 4. Single first-name match prioritizing nurses who have worked with us / active accounting nurses!
-    final accountingList = provider.allNurseNames;
-    for (final n in accountingList) {
+    // 3. Longest full name match across ALL 284 caregivers
+    final sorted = List<CaregiverModel>.from(provider.caregivers)
+      ..sort((a, b) => b.name.length.compareTo(a.name.length));
+    for (final c in sorted) {
+      final nn = _norm(c.name);
+      if (nn.length < 3 || nn == excludeNorm) continue;
+      if (normText.contains(nn)) return c;
+    }
+
+    // 4. First + second name match across ALL 284 caregivers
+    for (final c in sorted) {
+      final parts = _norm(c.name).split(' ').where((w) => w.isNotEmpty).toList();
+      if (parts.length >= 2) {
+        final two = '${parts[0]} ${parts[1]}';
+        if (two.length >= 5 && two != excludeNorm && normText.contains(two)) {
+          return c;
+        }
+      }
+    }
+
+    // 5. Unique first-name match across ALL caregivers (preferring those who worked with us!)
+    final matchedFirst = <CaregiverModel>[];
+    for (final c in sorted) {
+      final first = _norm(c.name).split(' ').first;
+      if (first.length < 3 || first == excludeNorm) continue;
+      if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
+        matchedFirst.add(c);
+      }
+    }
+    if (matchedFirst.length == 1) return matchedFirst.first;
+    if (matchedFirst.length > 1) {
+      // Prefer active or previously worked caregiver
+      final active = matchedFirst.where((c) => provider.getCaregiverCurrentCase(c.name) != null || provider.getNurseElapsedShifts(c.name).isNotEmpty).toList();
+      if (active.length == 1) return active.first;
+    }
+    return null;
+  }
+
+  static String? _findMentionedNurse(AppProvider provider, String rawText, {ClientModel? excludeClient}) {
+    final cg = _findMentionedCaregiverFull(provider, rawText, excludeClient: excludeClient);
+    if (cg != null) return cg.name;
+
+    final normText = _norm(rawText);
+    final excludeNorm = excludeClient != null ? _norm(excludeClient.name) : '';
+    final sortedNames = List<String>.from(provider.allNurseNames)..sort((a, b) => b.length.compareTo(a.length));
+    for (final n in sortedNames) {
+      final nn = _norm(n);
+      if (nn.length < 3 || nn == excludeNorm) continue;
+      if (normText.contains(nn)) return provider.getCanonicalNurseName(n);
+    }
+    for (final n in sortedNames) {
       final first = _norm(n).split(' ').first;
       if (first.length < 3 || first == excludeNorm) continue;
-      if (RegExp('(^|\\s|ل|ب|عند)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
+      if (RegExp('(^|\\s|ل|ب|عن|عند)${RegExp.escape(first)}(\\s|\$)').hasMatch(normText)) {
         return provider.getCanonicalNurseName(n);
       }
     }
     return null;
   }
 
-  /// تحليل رسالة المستخدم وإرجاع رد ذكي + أي إجراءات تنفيذية مقترحة (معاينة قبل التنفيذ!)
+  /// فحص شامل للنظام كله
+  static AssistantMessage buildFullSystemAudit(AppProvider provider) {
+    final now = DateTime.now();
+    final buf = StringBuffer();
+    buf.writeln('🔍 تقرير المراجعة الشاملة للبرنامج (لحظياً):');
+    buf.writeln('• رصيد الخزائن الفعلي: ${_fmtM(provider.totalTreasuryBalance)}');
+    buf.writeln('• الاحتياطي النقدي المحجوز: ${_fmtM(provider.effectiveCashReserveInTreasury)} (36,000 − قروض الشركاء ${_fmtM(provider.capitalLoanOutstanding)})');
+    buf.writeln('• الربح القابل للتوزيع (B49): ${_fmtM(provider.totalDistributableTreasuryCash)}');
+    buf.writeln('• صافي الربح التشغيلي التراكمي: ${_fmtM(provider.netAccruedProfit)}');
+    buf.writeln('• متأخرات العملاء: ${_fmtM(provider.totalClientDebtsOwedToCompany)} | مستحقات تمريض معلقة: ${_fmtM(provider.totalUnpaidCaregiverDues)}');
+
+    final rows = <List<String>>[];
+    for (final c in provider.clients) {
+      final bal = provider.getClientBalance(c);
+      if (bal < -0.5) {
+        rows.add(['مديونية عميل', c.name, _fmtM(bal.abs()), 'الممرض: ${c.nurseAssigned ?? '—'}']);
+      }
+    }
+    for (final name in provider.allNurseNames) {
+      final rem = provider.getNurseElapsedRemainingBalance(name);
+      if (rem > 0.5) {
+        rows.add(['مستحق تمريض', name, _fmtM(rem), 'له طرف الشركة']);
+      } else if (rem < -0.5) {
+        rows.add(['سلفة زائدة ⚠️', name, _fmtM(rem.abs()), 'رصيد سالب للمراجعة']);
+      }
+      final ip = provider.getNurseInProgress24hAmount(name);
+      if (ip > 0) {
+        rows.add(['وردية جارية 24س ⏳', name, _fmtM(ip), 'لم تكمل 24 ساعة بعد']);
+      }
+    }
+    if (provider.uncodedNurseNames.isNotEmpty) {
+      rows.add(['بدون تكويد 📝', '${provider.uncodedNurseNames.length} كادر', '—', provider.uncodedNurseNames.join('، ')]);
+    }
+    if (provider.activeLeakageAlertsCount > 0) {
+      rows.add(['رادار التسريب 🚨', '${provider.activeLeakageAlertsCount} إنذار نشط', '—', 'يحتاج مراجعة فورية']);
+    }
+
+    return AssistantMessage(
+      id: 'audit_${now.microsecondsSinceEpoch}',
+      isUser: false,
+      text: buf.toString().trim(),
+      timestamp: now,
+      table: AssistantTableData(
+        title: 'ملخص النقاط المالية والتنبيهات الفورية (${rows.length} بند)',
+        columns: const ['النوع', 'الاسم', 'المبلغ', 'التوضيح'],
+        rows: rows,
+        footer: 'الخزينة: ${_fmtM(provider.totalTreasuryBalance)} | القابل للتوزيع B49: ${_fmtM(provider.totalDistributableTreasuryCash)}',
+      ),
+    );
+  }
+
+  /// بناء بطاقة تعريف كاملة لأي كادر من الـ 284 كادر
+  static AssistantMessage _buildCaregiverProfileReply(AppProvider provider, CaregiverModel? cg, String nurseName) {
+    final now = DateTime.now();
+    final canonical = provider.getCanonicalNurseName(nurseName);
+    final effCg = cg != null ? provider.getEffectiveCaregiver(cg) : null;
+    final shifts = provider.getNurseElapsedShifts(canonical);
+    final earned = provider.getNurseElapsedEarned(canonical);
+    final advances = provider.getNurseTotalAdvances(canonical);
+    final payouts = provider.getNurseTotalPayouts(canonical);
+    final rem = provider.getNurseElapsedRemainingBalance(canonical);
+    final inProg = provider.getNurseInProgress24hAmount(canonical);
+    final activeCase = provider.getCaregiverCurrentCase(canonical);
+
+    String statusLabel = 'مرشح ومتاح ✓';
+    if (effCg != null) {
+      if (effCg.isBlocked || effCg.isBlockedOffice) {
+        final br = effCg.blockReason ?? '';
+        statusLabel = 'محظور ⛔ (${br.isNotEmpty ? br : 'القائمة السوداء'})';
+      } else if (effCg.isNotRecommended) {
+        final nr = effCg.notRecommendedReason ?? '';
+        statusLabel = 'غير مرشح ⚠️ (${nr.isNotEmpty ? nr : 'بدون سبب'})';
+      } else if (activeCase != null) {
+        statusLabel = 'يعمل حالياً عند: $activeCase 🟢';
+      }
+    }
+
+    final buf = StringBuffer();
+    buf.writeln('🩺 ملف الكادر الكامل: $canonical${effCg != null && effCg.code.isNotEmpty ? ' (${effCg.code})' : ''}');
+    if (effCg != null) {
+      buf.writeln('• الحالة: $statusLabel');
+      buf.writeln('• النوع: ${effCg.isMale ? 'شاب' : 'بنت'} | المؤهل: ${effCg.qualification.isNotEmpty ? effCg.qualification : '—'} | الشيفت: ${effCg.shiftPreferenceArabic} | ${effCg.isSmoker ? 'مدخن 🚬' : 'غير مدخن ✓'}');
+      buf.writeln('• الهاتف: ${effCg.phone.isNotEmpty ? effCg.phone : 'غير مسجل'} | الرقم القومي: ${effCg.nationalId.isNotEmpty ? effCg.nationalId : 'غير مسجل'}');
+      if (effCg.address.isNotEmpty) buf.writeln('• العنوان: ${effCg.address}');
+      if (effCg.hasLocation) {
+        buf.writeln('• آخر موقع GPS: ${effCg.lastLocationUpdate != null ? ArabicDateFmt.dateTime.format(effCg.lastLocationUpdate!) : 'مسجل'} (${effCg.lastLocationAccuracy != null ? '±${effCg.lastLocationAccuracy!.round()}م' : ''})');
+      }
+      if ((effCg.notes ?? '').isNotEmpty) buf.writeln('• الملاحظات: ${effCg.notes}');
+    }
+    buf.writeln('• الموقف المالي: ${shifts.length} وردية مكتملة | المستحق: ${_fmtM(earned)} | السلف: ${_fmtM(advances)} | المنصرف: ${_fmtM(payouts)} | صافي المتبقي: ${_fmtM(rem)}');
+    if (inProg > 0) {
+      buf.writeln('• ⏳ وردية 24 ساعة جارية حالياً: ${_fmtM(inProg)} (تُضاف تلقائياً بعد تمام 24 ساعة)');
+    }
+
+    final txs = provider.getNurseTransactions(canonical);
+    AssistantTableData? table;
+    if (shifts.isNotEmpty || txs.isNotEmpty) {
+      final rows = <List<String>>[];
+      for (final s in shifts.take(10)) {
+        rows.add([ArabicDateFmt.date.format(s.date), 'وردية (${s.clientName})', '+${_fmtM(s.nursePrice)}', s.timeRangeDisplay.isNotEmpty ? s.timeRangeDisplay : s.shiftTypeArabic]);
+      }
+      for (final t in txs.take(10)) {
+        rows.add([ArabicDateFmt.date.format(t.date), t.type == 'advance' ? 'سلفة' : 'صرف مستحقات', '-${_fmtM(t.amount)}', t.clientName ?? t.notes]);
+      }
+      table = AssistantTableData(
+        title: 'آخر الورديات والحركات المالية لـ $canonical',
+        columns: const ['التاريخ', 'البيان', 'المبلغ', 'التفاصيل'],
+        rows: rows,
+        footer: 'صافي المتبقي الآن: ${_fmtM(rem)} (${rem > 0 ? 'له طرف الشركة' : (rem < 0 ? 'عليه سلف' : 'خالص ✓')})',
+      );
+    }
+
+    return AssistantMessage(
+      id: 'cg_${now.microsecondsSinceEpoch}',
+      isUser: false,
+      text: buf.toString().trim(),
+      timestamp: now,
+      table: table,
+    );
+  }
+
+  /// تحليل رسالة المستخدم والرد الفوري على أي سؤال أو تجهيز خطة تعديل آمنة
   static Future<AssistantMessage> processMessage({
     required AppProvider provider,
     required String userText,
@@ -360,83 +616,520 @@ class SmartAssistantService {
       if (geminiReply != null) return geminiReply;
     }
 
-    // =====================================================================
-    // A. Built-in Full-Knowledge Q&A & Audit Queries
-    // =====================================================================
-    if (norm.contains('راجع الحسابات') ||
-        norm.contains('مراجعه شامله') ||
-        norm.contains('في اي اخطاء') ||
-        norm.contains('في اخطاء') ||
-        norm.contains('فحص النظام') ||
-        norm.contains('فحص البرنامج')) {
-      return AssistantMessage(
-        id: msgId,
-        isUser: false,
-        text: buildFullSystemAudit(provider),
-        timestamp: now,
-      );
-    }
-
-    if ((norm.contains('الخزينه') || norm.contains('الربح') || norm.contains('الميزانيه') || norm.contains('نصيب') || norm.contains('الشركاء') || norm.contains('التاسيس')) &&
-        !norm.contains('عدل') &&
-        !norm.contains('صحح') &&
-        !norm.contains('غير') &&
-        !norm.contains('سجل')) {
-      final b49 = provider.totalDistributableTreasuryCash;
-      final fs = provider.financialSettings;
-      final wShare = b49 > 0 ? b49 * (fs.wahdanSharePct / 100.0) : 0.0;
-      final sShare = b49 > 0 ? b49 * (fs.shimaaSharePct / 100.0) : 0.0;
-      final zShare = b49 > 0 ? b49 * (fs.zezoSharePct / 100.0) : 0.0;
-      final text = '💼 **الموقف المالي والتنفيذي الآن:**\n'
-          '• **إجمالي الخزائن:** ${_fmtM(provider.totalTreasuryBalance)} (بنك: ${_fmtM(provider.currentBankBalance)} | محفظة: ${_fmtM(provider.currentWalletBalance)} | كاش: ${_fmtM(provider.currentCashBalance)})\n'
-          '• **متأخرات العملاء:** ${_fmtM(provider.totalClientDebtsOwedToCompany)} | **أمانات العملاء المقدمة:** ${_fmtM(provider.totalClientAdvancesHeldByCompany)}\n'
-          '• **مستحقات التمريض المعلقة:** ${_fmtM(provider.totalUnpaidCaregiverDues)} | **أمانة التمريض المقدمة:** ${_fmtM(provider.totalNurseAdvanceEscrowHeld)}\n'
-          '• **الاحتياطي المحجوز نقداً:** ${_fmtM(provider.effectiveCashReserveInTreasury)} (قروض الشركاء من رأس المال: ${_fmtM(provider.capitalLoanOutstanding)})\n'
-          '• **✨ الربح القابل للتوزيع (B49):** **${_fmtM(b49)}**\n'
-          '• **💎 صافي الربح التشغيلي التراكمي:** **${_fmtM(provider.netAccruedProfit)}**\n'
-          '• **أنصبة الشركاء التقديرية (${fs.wahdanSharePct.toInt()}/${fs.shimaaSharePct.toInt()}/${fs.zezoSharePct.toInt()}):** وهدان ${_fmtM(wShare)} | شيماء ${_fmtM(sShare)} | زيزو ${_fmtM(zShare)}\n'
-          '• **متبقي مديونية مصاريف التأسيس لـ أ/ وهدان:** ${_fmtM(provider.establishmentDebt.totalRemaining)}';
-      return AssistantMessage(id: msgId, isUser: false, text: text, timestamp: now);
-    }
-
-    // Smart Caregiver Search query ("مين متاح..." / "عايز بنت 24 ساعة غير مدخن")
-    if (norm.contains('مين متاح') || norm.contains('ابحث عن كوادر') || norm.contains('كوادر متاحه') || norm.contains('مرشحين')) {
-      final wantFemale = norm.contains('بنت') || norm.contains('بنات') || norm.contains('ممرضه') || norm.contains('جليسه');
-      final wantMale = norm.contains('ولد') || norm.contains('ولاد') || norm.contains('شاب') || norm.contains('ممرض ');
-      final wantNonSmoker = norm.contains('غير مدخن');
-      final want24 = norm.contains('24') || norm.contains('اقامه');
-      final want12 = norm.contains('12') || norm.contains('شفت') || norm.contains('شيفت');
-
-      final matched = provider.caregivers.where((c) {
-        if (c.isBlocked || c.isBlockedOffice || c.isNotRecommended) return false;
-        if (provider.isCaregiverBlockedFromOffers(c)) return false;
-        if (wantFemale && c.isMale) return false;
-        if (wantMale && !c.isMale) return false;
-        if (wantNonSmoker && c.isSmoker) return false;
-        final pref = _norm('${c.shiftPreference} ${c.shiftPreferenceArabic} ${c.notes}');
-        if (want24 && c.shiftPreference != 'hours24' && c.shiftPreference != 'both' && !pref.contains('اقام') && !pref.contains('24')) return false;
-        if (want12 && c.shiftPreference != 'hours12' && c.shiftPreference != 'both' && !pref.contains('شفت') && !pref.contains('شيفت') && !pref.contains('12')) return false;
-        return true;
-      }).toList();
-
-      final buf = StringBuffer();
-      buf.writeln('👩‍⚕️ **نتائج البحث الذكي في الكوادر المتاحة والمرشحة (${matched.length} كادر):**\n');
-      for (final c in matched.take(12)) {
-        buf.writeln('• **${c.name}** (${c.code}) — ${c.qualification.isNotEmpty ? c.qualification : 'تمريض'} | 📞 ${c.phone.isNotEmpty ? c.phone : '—'}');
-      }
-      if (matched.length > 12) {
-        buf.writeln('\n...و ${matched.length - 12} كادر آخر (تقدر تفتح سجل الكوادر وتبعتلهم على واتساب مباشرة).');
-      }
-      return AssistantMessage(id: msgId, isUser: false, text: buf.toString(), timestamp: now);
-    }
-
-    // =====================================================================
-    // B. Parse Executable Edit / Correction Commands (Single OR Compound!)
-    // =====================================================================
+    final range = _extractDateRange(trimmed);
     final client = _findMentionedClient(provider, trimmed);
-    final nurse = _findMentionedNurse(provider, trimmed, excludeClient: client);
+    final cgFull = _findMentionedCaregiverFull(provider, trimmed, excludeClient: client);
+    final nurse = cgFull?.name ?? _findMentionedNurse(provider, trimmed, excludeClient: client);
+
+    final bool isEditIntent = norm.contains('عدل') ||
+        norm.contains('صحح') ||
+        norm.contains('بدل') ||
+        norm.contains('تبديل') ||
+        norm.contains('صفر حساب') ||
+        norm.contains('تصفير') ||
+        norm.contains('الغي يوم') ||
+        norm.contains('احذف يوم') ||
+        norm.contains('سجل تحصيل') ||
+        norm.contains('سجل سلفه') ||
+        norm.contains('سجل صرف') ||
+        norm.contains('ضيف عميل') ||
+        norm.contains('اضف عميل') ||
+        norm.contains('خليها غير مرشح') ||
+        norm.contains('خليها محظور') ||
+        norm.contains('احظر') ||
+        norm.contains('في خطا في حساب') ||
+        norm.contains('المفروض');
+
+    // =====================================================================
+    // 1. FULL TIME-PERIOD & TABLE QUERIES (أسبوع / شهر / اليوم / دورة 23 / الكل!)
+    // =====================================================================
+    if (!isEditIntent) {
+      // 1A. ما تم صرفه من مستحقات وسلف التمريض (اليوم / هذا الأسبوع / الشهر / دورة 23 / الكل)
+      final asksNursePayouts = (norm.contains('صرف') || norm.contains('اتصرف') || norm.contains('منصرف') || norm.contains('سلف')) &&
+          (norm.contains('تمريض') || norm.contains('مستحقات') || norm.contains('ممرض') || norm.contains('كادر') || norm.contains('كوادر')) &&
+          !norm.contains('شركاء');
+      if (asksNursePayouts) {
+        final txs = provider.nurseTransactions
+            .where((t) => t.amount > 0 && _inRange(t.date, range))
+            .where((t) => nurse == null || provider.isNurseNameMatch(t.nurseName, nurse))
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+
+        double sumPayout = 0;
+        double sumAdv = 0;
+        final rows = <List<String>>[];
+        for (final t in txs) {
+          if (t.type == 'advance') {
+            sumAdv += t.amount;
+          } else {
+            sumPayout += t.amount;
+          }
+          rows.add([
+            ArabicDateFmt.date.format(t.date),
+            provider.getCanonicalNurseName(t.nurseName),
+            t.type == 'advance' ? 'سلفة' : 'صرف مستحقات',
+            t.clientName ?? '—',
+            _fmtM(t.amount),
+          ]);
+        }
+
+        final periodLbl = range?.label ?? 'كل الفترات المسجلة';
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '💸 كشف ما تم صرفه للتمريض خلال $periodLbl:\n'
+              '• عدد الحركات: ${txs.length} حركة\n'
+              '• إجمالي صرف المستحقات: ${_fmtM(sumPayout)}\n'
+              '• إجمالي السلف المنصرفة: ${_fmtM(sumAdv)}\n'
+              '• الإجمالي الكلي المنصرف: ${_fmtM(sumPayout + sumAdv)}',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'منصرف وسلف التمريض — $periodLbl',
+                  columns: const ['التاريخ', 'مقدم الخدمة', 'النوع', 'الحالة', 'المبلغ'],
+                  rows: rows,
+                  footer: 'صرف مستحقات: ${_fmtM(sumPayout)} | سلف: ${_fmtM(sumAdv)} | الإجمالي: ${_fmtM(sumPayout + sumAdv)}',
+                ),
+        );
+      }
+
+      // 1B. التحصيلات والإيرادات من العملاء (خلال فترة أو الكل)
+      if (norm.contains('تحصيل') || norm.contains('ايراد') || norm.contains('دفعو') || norm.contains('اللي دخل') || norm.contains('مقبوضات')) {
+        final pays = provider.payments
+            .where((p) => _inRange(p.paymentDate, range))
+            .where((p) => client == null || p.clientId == client.id)
+            .toList()
+          ..sort((a, b) => b.paymentDate.compareTo(a.paymentDate));
+        final total = pays.fold<double>(0.0, (s, p) => s + p.amount);
+        final rows = pays
+            .map((p) => [
+                  ArabicDateFmt.date.format(p.paymentDate),
+                  p.clientName,
+                  p.channelShortArabic,
+                  p.receivedBy,
+                  _fmtM(p.amount),
+                ])
+            .toList();
+        final periodLbl = range?.label ?? 'كل الفترات المسجلة';
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '💰 كشف الإيرادات وتحصيلات العملاء خلال $periodLbl:\n'
+              '• عدد الدفعات المحصّلة: ${pays.length} دفعة\n'
+              '• إجمالي المحصّل: ${_fmtM(total)}',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'تحصيلات العملاء — $periodLbl',
+                  columns: const ['التاريخ', 'العميل', 'القناة', 'المستلم', 'المبلغ'],
+                  rows: rows,
+                  footer: 'إجمالي التحصيلات: ${_fmtM(total)}',
+                ),
+        );
+      }
+
+      // 1C. المصروفات العامة والتشغيلية خلال أي فترة
+      if (norm.contains('مصروف') || norm.contains('مصاريف')) {
+        final exps = provider.expenses.where((e) => _inRange(e.expenseDate, range)).toList()
+          ..sort((a, b) => b.expenseDate.compareTo(a.expenseDate));
+        double totalAll = 0;
+        double totalOp = 0;
+        final rows = <List<String>>[];
+        for (final e in exps) {
+          totalAll += e.amount;
+          final isOp = !AppProvider.isNonOperatingExpenseCategory(e.category);
+          if (isOp) totalOp += e.amount;
+          if (!norm.contains('تشغيل') || isOp) {
+            rows.add([
+              ArabicDateFmt.date.format(e.expenseDate),
+              e.title,
+              e.categoryArabic,
+              isOp ? 'تشغيلي' : 'تمريض/شركاء',
+              _fmtM(e.amount),
+            ]);
+          }
+        }
+        final periodLbl = range?.label ?? 'كل الفترات المسجلة';
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '🧾 كشف المصروفات خلال $periodLbl:\n'
+              '• المصروفات التشغيلية فقط (إعلانات/تحويلات/إداريات): ${_fmtM(totalOp)}\n'
+              '• إجمالي كافة المنصرفات من الخزينة (شامل التمريض والشركاء): ${_fmtM(totalAll)}',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'سجل المصروفات — $periodLbl',
+                  columns: const ['التاريخ', 'البيان', 'البند', 'التصنيف', 'المبلغ'],
+                  rows: rows.take(40).toList(),
+                  footer: 'التشغيلية فقط: ${_fmtM(totalOp)} | الإجمالي الكلي: ${_fmtM(totalAll)}',
+                ),
+        );
+      }
+
+      // 1D. الورديات اليومية / الأسبوعية / الشهرية / دورة 23 وأرباحها
+      if (norm.contains('ورديات') ||
+          norm.contains('مين شغال') ||
+          norm.contains('شغالين') ||
+          norm.contains('ربح اليوم') ||
+          norm.contains('الربح اليومي') ||
+          norm.contains('ارباح الاسبوع') ||
+          norm.contains('ارباح الشهر') ||
+          norm.contains('ارباح الدوره')) {
+        final effectiveRange = range ?? _DateRangeQuery('اليوم (${ArabicDateFmt.date.format(now)})', DateTime(now.year, now.month, now.day), DateTime(now.year, now.month, now.day, 23, 59, 59));
+        final days = provider.allEffectiveServiceDays
+            .where((d) => _inRange(d.date, effectiveRange))
+            .where((d) => client == null || d.clientId == client.id)
+            .where((d) => nurse == null || provider.isNurseNameMatch(d.nurseName, nurse))
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+
+        final sumClient = days.fold<double>(0.0, (s, d) => s + d.clientPrice);
+        final sumNurse = days.fold<double>(0.0, (s, d) => s + d.nursePrice);
+        final sumProfit = sumClient - sumNurse;
+        final rows = days
+            .take(50)
+            .map((d) => [
+                  ArabicDateFmt.date.format(d.date),
+                  d.clientName,
+                  provider.getCanonicalNurseName(d.nurseName),
+                  _fmtM(d.clientPrice),
+                  _fmtM(d.nursePrice),
+                  _fmtM(d.companyDayProfit),
+                ])
+            .toList();
+
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '📅 كشف الورديات والأرباح خلال ${effectiveRange.label}:\n'
+              '• عدد الورديات الفعلية: ${days.length} وردية\n'
+              '• إجمالي تعاقدات العملاء: ${_fmtM(sumClient)}\n'
+              '• إجمالي أجور التمريض: ${_fmtM(sumNurse)}\n'
+              '• صافي ربح الشركة من الفروق: ${_fmtM(sumProfit)}',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'جدول الورديات والأرباح — ${effectiveRange.label}',
+                  columns: const ['التاريخ', 'العميل', 'مقدم الخدمة', 'العميل', 'التمريض', 'الربح'],
+                  rows: rows,
+                  footer: '${days.length} وردية | ربح الشركة: ${_fmtM(sumProfit)}',
+                ),
+        );
+      }
+
+      // 1E. جدول العملاء / المتأخرات / الأمانات المقدمة
+      if ((norm.contains('جدول') && norm.contains('عملاء')) ||
+          norm.contains('العملاء النشطين') ||
+          norm.contains('مين العملاء') ||
+          norm.contains('متاخرات') ||
+          norm.contains('مديونيات العملاء') ||
+          norm.contains('رصيد مقدم') ||
+          norm.contains('امانات العملاء')) {
+        final onlyDebts = norm.contains('متاخر') || norm.contains('مديون');
+        final onlyAdv = norm.contains('مقدم') || norm.contains('امانات');
+        final list = provider.clients.where((c) {
+          final b = provider.getClientBalance(c);
+          if (onlyDebts) return b < -0.5;
+          if (onlyAdv) return b > 0.5 && c.id != 'cli_quick_visit';
+          return norm.contains('نشط') ? c.status == 'active' : true;
+        }).toList();
+
+        final rows = list.map((c) {
+          final b = provider.getClientBalance(c);
+          return [
+            c.name,
+            c.nurseAssigned ?? '—',
+            '${c.dailyPrice.round()}/${c.nurseDailyPrice.round()}',
+            '${provider.getClientServedDaysCount(c)} يوم',
+            _fmtM(b),
+            b < -0.5 ? 'عليه مديونية' : (b > 0.5 ? 'رصيد مقدم' : 'خالص ✓'),
+          ];
+        }).toList();
+
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '👥 كشف العملاء (${list.length} عميل):\n'
+              '• إجمالي متأخرات العملاء: ${_fmtM(provider.totalClientDebtsOwedToCompany)}\n'
+              '• إجمالي أمانات العملاء المقدمة: ${_fmtM(provider.totalClientAdvancesHeldByCompany)}',
+          timestamp: now,
+          table: AssistantTableData(
+            title: 'جدول العملاء والحالات (${list.length})',
+            columns: const ['العميل', 'الممرض', 'عميل/تمريض', 'الأيام', 'الرصيد', 'الحالة'],
+            rows: rows,
+            footer: 'متأخرات: ${_fmtM(provider.totalClientDebtsOwedToCompany)} | أمانات: ${_fmtM(provider.totalClientAdvancesHeldByCompany)}',
+          ),
+        );
+      }
+
+      // 1F. جدول مستحقات التمريض المعلقة ("مين ليه فلوس" / "مستحقات التمريض")
+      if (norm.contains('مين ليه فلوس') ||
+          norm.contains('مستحقات التمريض') ||
+          norm.contains('جدول التمريض') ||
+          norm.contains('حسابات التمريض') ||
+          norm.contains('المستحق للتمريض')) {
+        final rows = <List<String>>[];
+        double totalPos = 0;
+        for (final name in provider.allNurseNames) {
+          final rem = provider.getNurseElapsedRemainingBalance(name);
+          final ip = provider.getNurseInProgress24hAmount(name);
+          if (rem.abs() < 0.5 && ip == 0) continue;
+          if (rem > 0) totalPos += rem;
+          rows.add([
+            name,
+            provider.getCaregiverCurrentCase(name) ?? '—',
+            '${provider.getNurseElapsedShifts(name).length}',
+            _fmtM(provider.getNurseElapsedEarned(name)),
+            _fmtM(provider.getNurseTotalReceived(name)),
+            _fmtM(rem),
+          ]);
+        }
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '🩺 جدول حسابات ومستحقات التمريض الحالية:\n'
+              '• إجمالي المستحقات المعلقة لهم طرف الشركة: ${_fmtM(totalPos)}\n'
+              '• السلف الزائدة لصالح الشركة: ${_fmtM(provider.totalCaregiverOverpaidAdvances)}',
+          timestamp: now,
+          table: AssistantTableData(
+            title: 'حسابات التمريض المفتوحة (${rows.length} كادر)',
+            columns: const ['مقدم الخدمة', 'الحالة', 'ورديات', 'المستحق', 'المستلم', 'الصافي'],
+            rows: rows,
+            footer: 'صافي المستحق المعلق للتمريض: ${_fmtM(totalPos)}',
+          ),
+        );
+      }
+
+      // 1G. تصفية الشركاء ودورة يوم 23 وسلف الشركاء ومديونية التأسيس والخزينة
+      if (norm.contains('دوره 23') ||
+          norm.contains('الدوره الماليه') ||
+          norm.contains('الخزينه') ||
+          norm.contains('الربح') ||
+          norm.contains('الميزانيه') ||
+          norm.contains('نصيب') ||
+          norm.contains('الشركاء') ||
+          norm.contains('التاسيس')) {
+        final b49 = provider.totalDistributableTreasuryCash;
+        final fs = provider.financialSettings;
+        final wShare = b49 > 0 ? b49 * (fs.wahdanSharePct / 100.0) : 0.0;
+        final sShare = b49 > 0 ? b49 * (fs.shimaaSharePct / 100.0) : 0.0;
+        final zShare = b49 > 0 ? b49 * (fs.zezoSharePct / 100.0) : 0.0;
+        final calc23 = provider.calculateCycle23Settlement(settlementDate: DateTime(now.year, now.month, 23));
+
+        final rows = <List<String>>[
+          ['رصيد الخزائن الفعلي (بنك+محفظة+كاش)', _fmtM(provider.totalTreasuryBalance), 'سيولة حالية'],
+          ['متأخرات العملاء القائمة (+)', _fmtM(provider.totalClientDebtsOwedToCompany), 'حقوق عند العملاء'],
+          ['مستحقات التمريض المعلقة (−)', _fmtM(provider.totalUnpaidCaregiverDues), 'التزام للتمريض'],
+          ['أمانة التمريض المقدمة (−)', _fmtM(provider.totalNurseAdvanceEscrowHeld), 'عن دفعات مقدمة'],
+          ['الاحتياطي النقدي المحجوز (−)', _fmtM(provider.effectiveCashReserveInTreasury), '36,000 − قروض ${_fmtM(provider.capitalLoanOutstanding)}'],
+          ['✨ الربح القابل للتوزيع (B49)', _fmtM(b49), 'صافي قابل للتوزيع'],
+          ['💎 صافي الربح التشغيلي التراكمي', _fmtM(provider.netAccruedProfit), 'إيرادات − تمريض − تشغيلية'],
+          ['حصة أ/ وهدان (${fs.wahdanSharePct.toInt()}%)', _fmtM(wShare), 'قسط شهري: 1,000 ج'],
+          ['حصة أ/ شيماء (${fs.shimaaSharePct.toInt()}%)', _fmtM(sShare), 'قسط شهري: 1,000 ج'],
+          ['حصة أ/ زيزو (${fs.zezoSharePct.toInt()}%)', _fmtM(zShare), 'قسط شهري: 650 ج'],
+          ['متبقي مديونية التأسيس لـ أ/ وهدان', _fmtM(provider.establishmentDebt.totalRemaining), 'شيماء + زيزو'],
+        ];
+
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '💼 الموقف المالي التنفيذي وتصفية دورة يوم 23:\n'
+              '• الفترة المحاسبية للدورة: ${ArabicDateFmt.date.format(calc23['startDate'] as DateTime)} ← ${ArabicDateFmt.date.format(calc23['endDate'] as DateTime)}\n'
+              '• إجمالي الخزينة: ${_fmtM(provider.totalTreasuryBalance)} | الربح القابل للتوزيع B49: ${_fmtM(b49)}',
+          timestamp: now,
+          table: AssistantTableData(
+            title: 'ملخص الخزينة ودورة يوم 23 وتوزيع الشركاء',
+            columns: const ['البند', 'المبلغ', 'ملاحظة'],
+            rows: rows,
+            footer: 'تم إلغاء الحد الأدنى لشيماء • قروض الشركاء مخصومة من الاحتياطي ✓',
+          ),
+        );
+      }
+
+      // 1H. فحص شامل للنظام
+      if (norm.contains('راجع الحسابات') ||
+          norm.contains('مراجعه شامله') ||
+          norm.contains('في اي اخطاء') ||
+          norm.contains('في اخطاء') ||
+          norm.contains('فحص النظام') ||
+          norm.contains('فحص البرنامج')) {
+        return buildFullSystemAudit(provider);
+      }
+
+      // 1I. ملخص اليوم / الأونلاين / طلبات المستحقات / رادار التسريب
+      if (norm.contains('ملخص اليوم') || norm.contains('مين عمل ايه') || norm.contains('حركات اليوم')) {
+        final today = DateTime(now.year, now.month, now.day);
+        final logs = provider.notifications.where((l) {
+          final d = l.timestamp.toLocal();
+          return d.year == today.year && d.month == today.month && d.day == today.day;
+        }).toList();
+        final rows = logs
+            .take(30)
+            .map((l) => [ArabicDateFmt.time.format(l.timestamp), l.userName, l.title, l.description])
+            .toList();
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '📋 ملخص حركات اليوم (${logs.length} حركة مسجلة في سجل الرقابة):',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'سجل حركات اليوم',
+                  columns: const ['الوقت', 'المستخدم', 'العملية', 'التفاصيل'],
+                  rows: rows,
+                ),
+        );
+      }
+
+      if (norm.contains('اونلاين') || norm.contains('متواجد') || norm.contains('فاتح البرنامج')) {
+        final online = provider.onlineCaregivers;
+        final rows = online
+            .map((c) => [c.name, c.code, provider.getCaregiverCurrentCase(c.name) ?? '—', c.lastLocationUpdate != null ? ArabicDateFmt.time.format(c.lastLocationUpdate!) : 'متصل'])
+            .toList();
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '🟢 مقدمو الخدمة المتواجدون أونلاين الآن: ${online.length} كادر.',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'المتواجدون أونلاين الآن',
+                  columns: const ['الاسم', 'الكود', 'الحالة', 'آخر تحديث'],
+                  rows: rows,
+                ),
+        );
+      }
+
+      if (norm.contains('طلبات المستحقات') || norm.contains('طالب مستحقات') || norm.contains('طلب مستحقات')) {
+        final pending = provider.duesRequests.where((r) => r.status == 'pending').toList();
+        final rows = pending
+            .map((r) => [r.nurseName, _fmtM(r.requestedAmount), ArabicDateFmt.dateTime.format(r.requestedAt), r.clientName.isNotEmpty ? r.clientName : '—'])
+            .toList();
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '💰 طلبات صرف المستحقات المعلقة من التمريض: ${pending.length} طلب.',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'طلبات مستحقات التمريض المعلقة',
+                  columns: const ['مقدم الخدمة', 'المبلغ', 'التوقيت', 'الحالة'],
+                  rows: rows,
+                ),
+        );
+      }
+
+      if (norm.contains('تسريب') || norm.contains('رادار')) {
+        final alerts = provider.activeLeakageAlerts;
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: alerts.isEmpty
+              ? '🛡️ رادار تسريب الحالات: آمن 100% — لا توجد أي إنذارات تسريب نشطة حالياً.'
+              : '🚨 يوجد ${alerts.length} إنذار تسريب نشط الآن:\n${alerts.map((a) => '• ${a.nurseName} عند ${a.clientName} (${a.distanceMeters.round()}م)').join('\n')}',
+          timestamp: now,
+        );
+      }
+
+      // 1J. البحث في الكوادر (الكل / متاح / محظور / غير مرشح / بنات / ولاد / 24 / 12 / غير مدخن)
+      if (norm.contains('مين متاح') ||
+          norm.contains('كوادر متاحه') ||
+          norm.contains('بنات') ||
+          norm.contains('ولاد') ||
+          norm.contains('غير مدخن') ||
+          norm.contains('مدخن') ||
+          norm.contains('مين محظور') ||
+          norm.contains('المحظورين') ||
+          norm.contains('غير مرشح') ||
+          norm.contains('كام كادر') ||
+          norm.contains('عدد الكوادر')) {
+        final onlyBlocked = norm.contains('محظور');
+        final onlyNotRec = norm.contains('غير مرشح');
+        final wantFemale = norm.contains('بنت') || norm.contains('بنات') || norm.contains('ممرضه') || norm.contains('جليسه');
+        final wantMale = norm.contains('ولد') || norm.contains('ولاد') || norm.contains('شاب');
+        final wantNonSmoker = norm.contains('غير مدخن');
+        final wantSmokerOnly = !wantNonSmoker && norm.contains('مدخن');
+        final want24 = norm.contains('24') || norm.contains('اقامه');
+        final want12 = norm.contains('12') || norm.contains('شفت') || norm.contains('شيفت');
+
+        final matched = provider.caregivers.where((c) {
+          if (onlyBlocked) return c.isBlocked || c.isBlockedOffice;
+          if (onlyNotRec) return c.isNotRecommended;
+          if (c.isBlocked || c.isBlockedOffice || c.isNotRecommended) return false;
+          if (norm.contains('متاح') && provider.isCaregiverBlockedFromOffers(c)) return false;
+          if (wantFemale && c.isMale) return false;
+          if (wantMale && !c.isMale) return false;
+          if (wantNonSmoker && c.isSmoker) return false;
+          if (wantSmokerOnly && !c.isSmoker) return false;
+          final pref = _norm('${c.shiftPreference} ${c.shiftPreferenceArabic} ${c.notes}');
+          if (want24 && c.shiftPreference != 'hours24' && c.shiftPreference != 'both' && !pref.contains('اقام') && !pref.contains('24')) return false;
+          if (want12 && c.shiftPreference != 'hours12' && c.shiftPreference != 'both' && !pref.contains('شفت') && !pref.contains('شيفت') && !pref.contains('12')) return false;
+          return true;
+        }).toList();
+
+        final rows = matched.take(30).map((c) {
+          final reason = (onlyBlocked
+                  ? c.blockReason
+                  : (onlyNotRec ? c.notRecommendedReason : (c.qualification.isNotEmpty ? c.qualification : c.shiftPreferenceArabic))) ??
+              '';
+          return <String>[c.code, c.name, c.phone.isNotEmpty ? c.phone : '—', reason.isNotEmpty ? reason : '—'];
+        }).toList();
+
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '👩‍⚕️ نتائج البحث في سجل الكوادر (إجمالي المطابق: ${matched.length} من أصل ${provider.caregivers.length} كادر):',
+          timestamp: now,
+          table: rows.isEmpty
+              ? null
+              : AssistantTableData(
+                  title: 'نتائج الكوادر (${matched.length} كادر)',
+                  columns: const ['الكود', 'الاسم', 'الهاتف', 'التصنيف / السبب'],
+                  rows: rows,
+                  footer: matched.length > 30 ? 'معروض أول 30 كادر من ${matched.length}' : 'إجمالي ${matched.length} كادر',
+                ),
+        );
+      }
+    }
+
+    // =====================================================================
+    // 2. EXECUTABLE EDIT / ADD / CORRECTION COMMANDS (Single OR Compound!)
+    // =====================================================================
     final date = _extractDate(trimmed);
     final List<AssistantAction> actions = [];
+
+    // 2A. Add new client ("ضيف عميل جديد اسمه ... تليفون ... سعر العميل ... أجر التمريض ...")
+    if (norm.contains('ضيف عميل') || norm.contains('اضف عميل') || norm.contains('عميل جديد اسمه') || norm.contains('حاله جديده باسم')) {
+      final nameMatch = RegExp(r'(?:اسمه[ا]?|باسم)\s+([^\d،,\n]+)').firstMatch(trimmed);
+      final newClientName = nameMatch?.group(1)?.replaceAll(RegExp(r'(تليفون|هاتف|رقم|سعر|اجر|أجر|عنوان).*'), '').trim() ?? '';
+      if (newClientName.isNotEmpty) {
+        final phoneMatch = RegExp(r'(01\d{9})').firstMatch(_toWesternDigits(trimmed));
+        final cPrice = _extractNumberNear(trimmed, [RegExp(r'سعر\s*(?:العميل|الحال[ةه])?\s*(\d+)')]) ?? 0.0;
+        final nPrice = _extractNumberNear(trimmed, [RegExp(r'(?:اجر|أجر|يوميه|يومية)\s*(?:التمريض|الممرض[ةه]?)?\s*(\d+)')]) ?? 0.0;
+        final sType = norm.contains('24') || norm.contains('اقامه') ? 'hours24' : 'hours12';
+        actions.add(AssistantAction(
+          type: AssistantActionType.addClient,
+          title: 'إضافة عميل / حالة جديدة',
+          summary: 'إضافة العميل «$newClientName» | هاتف: ${phoneMatch?.group(1) ?? 'غير محدد'} | ${sType == 'hours24' ? 'إقامة 24 ساعة' : 'شيفت 12 ساعة'} | سعر العميل: ${_fmtM(cPrice)} | أجر التمريض: ${_fmtM(nPrice)}',
+          affectsTreasury: false,
+          params: {
+            'name': newClientName,
+            'phone': phoneMatch?.group(1) ?? '',
+            'dailyPrice': cPrice,
+            'nurseDailyPrice': nPrice,
+            'serviceType': sType,
+          },
+        ));
+      }
+    }
 
     final bool wantsSwapOrAssign = client != null &&
         nurse != null &&
@@ -455,32 +1148,26 @@ class SmartAssistantService {
         (norm.contains('الغي يوم') || norm.contains('احذف يوم') || norm.contains('شيل يوم') || norm.contains('اجازه يوم'));
 
     final bool wantsRecordPayment = client != null &&
-        (norm.contains('سجل تحصيل') || norm.contains('تحصيل') || norm.contains('دفع') || norm.contains('استلمنا')) &&
+        (norm.contains('سجل تحصيل') || norm.contains('سجل دفعه') || norm.contains('استلمنا')) &&
         !norm.contains('المفروض');
 
     final bool wantsRecordNurseTx = nurse != null &&
-        (norm.contains('سجل سلفه') || norm.contains('اعمل سلفه') || norm.contains('صرف مستحقات') || norm.contains('سجل صرف')) &&
+        (norm.contains('سجل سلفه') || norm.contains('اعمل سلفه') || norm.contains('سجل صرف')) &&
         !norm.contains('المفروض');
 
     final bool wantsClassifyCaregiver = nurse != null &&
-        (norm.contains('غير مرشح') || norm.contains('خليها محظور') || norm.contains('احظر') || norm.contains('خليها مرشح'));
+        (norm.contains('خليها غير مرشح') || norm.contains('خليه غير مرشح') || norm.contains('خليها محظور') || norm.contains('احظر') || norm.contains('خليها مرشح'));
 
-    // 1. Cancel service day without increasing client balance
     if (wantsCancelDay) {
       actions.add(AssistantAction(
         type: AssistantActionType.cancelServiceDayNoBalanceIncrease,
         title: 'إلغاء يوم خدمة بدون زيادة رصيد العميل',
         summary: 'إلغاء يوم ${ArabicDateFmt.date.format(date)} لحالة «${client.name}» بدون إضافة رصيد دائن للعميل.',
         affectsTreasury: false,
-        params: {
-          'clientId': client.id,
-          'clientName': client.name,
-          'date': date.toIso8601String(),
-        },
+        params: {'clientId': client.id, 'clientName': client.name, 'date': date.toIso8601String()},
       ));
     }
 
-    // 2. Swap / assign caregiver on client from a date (with optional nurse rate & client price!)
     if (wantsSwapOrAssign) {
       final effDate = date ?? DateTime(now.year, now.month, now.day);
       final nurseRate = _extractNumberNear(trimmed, [
@@ -511,8 +1198,8 @@ class SmartAssistantService {
       ));
     }
 
-    // 3. Adjust Caregiver Balance (works standalone OR right after swap in the SAME sentence!)
     final bool mentionsNurseBalance = nurse != null &&
+        isEditIntent &&
         (norm.contains('حساب مقدم الخدمه') ||
             norm.contains('حساب الممرض') ||
             norm.contains('مستحقات') ||
@@ -530,7 +1217,6 @@ class SmartAssistantService {
           RegExp(r'(?:المفروض|خليه|خليها|يبقى|يكون)\s*(?:مستحقاته[ا]?|حسابه[ا]?|رصيده[ا]?)?\s*(-?\d+(?:\.\d+)?)'),
         ]);
       }
-
       if (targetNurseBal != null) {
         final curBal = provider.getNurseElapsedRemainingBalance(nurse);
         actions.add(AssistantAction(
@@ -538,17 +1224,13 @@ class SmartAssistantService {
           title: 'تصحيح صافي حساب مقدم الخدمة (بدون مساس بالخزينة)',
           summary: 'مقدم الخدمة «$nurse»: تعديل صافي المستحق من (${_fmtM(curBal)}) إلى (${_fmtM(targetNurseBal)}) دون تغيير رصيد الخزينة.',
           affectsTreasury: false,
-          params: {
-            'nurseName': nurse,
-            'targetBalance': targetNurseBal,
-            'currentBalance': curBal,
-          },
+          params: {'nurseName': nurse, 'targetBalance': targetNurseBal, 'currentBalance': curBal},
         ));
       }
     }
 
-    // 4. Adjust Client Balance (e.g., "في خطأ في حساب ابتسام المفروض رصيدها 0" / "صفّر حساب عمرو")
     final bool mentionsClientBalance = client != null &&
+        isEditIntent &&
         (norm.contains('صفر حساب') ||
             norm.contains('تصفير حساب') ||
             norm.contains('رصيد العميل') ||
@@ -556,7 +1238,7 @@ class SmartAssistantService {
             norm.contains('رصيده') ||
             norm.contains('عليها') ||
             norm.contains('عليه') ||
-            (!mentionsNurseBalance && (norm.contains('حساب') && (norm.contains('عدل') || norm.contains('صحح') || norm.contains('خلي') || norm.contains('المفروض')))));
+            (!mentionsNurseBalance && norm.contains('حساب')));
 
     if (mentionsClientBalance && !wantsRecordPayment) {
       double? targetClientBal;
@@ -571,7 +1253,6 @@ class SmartAssistantService {
           targetClientBal = -targetClientBal;
         }
       }
-
       if (targetClientBal != null && (!wantsSwapOrAssign || norm.contains('رصيد'))) {
         final curBal = provider.getClientBalance(client);
         actions.add(AssistantAction(
@@ -579,22 +1260,13 @@ class SmartAssistantService {
           title: 'تصحيح صافي رصيد العميل (بدون مساس بالخزينة)',
           summary: 'العميل «${client.name}»: تعديل صافي الرصيد من (${_fmtM(curBal)}) إلى (${_fmtM(targetClientBal)}) بدون تغيير رصيد الخزينة.',
           affectsTreasury: false,
-          params: {
-            'clientId': client.id,
-            'clientName': client.name,
-            'targetBalance': targetClientBal,
-            'currentBalance': curBal,
-          },
+          params: {'clientId': client.id, 'clientName': client.name, 'targetBalance': targetClientBal, 'currentBalance': curBal},
         ));
       }
     }
 
-    // 5. Record Client Payment
     if (wantsRecordPayment) {
-      final amt = _extractNumberNear(trimmed, [
-        RegExp(r'(?:تحصيل|دفع|دفعت|استلمنا|مبلغ)\s*(\d+(?:\.\d+)?)'),
-        RegExp(r'(\d{3,6})'),
-      ]);
+      final amt = _extractNumberNear(trimmed, [RegExp(r'(?:تحصيل|دفعه|دفعة|استلمنا|مبلغ)\s*(\d+(?:\.\d+)?)'), RegExp(r'(\d{3,6})')]);
       if (amt != null && amt > 0) {
         final channel = norm.contains('محفظ') || norm.contains('فودافون') || norm.contains('انستا')
             ? 'wallet'
@@ -602,32 +1274,22 @@ class SmartAssistantService {
         actions.add(AssistantAction(
           type: AssistantActionType.recordClientPayment,
           title: 'تسجيل تحصيل دفعة من عميل',
-          summary: 'تسجيل تحصيل ${_fmtM(amt)} من العميل «${client.name}» بتاريخ ${ArabicDateFmt.date.format(date ?? now)} في ${channel == 'bank' ? 'الحساب البنكي' : (channel == 'wallet' ? 'المحفظة' : 'الخزينة النقدية')}.',
+          summary: 'تسجيل تحصيل ${_fmtM(amt)} من العميل «${client.name}» بتاريخ ${ArabicDateFmt.date.format(date ?? now)}.',
           affectsTreasury: true,
           treasuryDelta: amt,
-          params: {
-            'clientId': client.id,
-            'clientName': client.name,
-            'amount': amt,
-            'date': (date ?? now).toIso8601String(),
-            'channel': channel,
-          },
+          params: {'clientId': client.id, 'clientName': client.name, 'amount': amt, 'date': (date ?? now).toIso8601String(), 'channel': channel},
         ));
       }
     }
 
-    // 6. Record Nurse Advance / Payout
     if (wantsRecordNurseTx) {
-      final amt = _extractNumberNear(trimmed, [
-        RegExp(r'(?:سلف[ةه]|صرف|مستحقات|مبلغ)\s*(\d+(?:\.\d+)?)'),
-        RegExp(r'(\d{2,6})'),
-      ]);
+      final amt = _extractNumberNear(trimmed, [RegExp(r'(?:سلف[ةه]|صرف|مستحقات|مبلغ)\s*(\d+(?:\.\d+)?)'), RegExp(r'(\d{2,6})')]);
       if (amt != null && amt > 0) {
         final isAdv = norm.contains('سلف');
         actions.add(AssistantAction(
           type: AssistantActionType.recordNurseTransaction,
           title: isAdv ? 'تسجيل سلفة لمقدم خدمة' : 'صرف مستحقات لمقدم خدمة',
-          summary: '${isAdv ? 'تسجيل سلفة' : 'صرف مستحقات'} بقيمة ${_fmtM(amt)} لـ «$nurse»${client != null ? ' (حالة: ${client.name})' : ''} من الحساب البنكي.',
+          summary: '${isAdv ? 'تسجيل سلفة' : 'صرف مستحقات'} بقيمة ${_fmtM(amt)} لـ «$nurse» من الحساب البنكي.',
           affectsTreasury: true,
           treasuryDelta: -amt,
           params: {
@@ -642,9 +1304,8 @@ class SmartAssistantService {
       }
     }
 
-    // 7. Caregiver Classification Update
     if (wantsClassifyCaregiver) {
-      final cg = provider.findCaregiverByName(nurse);
+      final cg = cgFull ?? provider.findCaregiverByName(nurse);
       if (cg != null) {
         final newStatus = norm.contains('محظور') || norm.contains('احظر')
             ? 'blocked'
@@ -654,35 +1315,23 @@ class SmartAssistantService {
           title: 'تحديث تصنيف مقدم الخدمة',
           summary: 'تحويل «${cg.name}» (${cg.code}) إلى حالة: ${newStatus == 'blocked' ? 'محظور ⛔' : (newStatus == 'not_recommended' ? 'غير مرشح ⚠️' : 'مرشح ⭐')}.',
           affectsTreasury: false,
-          params: {
-            'caregiverId': cg.id,
-            'caregiverName': cg.name,
-            'status': newStatus,
-            'reason': 'تعديل عبر المساعد الذكي',
-          },
+          params: {'caregiverId': cg.id, 'caregiverName': cg.name, 'status': newStatus, 'reason': 'تعديل عبر المساعد الذكي'},
         ));
       }
     }
 
-    // If we extracted 1+ concrete actions -> Return interactive Confirmation Plan!
     if (actions.isNotEmpty) {
       final buf = StringBuffer();
-      buf.writeln('✅ **فهمت طلبك بالكامل وجهّزت خطة التعديل (${actions.length} ${actions.length == 1 ? 'خطوة' : 'خطوات'}):**\n');
+      buf.writeln('✅ فهمت طلبك بالكامل وجهّزت خطة التعديل (${actions.length} ${actions.length == 1 ? 'خطوة' : 'خطوات'}):');
       for (int i = 0; i < actions.length; i++) {
-        buf.writeln('${i + 1}. **${actions[i].title}:** ${actions[i].summary}');
+        buf.writeln('${i + 1}. ${actions[i].title}: ${actions[i].summary}');
       }
-      buf.writeln('\nراجع المعاينة بالأسفل واضغط **«✅ اعتماد وتنفيذ»** علشان أطبّق التعديل وأحدّث السحابة وشيت الإكسيل أوتوماتيك (ومسجّل في ملخص اليوم لو حبيت تتراجع عنه).');
-      return AssistantMessage(
-        id: msgId,
-        isUser: false,
-        text: buf.toString(),
-        timestamp: now,
-        proposedActions: actions,
-      );
+      buf.writeln('\nراجع المعاينة بالأسفل واضغط «اعتماد وتنفيذ التعديل» لتحديث السحابة وشيت الإكسيل فوراً.');
+      return AssistantMessage(id: msgId, isUser: false, text: buf.toString().trim(), timestamp: now, proposedActions: actions);
     }
 
     // =====================================================================
-    // C. Detailed Inspection of a Mentioned Client or Caregiver!
+    // 3. DETAILED PROFILE FOR ANY CLIENT OR ANY OF THE 284 CAREGIVERS!
     // =====================================================================
     if (client != null) {
       final days = provider.getEffectiveClientServiceDays(client);
@@ -692,62 +1341,84 @@ class SmartAssistantService {
       final nurseMap = provider.getNurseDaysBreakdownForClient(client.id);
       final nurseCostMap = provider.getNurseCostBreakdownForClient(client.id);
 
-      final buf = StringBuffer();
-      buf.writeln('📋 **كشف ومراجعة حالة العميل «${client.name}»:**\n');
-      buf.writeln('• **الحالة:** ${client.status} | **النظام:** ${client.serviceType} | **الممرض الحالي:** ${client.nurseAssigned ?? 'غير محدد'}');
-      buf.writeln('• **الأسعار:** العميل ${_fmtM(client.dailyPrice)} / يوم | التمريض ${_fmtM(client.nurseDailyPrice)} / يوم | مكسب اليوم ${_fmtM(client.dailyPrice - client.nurseDailyPrice)}');
-      buf.writeln('• **الأيام المنفذة:** ${days.length} يوم | **تكلفة الخدمة:** ${_fmtM(cost)} | **المدفوع:** ${_fmtM(paid)} | **رصيد افتتاحي:** ${_fmtM(client.openingBalance)}');
-      buf.writeln('• **صافي الرصيد الآن:** **${_fmtM(bal)}** (${bal < 0 ? 'مديونية على العميل' : (bal > 0 ? 'رصيد دائن مقدم' : 'خالص ✓')})');
-      if (nurseMap.isNotEmpty) {
-        buf.writeln('\n🩺 **مقدمو الخدمة اللي اشتغلوا عنده:**');
-        for (final entry in nurseMap.entries) {
-          buf.writeln('• **${entry.key}**: ${entry.value} يوم = ${_fmtM(nurseCostMap[entry.key] ?? 0)}');
+      final rows = <List<String>>[];
+      for (final entry in nurseMap.entries) {
+        rows.add([entry.key, '${entry.value} يوم', _fmtM(nurseCostMap[entry.key] ?? 0)]);
+      }
+
+      return AssistantMessage(
+        id: msgId,
+        isUser: false,
+        text: '📋 كشف حالة العميل «${client.name}»:\n'
+            '• الحالة: ${client.status} | الممرض الحالي: ${client.nurseAssigned ?? 'غير محدد'} | الهاتف: ${client.phone.isNotEmpty ? client.phone : '—'}\n'
+            '• الأسعار: العميل ${_fmtM(client.dailyPrice)} / يوم | التمريض ${_fmtM(client.nurseDailyPrice)} / يوم | مكسب اليوم: ${_fmtM(client.dailyPrice - client.nurseDailyPrice)}\n'
+            '• الأيام المنفذة: ${days.length} يوم | تكلفة الخدمة: ${_fmtM(cost)} | المدفوع: ${_fmtM(paid)} | رصيد افتتاحي: ${_fmtM(client.openingBalance)}\n'
+            '• صافي الرصيد الآن: ${_fmtM(bal)} (${bal < 0 ? 'مديونية على العميل' : (bal > 0 ? 'رصيد دائن مقدم' : 'خالص ✓')})',
+        timestamp: now,
+        table: rows.isEmpty
+            ? null
+            : AssistantTableData(
+                title: 'مقدمو الخدمة الذين عملوا عند «${client.name}»',
+                columns: const ['مقدم الخدمة', 'الأيام', 'إجمالي الأجر'],
+                rows: rows,
+                footer: 'صافي رصيد العميل الآن: ${_fmtM(bal)}',
+              ),
+      );
+    }
+
+    if (cgFull != null || nurse != null) {
+      return _buildCaregiverProfileReply(provider, cgFull, nurse ?? cgFull!.name);
+    }
+
+    // =====================================================================
+    // 4. UNIVERSAL SMART SEARCH ACROSS ALL DATA (Never gives up blindly!)
+    // =====================================================================
+    final words = norm.split(' ').where((w) => w.length >= 3 && !['عايز', 'اعرف', 'ايه', 'كام', 'ممكن', 'قولي', 'هات', 'جدول', 'بتاع', 'علي', 'على', 'في', 'من', 'عن', 'هذا', 'اللي'].contains(w)).toList();
+    if (words.isNotEmpty) {
+      final hits = <List<String>>[];
+      for (final w in words.take(3)) {
+        for (final c in provider.caregivers) {
+          if (_norm('${c.name} ${c.code} ${c.phone} ${c.address} ${c.notes ?? ''} ${c.qualification}').contains(w)) {
+            hits.add(['كادر (${c.code})', c.name, c.phone.isNotEmpty ? c.phone : '—', c.qualification.isNotEmpty ? c.qualification : ((c.notes ?? '').isNotEmpty ? c.notes! : '—')]);
+          }
+          if (hits.length >= 15) break;
+        }
+        for (final e in provider.expenses) {
+          if (_norm('${e.title} ${e.notes}').contains(w)) {
+            hits.add(['مصروف', e.title, _fmtM(e.amount), ArabicDateFmt.date.format(e.expenseDate)]);
+          }
+          if (hits.length >= 20) break;
         }
       }
-      buf.writeln('\n💡 لو عايز تعدّل أي حاجة في الحالة دي، اكتبلي مثلاً:\n*"بدّل الممرضة عند ${client.name} بـ [الاسم] من يوم [28/12] بأجر [350]"* أو *"عدّل رصيد ${client.name} خليه [0]"*');
-      return AssistantMessage(id: msgId, isUser: false, text: buf.toString(), timestamp: now);
-    }
-
-    if (nurse != null) {
-      final shifts = provider.getNurseElapsedShifts(nurse);
-      final earned = provider.getNurseElapsedEarned(nurse);
-      final advances = provider.getNurseTotalAdvances(nurse);
-      final payouts = provider.getNurseTotalPayouts(nurse);
-      final rem = provider.getNurseElapsedRemainingBalance(nurse);
-      final inProg = provider.getNurseInProgress24hAmount(nurse);
-      final activeCase = provider.getCaregiverCurrentCase(nurse);
-      final cg = provider.findCaregiverByName(nurse);
-
-      final buf = StringBuffer();
-      buf.writeln('🩺 **كشف ومراجعة حساب مقدم الخدمة «$nurse»${cg != null && cg.code.isNotEmpty ? ' (${cg.code})' : ''}:**\n');
-      buf.writeln('• **الحالة الحالية:** ${activeCase ?? 'غير مسكن حالياً'}');
-      buf.writeln('• **الورديات المكتملة:** ${shifts.length} وردية | **إجمالي المستحق:** ${_fmtM(earned)}');
-      buf.writeln('• **السلف:** ${_fmtM(advances)} | **المنصرف:** ${_fmtM(payouts)}');
-      buf.writeln('• **صافي المتبقي الآن:** **${_fmtM(rem)}** (${rem > 0 ? 'له طرف الشركة' : (rem < 0 ? 'عليه سلف زائدة' : 'خالص ✓')})');
-      if (inProg > 0) {
-        buf.writeln('• **⏳ وردية 24 ساعة جارية حالياً:** ${_fmtM(inProg)} (تُضاف تلقائياً بعد تمام 24 ساعة)');
+      if (hits.isNotEmpty) {
+        return AssistantMessage(
+          id: msgId,
+          isUser: false,
+          text: '🔎 لقيت ${hits.length} نتيجة مطابقة لبحثك في قاعدة البيانات:',
+          timestamp: now,
+          table: AssistantTableData(
+            title: 'نتائج البحث الشامل',
+            columns: const ['النوع', 'الاسم / البيان', 'الرقم / المبلغ', 'التفاصيل'],
+            rows: hits,
+          ),
+        );
       }
-      buf.writeln('\n💡 لو عايز تصحّح الحساب ده فوراً، اكتبلي: *"حساب $nurse المفروض [المبلغ]"* أو *"صفّر حساب $nurse"*');
-      return AssistantMessage(id: msgId, isUser: false, text: buf.toString(), timestamp: now);
     }
 
-    // Fallback helpful guidance
     return AssistantMessage(
       id: msgId,
       isUser: false,
-      text: 'فهمتك يا فندم! عشان أقدر أنفّذ التعديل أو المراجعة بدقة 100% بدون أي غلط، اذكرلي **اسم العميل أو مقدم الخدمة** المطلوب.\n\n'
-          '**أمثلة سريعة تقدر تكتبها:**\n'
-          '• *"راجع الحسابات كلها"*\n'
-          '• *"راجع حساب ابتسام"* أو *"راجع حساب حسناء"*\n'
-          '• *"في خطأ في حساب ابتسام والمفروض مقدم الخدمة عندها بسنت من يوم 28/12 بأجر 350 وحساب بسنت المفروض 1400"*\n'
-          '• *"صفّر حساب عمرو"* أو *"حساب حسناء المفروض 800"*\n'
-          '• *"الغي يوم 31/12 عند منال بدون زيادة رصيد"*\n'
-          '• *"مين متاح 24 ساعة غير مدخن؟"*',
+      text: 'لم أجد سجلاً مطابقاً تماماً لصياغة السؤال ده — تقدر تسألني عن أي من دول مباشرة:\n'
+          '• «ما تم صرفه من مستحقات التمريض هذا الأسبوع / هذا الشهر / دورة 23»\n'
+          '• «تحصيلات العملاء هذا الأسبوع» أو «المصروفات هذا الشهر» أو «ورديات وأرباح اليوم»\n'
+          '• «جدول العملاء» أو «جدول مستحقات التمريض» أو «موقف الخزينة ودورة 23»\n'
+          '• اسم أو كود أو رقم تليفون أي كادر من الـ ${provider.caregivers.length} كادر (مثلاً: «بيانات حسناء» أو «CG-145»)\n'
+          '• أو اضغط ⚙️ فوق لربط مفتاح Gemini API مجاني لفهم أي سؤال حر غير مألوف.',
       timestamp: now,
     );
   }
 
-  /// تنفيذ خطة التعديلات المعتمدة بأمان كامل عبر دوال AppProvider الرسمية (مع تسجيل في ملخص اليوم ومزامنة السحابة)
+  /// تنفيذ خطة التعديلات المعتمدة بأمان كامل عبر AppProvider
   static Future<String> executeActions({
     required AppProvider provider,
     required List<AssistantAction> actions,
@@ -755,6 +1426,20 @@ class SmartAssistantService {
     final results = <String>[];
     for (final act in actions) {
       switch (act.type) {
+        case AssistantActionType.addClient:
+          await provider.addClient(
+            name: act.params['name'] as String,
+            phone: act.params['phone'] as String? ?? '',
+            address: '',
+            healthCondition: '',
+            dailyPrice: (act.params['dailyPrice'] as num?)?.toDouble() ?? 0.0,
+            nurseDailyPrice: (act.params['nurseDailyPrice'] as num?)?.toDouble() ?? 0.0,
+            serviceType: act.params['serviceType'] as String? ?? 'hours12',
+            notes: 'أُضيف عبر المساعد الذكي',
+          );
+          results.add('✓ تم إضافة العميل «${act.params['name']}» بنجاح');
+          break;
+
         case AssistantActionType.swapCaregiver:
           final clientId = act.params['clientId'] as String;
           final oldNurse = act.params['oldNurseName'] as String? ?? '';
@@ -782,7 +1467,6 @@ class SmartAssistantService {
           if (client != null) {
             final paid = provider.getClientTotalPaid(client.id);
             final cost = provider.getClientAccruedCost(client);
-            // Balance = openingBalance + paid - cost  ==>  openingBalance = targetBal - paid + cost
             final newOpening = targetBal - paid + cost;
             await provider.manuallyAdjustClientBalance(
               clientId: client.id,
@@ -798,8 +1482,6 @@ class SmartAssistantService {
           final targetBal = (act.params['targetBalance'] as num).toDouble();
           final shiftsEarned = provider.getNurseElapsedShifts(nurseName).fold<double>(0.0, (s, d) => s + d.nursePrice);
           final actualTx = provider.getNurseActualTransactionsTotal(nurseName);
-          // Remaining = (shiftsEarned + max(0, opening)) - (actualTx + max(0, -opening)) = shiftsEarned - actualTx + opening
-          // ==> newOpening = targetBal - shiftsEarned + actualTx
           final newOpening = targetBal - shiftsEarned + actualTx;
           await provider.manuallyAdjustCaregiverBalance(
             nurseName: nurseName,
@@ -878,33 +1560,27 @@ class SmartAssistantService {
       final clientsSummary = provider.clients
           .map((c) => '${c.name} (id:${c.id}, status:${c.status}, nurse:${c.nurseAssigned ?? ''}, clientPrice:${c.dailyPrice}, nursePrice:${c.nurseDailyPrice}, balance:${provider.getClientBalance(c).round()})')
           .join('\n');
-      final nursesSummary = provider.allNurseNames
-          .take(40)
-          .map((n) => '$n (bal:${provider.getNurseElapsedRemainingBalance(n).round()})')
-          .join(', ');
+      final recentTx = provider.nurseTransactions
+          .where((t) => t.amount > 0)
+          .take(25)
+          .map((t) => '${ArabicDateFmt.date.format(t.date)} | ${t.type} | ${t.nurseName} | ${t.amount.round()} | ${t.clientName ?? ''}')
+          .join('\n');
 
       final systemPrompt = '''
 أنت المساعد الذكي المالي والتشغيلي الرسمي لشركة إيليت هوم كير للتمريض المنزلي.
-تتحدث بالعامية المصرية المهذبة والمختصرة.
+تتحدث بالعامية المصرية المهذبة والمختصرة بدون أي رموز markdown مثل النجوم *.
 البيانات الحية الآن:
 - الخزينة: ${provider.totalTreasuryBalance.round()} ج.م | الربح القابل للتوزيع B49: ${provider.totalDistributableTreasuryCash.round()} ج.م | الربح التشغيلي: ${provider.netAccruedProfit.round()} ج.م
+- إجمالي الكوادر: ${provider.caregivers.length}
 - العملاء:
 $clientsSummary
-- أبرز الممرضين وحساباتهم: $nursesSummary
+- آخر حركات وصرف التمريض:
+$recentTx
 
 أجب بصيغة JSON فقط بدون أي نص خارجي:
 {
-  "reply": "ردك المختصر الواضح بالعربية",
-  "actions": [
-    // اختياري: فقط إذا طلب المستخدم تعديلاً فعلياً!
-    // أنواع العمليات المسموحة:
-    // {"type":"swapCaregiver","clientId":"...","newNurseName":"...","effectiveDate":"YYYY-MM-DD","newNurseDailyPrice":350,"newClientDailyPrice":450}
-    // {"type":"adjustClientBalance","clientId":"...","targetBalance":0}
-    // {"type":"adjustCaregiverBalance","nurseName":"...","targetBalance":800}
-    // {"type":"cancelServiceDayNoBalanceIncrease","clientId":"...","date":"YYYY-MM-DD"}
-    // {"type":"recordClientPayment","clientId":"...","amount":2000,"date":"YYYY-MM-DD","channel":"bank"}
-    // {"type":"recordNurseTransaction","nurseName":"...","amount":500,"type":"advance","date":"YYYY-MM-DD"}
-  ]
+  "reply": "ردك الواضح بالعربية بدون نجوم",
+  "actions": []
 }
 ''';
 
@@ -935,83 +1611,13 @@ $clientsSummary
       if (rawText == null || rawText.trim().isEmpty) return null;
 
       final parsed = jsonDecode(rawText) as Map<String, dynamic>;
-      final reply = (parsed['reply'] ?? '').toString().trim();
-      final rawActions = (parsed['actions'] is List) ? parsed['actions'] as List : [];
-      final List<AssistantAction> mappedActions = [];
-
-      for (final item in rawActions) {
-        if (item is! Map) continue;
-        final t = item['type']?.toString() ?? '';
-        if (t == 'swapCaregiver') {
-          final cid = item['clientId']?.toString() ?? '';
-          final cl = provider.clients.where((c) => c.id == cid).firstOrNull;
-          final nn = provider.getCanonicalNurseName(item['newNurseName']?.toString() ?? '');
-          final dt = DateTime.tryParse(item['effectiveDate']?.toString() ?? '') ?? DateTime.now();
-          if (cl != null && nn.isNotEmpty) {
-            mappedActions.add(AssistantAction(
-              type: AssistantActionType.swapCaregiver,
-              title: 'تبديل / تثبيت مقدم الخدمة',
-              summary: 'حالة «${cl.name}» ← تعيين «$nn» من ${ArabicDateFmt.date.format(dt)}',
-              affectsTreasury: false,
-              params: {
-                'clientId': cl.id,
-                'clientName': cl.name,
-                'oldNurseName': cl.nurseAssigned ?? '',
-                'newNurseName': nn,
-                'effectiveDate': dt.toIso8601String(),
-                if (item['newNurseDailyPrice'] != null) 'newNurseDailyPrice': (item['newNurseDailyPrice'] as num).toDouble(),
-                if (item['newClientDailyPrice'] != null) 'newClientDailyPrice': (item['newClientDailyPrice'] as num).toDouble(),
-              },
-            ));
-          }
-        } else if (t == 'adjustClientBalance') {
-          final cid = item['clientId']?.toString() ?? '';
-          final cl = provider.clients.where((c) => c.id == cid).firstOrNull;
-          final tb = (item['targetBalance'] as num?)?.toDouble();
-          if (cl != null && tb != null) {
-            mappedActions.add(AssistantAction(
-              type: AssistantActionType.adjustClientBalance,
-              title: 'تصحيح رصيد العميل (بدون مساس بالخزينة)',
-              summary: '«${cl.name}»: تعديل الرصيد إلى ${_fmtM(tb)}',
-              affectsTreasury: false,
-              params: {'clientId': cl.id, 'clientName': cl.name, 'targetBalance': tb},
-            ));
-          }
-        } else if (t == 'adjustCaregiverBalance') {
-          final nn = provider.getCanonicalNurseName(item['nurseName']?.toString() ?? '');
-          final tb = (item['targetBalance'] as num?)?.toDouble();
-          if (nn.isNotEmpty && tb != null) {
-            mappedActions.add(AssistantAction(
-              type: AssistantActionType.adjustCaregiverBalance,
-              title: 'تصحيح حساب مقدم الخدمة (بدون مساس بالخزينة)',
-              summary: '«$nn»: تعديل صافي المستحق إلى ${_fmtM(tb)}',
-              affectsTreasury: false,
-              params: {'nurseName': nn, 'targetBalance': tb},
-            ));
-          }
-        } else if (t == 'cancelServiceDayNoBalanceIncrease') {
-          final cid = item['clientId']?.toString() ?? '';
-          final cl = provider.clients.where((c) => c.id == cid).firstOrNull;
-          final dt = DateTime.tryParse(item['date']?.toString() ?? '');
-          if (cl != null && dt != null) {
-            mappedActions.add(AssistantAction(
-              type: AssistantActionType.cancelServiceDayNoBalanceIncrease,
-              title: 'إلغاء يوم خدمة بدون زيادة رصيد العميل',
-              summary: 'إلغاء ${ArabicDateFmt.date.format(dt)} لـ «${cl.name}»',
-              affectsTreasury: false,
-              params: {'clientId': cl.id, 'clientName': cl.name, 'date': dt.toIso8601String()},
-            ));
-          }
-        }
-      }
-
-      if (reply.isNotEmpty || mappedActions.isNotEmpty) {
+      final reply = (parsed['reply'] ?? '').toString().replaceAll('*', '').trim();
+      if (reply.isNotEmpty) {
         return AssistantMessage(
           id: 'msg_${DateTime.now().microsecondsSinceEpoch}',
           isUser: false,
-          text: reply.isNotEmpty ? reply : 'جهّزتلك خطة التعديل، راجعها واضغط تنفيذ.',
+          text: reply,
           timestamp: DateTime.now(),
-          proposedActions: mappedActions,
         );
       }
       return null;

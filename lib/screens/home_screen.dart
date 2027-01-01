@@ -935,13 +935,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         body: DraggableFabOverlay(
-          showButton: provider.isManager || provider.isAccountant || provider.canEditAnyData || provider.canManageCaregivers,
+          showButton: provider.isManager ||
+              (provider.isAccountant && provider.financialSettings.assistantEnabledForZezo) ||
+              (!provider.isManager && !provider.isAccountant && provider.canManageCaregivers && provider.financialSettings.assistantEnabledForShimaa),
           storageKey: 'smart_ai_assistant',
           defaultRelX: 1.0,
           defaultRelY: 0.84,
           backgroundColor: const Color(0xFF0F766E),
           foregroundColor: Colors.white,
-          icon: Icons.auto_awesome_rounded,
+          icon: Icons.bolt_rounded,
           label: isMobile ? 'المساعد الذكي' : 'المساعد الذكي ✨',
           onPressed: () {
             showDialog(
