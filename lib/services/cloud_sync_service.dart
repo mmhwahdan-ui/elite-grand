@@ -98,9 +98,42 @@ class CloudSyncService {
   String? _firebaseIdToken;
   String? _firebaseRefreshToken;
   DateTime? _firebaseTokenExpiry;
+  DateTime? _signUpBackoffUntil;
   Future<String?>? _inFlightTokenFuture;
 
+  void _loadPersistedFirebaseAuth() {
+    if (!kIsWeb) return;
+    if (_firebaseIdToken != null || _firebaseRefreshToken != null) return;
+    try {
+      final idTok = web.window.localStorage.getItem('eg_fb_id_tok');
+      final refTok = web.window.localStorage.getItem('eg_fb_ref_tok');
+      final expMsStr = web.window.localStorage.getItem('eg_fb_exp_ms');
+      if (idTok != null && idTok.isNotEmpty) _firebaseIdToken = idTok;
+      if (refTok != null && refTok.isNotEmpty) _firebaseRefreshToken = refTok;
+      final expMs = int.tryParse(expMsStr ?? '');
+      if (expMs != null && expMs > 0) {
+        _firebaseTokenExpiry = DateTime.fromMillisecondsSinceEpoch(expMs);
+      }
+    } catch (_) {}
+  }
+
+  void _persistFirebaseAuth() {
+    if (!kIsWeb) return;
+    try {
+      if (_firebaseIdToken != null && _firebaseIdToken!.isNotEmpty) {
+        web.window.localStorage.setItem('eg_fb_id_tok', _firebaseIdToken!);
+      }
+      if (_firebaseRefreshToken != null && _firebaseRefreshToken!.isNotEmpty) {
+        web.window.localStorage.setItem('eg_fb_ref_tok', _firebaseRefreshToken!);
+      }
+      if (_firebaseTokenExpiry != null) {
+        web.window.localStorage.setItem('eg_fb_exp_ms', _firebaseTokenExpiry!.millisecondsSinceEpoch.toString());
+      }
+    } catch (_) {}
+  }
+
   Future<String?> _getValidFirebaseIdToken({bool forceRefresh = false}) async {
+    _loadPersistedFirebaseAuth();
     final now = DateTime.now();
     if (!forceRefresh &&
         _firebaseIdToken != null &&
@@ -121,8 +154,9 @@ class CloudSyncService {
   }
 
   Future<String?> _fetchOrRefreshFirebaseToken({bool forceRefresh = false}) async {
-    // 1. Try refreshing existing anonymous session first
-    if (!forceRefresh && _firebaseRefreshToken != null && _firebaseRefreshToken!.isNotEmpty) {
+    _loadPersistedFirebaseAuth();
+    // 1. ALWAYS try refreshing existing anonymous session first (never hits accounts:signUp IP limit!)
+    if (_firebaseRefreshToken != null && _firebaseRefreshToken!.isNotEmpty) {
       try {
         final res = await http.post(
           Uri.parse('https://securetoken.googleapis.com/v1/token?key=$firebaseWebApiKey'),
@@ -138,13 +172,19 @@ class CloudSyncService {
             _firebaseIdToken = idTok;
             if (refTok != null && refTok.isNotEmpty) _firebaseRefreshToken = refTok;
             _firebaseTokenExpiry = DateTime.now().add(Duration(seconds: (expSec - 300).clamp(60, 3300)));
+            _persistFirebaseAuth();
             return _firebaseIdToken;
           }
         }
       } catch (_) {}
     }
 
-    // 2. Sign up for a fresh Firebase Anonymous Auth token
+    // Respect brief backoff if Firebase returned TOO_MANY_ATTEMPTS_TRY_LATER
+    if (_signUpBackoffUntil != null && DateTime.now().isBefore(_signUpBackoffUntil!)) {
+      return _firebaseIdToken;
+    }
+
+    // 2. Sign up once for a fresh Firebase Anonymous Auth token and persist to localStorage
     try {
       final res = await http.post(
         Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$firebaseWebApiKey'),
@@ -160,11 +200,15 @@ class CloudSyncService {
           _firebaseIdToken = idTok;
           _firebaseRefreshToken = refTok;
           _firebaseTokenExpiry = DateTime.now().add(Duration(seconds: (expSec - 300).clamp(60, 3300)));
+          _signUpBackoffUntil = null;
+          _persistFirebaseAuth();
           return _firebaseIdToken;
         }
+      } else if (res.body.contains('TOO_MANY_ATTEMPTS')) {
+        _signUpBackoffUntil = DateTime.now().add(const Duration(minutes: 2));
       }
     } catch (_) {}
-    return null;
+    return _firebaseIdToken;
   }
 
   Future<Uri> _authedUri(String rawUrl, {bool forceRefresh = false}) async {
