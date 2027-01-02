@@ -1,6 +1,8 @@
 import 'location_service.dart';
 
-Future<GeoLocationResult?> getPlatformLocation() async {
+Future<GeoLocationResult?> getPlatformLocation({
+  double maxAccuracyMeters = GeoLocationResult.maxAllowedPreciseAccuracyMeters,
+}) async {
   return null;
 }
 

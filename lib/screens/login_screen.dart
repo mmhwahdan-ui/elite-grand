@@ -78,9 +78,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) {
       if (success) {
         if (provider.isNurse) {
-          // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة (مع بقاء شاشة الدخول ظاهرة حتى إتمام الفحص)
-          final loc = await LocationService.getCurrentLocation();
-          final hasValidGps = loc != null && loc.isPreciseEnough;
+          // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة (يسمح حتى 300م داخل المباني المغلقة ويرفض الموقع التقريبي تماماً)
+          final loc = await LocationService.getCurrentLocation(
+            maxAccuracyMeters: GeoLocationResult.maxAllowedLoginAccuracyMeters,
+          );
+          final hasValidGps = loc != null && loc.isAcceptableForLogin;
 
           if (hasValidGps) {
             final cg = provider.currentNurseCaregiver;

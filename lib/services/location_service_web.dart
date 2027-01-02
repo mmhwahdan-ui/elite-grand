@@ -9,7 +9,9 @@ import 'location_service.dart';
 ///   • لو وصلت قراءة <= 60 متر يكتفي بها فوراً خلال أقل من ثانية.
 ///   • لو وصلت قراءة بين 60 و 150 متر ينتظر 3.5 ثانية إضافية لتحسين الدقة ثم يعتمد أدق قراءة.
 ///   • لو الموبايل بيبعت «موقع تقريبي» (> 150 متر مثل 2000 متر) يرفضه تماماً ويرجع رسالة واضحة للمستخدم لتفعيل Precise Location!
-Future<GeoLocationResult?> getPlatformLocation() async {
+Future<GeoLocationResult?> getPlatformLocation({
+  double maxAccuracyMeters = GeoLocationResult.maxAllowedPreciseAccuracyMeters,
+}) async {
   final completer = Completer<GeoLocationResult?>();
   int? watchId;
   Timer? hardTimer;
@@ -18,6 +20,12 @@ Future<GeoLocationResult?> getPlatformLocation() async {
   GeoLocationResult? bestPrecise;
   double? bestCoarseAcc;
   String? lastError;
+
+  final ua = web.window.navigator.userAgent.toLowerCase();
+  final bool isInAppBrowser = ua.contains('whatsapp') || ua.contains('fban') || ua.contains('fbav') || ua.contains('instagram') || ua.contains('wv');
+  final String inAppHint = isInAppBrowser
+      ? '\n⚠️ تنبيه مهم: يبدو أنك فتحت الرابط من داخل متصفح واتساب/فيسبوك — اضغط النقاط الثلاث (⋮) بالأعلى واختر «فتح في Chrome / Safari» ليعمل الـ GPS فوراً!'
+      : '';
 
   void finish(GeoLocationResult res) {
     hardTimer?.cancel();
@@ -34,7 +42,7 @@ Future<GeoLocationResult?> getPlatformLocation() async {
   }
 
   void finalizeBestOrReject() {
-    if (bestPrecise != null && bestPrecise!.isPreciseEnough) {
+    if (bestPrecise != null && bestPrecise!.hasValidCoordinates && (bestPrecise!.accuracy ?? 999999) <= maxAccuracyMeters) {
       finish(bestPrecise!);
       return;
     }
@@ -44,13 +52,13 @@ Future<GeoLocationResult?> getPlatformLocation() async {
         '🛑 هاتفك يرسل «موقع تقريبي» فقط (±$accStr متر) وهو مرفوض تماماً!\n'
         'لتشغيل البرنامج يجب تفعيل «الموقع الدقيق / Precise Location»:\n'
         '• أندرويد: إعدادات الموبايل ← التطبيقات ← Chrome ← الأذونات ← الموقع ← فعّل «استخدام الموقع الدقيق (Use precise location)».\n'
-        '• آيفون: الإعدادات ← الخصوصية ← خدمات الموقع ← Safari ← فعّل «الموقع الدقيق (Precise Location)».',
+        '• آيفون: الإعدادات ← الخصوصية ← خدمات الموقع ← Safari ← فعّل «الموقع الدقيق (Precise Location)».$inAppHint',
         accuracy: bestCoarseAcc,
       ));
       return;
     }
     finish(GeoLocationResult.error(
-      lastError ?? 'تعذر التقاط إشارة GPS دقيقة، يرجى تفعيل الـ GPS والموقع الدقيق في هاتفك والمحاولة مرة أخرى.',
+      '${lastError ?? 'تعذر التقاط إشارة GPS دقيقة، يرجى تفعيل الـ GPS والموقع الدقيق في هاتفك والمحاولة مرة أخرى.'}$inAppHint',
     ));
   }
 
@@ -67,7 +75,7 @@ Future<GeoLocationResult?> getPlatformLocation() async {
           return;
         }
 
-        if (acc > 0 && acc <= GeoLocationResult.maxAllowedPreciseAccuracyMeters) {
+        if (acc > 0 && acc <= maxAccuracyMeters) {
           final candidate = GeoLocationResult(
             latitude: lat,
             longitude: lng,

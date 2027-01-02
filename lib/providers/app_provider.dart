@@ -2186,8 +2186,10 @@ class AppProvider extends ChangeNotifier {
     String? revokeMsg;
     if (cg != null && cg.isBlocked) {
       revokeMsg = '⛔ تم إيقاف هذا الحساب من قِبل الإدارة${(cg.blockReason ?? '').isNotEmpty ? " (${cg.blockReason})" : ""}. يرجى التواصل مع الإدارة.';
-    } else if (latestUser == null && (cg == null || !cg.hasLoginAccount)) {
+    } else if (cg != null && cg.loginPassword == '__DISABLED__') {
       revokeMsg = '🔒 تم تعطيل حساب الدخول الخاص بك من قِبل الإدارة — يرجى التواصل مع الإدارة.';
+    } else if (cg == null && latestUser == null) {
+      revokeMsg = '🔒 لم يعد هذا الحساب مسجلاً بالنظام — يرجى التواصل مع الإدارة.';
     } else {
       final authoritativePass = (cg != null && cg.loginPassword != null && cg.loginPassword!.trim().isNotEmpty)
           ? _toWesternDigits(cg.loginPassword!).trim()
@@ -2302,9 +2304,9 @@ class AppProvider extends ChangeNotifier {
       return false;
     }
 
-    // 6. Check password; ALWAYS pull fresh cloud data once if mismatch (or for nurses, verify against latest cloud password!)
+    // 6. Check password; pull fresh cloud data ONLY if mismatch (keeps login instant on 4G, while background sync enforces password changes within seconds!)
     bool isPasswordCorrect = _verifyUserPassword(foundUser, cleanPass);
-    if (!pulledCloud && (!isPasswordCorrect || foundUser.roleType == 'nurse')) {
+    if (!pulledCloud && !isPasswordCorrect) {
       try {
         await syncWithCloud(silent: true, force: true);
         final refreshed = await _resolveLoginUser(
@@ -2325,12 +2327,17 @@ class AppProvider extends ChangeNotifier {
       return false;
     }
 
-    // Check if caregiver is blocked by management
+    // Check if caregiver is blocked or explicitly disabled by management
     final authenticatedUser = foundUser!;
     if (authenticatedUser.roleType == 'nurse') {
       final cgMatch = _caregivers.where((c) => c.id == authenticatedUser.caregiverId || isNurseNameMatch(c.name, authenticatedUser.displayName)).toList();
       if (cgMatch.isNotEmpty && cgMatch.first.isBlocked) {
         loginError = 'عذراً، هذا الحساب موقوف حالياً من قِبل الإدارة${cgMatch.first.blockReason != null && cgMatch.first.blockReason!.isNotEmpty ? ' (${cgMatch.first.blockReason})' : ''}. يرجى التواصل مع الإدارة.';
+        notifyListeners();
+        return false;
+      }
+      if (cgMatch.isNotEmpty && cgMatch.first.loginPassword == '__DISABLED__') {
+        loginError = 'عذراً، تم تعطيل حساب الدخول الخاص بك من قِبل الإدارة. يرجى التواصل مع الإدارة.';
         notifyListeners();
         return false;
       }
@@ -10419,7 +10426,7 @@ class AppProvider extends ChangeNotifier {
     return result;
   }
 
-  /// تعطيل أو حذف حساب الممرض
+  /// تعطيل أو حذف حساب الممرض (يطرد الممرض تلقائياً من موبايله فوراً)
   Future<void> deleteNurseAccount(String caregiverId) async {
     _users.removeWhere((u) => u.caregiverId == caregiverId);
     final cgIdx = _caregivers.indexWhere((c) => c.id == caregiverId);
@@ -10427,7 +10434,7 @@ class AppProvider extends ChangeNotifier {
       _caregivers[cgIdx] = _caregivers[cgIdx].copyWith(
         hasLoginAccount: false,
         loginUsername: null,
-        loginPassword: null,
+        loginPassword: '__DISABLED__',
       );
     }
     await storageService.saveUsers(_users);

@@ -124,8 +124,10 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       return;
     }
 
-    final loc = await LocationService.getCurrentLocation();
-    final hasValidGps = loc != null && loc.isPreciseEnough;
+    final loc = await LocationService.getCurrentLocation(
+      maxAccuracyMeters: GeoLocationResult.maxAllowedLoginAccuracyMeters,
+    );
+    final hasValidGps = loc != null && loc.isAcceptableForLogin;
 
     if (mounted) {
       if (hasValidGps) {
@@ -186,8 +188,10 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       final isFirstEntrance = !_hasRecordedLoginPresence;
       _hasRecordedLoginPresence = true;
 
-      final loc = await LocationService.getCurrentLocation();
-      final hasValidLoc = loc != null && loc.isPreciseEnough;
+      final loc = await LocationService.getCurrentLocation(
+        maxAccuracyMeters: GeoLocationResult.maxAllowedLoginAccuracyMeters,
+      );
+      final hasValidLoc = loc != null && loc.isAcceptableForLogin;
       if (!hasValidLoc && mounted && loc != null && loc.isApproximateLocation) {
         setState(() {
           _hasGpsAccess = false;

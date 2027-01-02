@@ -3,9 +3,11 @@ import 'location_service_stub.dart'
     if (dart.library.js_interop) 'location_service_web.dart' as platform;
 
 class GeoLocationResult {
-  /// الحد الأقصى المسموح به لدقة الموقع الجغرافي (150 متر).
-  /// أي قراءة أكبر من ذلك (مثل 2000 متر الخاصة بالموقع التقريبي في أندرويد/آيفون) مرفوضة تماماً!
+  /// الحد الأقصى المسموح به لدقة الموقع الجغرافي عند إثبات الحضور (150 متر).
   static const double maxAllowedPreciseAccuracyMeters = 150.0;
+
+  /// الحد الأقصى المسموح به لدخول التطبيق داخل المباني المغلقة (300 متر) — مع استمرار رفض الموقع التقريبي (> 300م مثل 2000م) تماماً!
+  static const double maxAllowedLoginAccuracyMeters = 300.0;
 
   final double latitude;
   final double longitude;
@@ -41,16 +43,23 @@ class GeoLocationResult {
       latitude.abs() > 0.001 &&
       longitude.abs() > 0.001;
 
-  /// هل الموقع دقيق فعلاً (GPS حقيقي <= 150 متر) ومقبول لتشغيل النظام وإثبات الحضور؟
+  /// هل الموقع دقيق فعلاً (GPS حقيقي <= 150 متر) ومقبول لإثبات الحضور عند العميل؟
   bool get isPreciseEnough =>
       hasValidCoordinates &&
       accuracy != null &&
       accuracy! > 0 &&
       accuracy! <= maxAllowedPreciseAccuracyMeters;
 
-  /// هل الهاتف يرسل "موقع تقريبي / Approximate" مرفوض (> 150 متر)؟
+  /// هل الموقع مقبول لفتح التطبيق والدخول (داخل المباني حتى 300 متر، مع رفض الموقع التقريبي > 300 متر)؟
+  bool get isAcceptableForLogin =>
+      hasValidCoordinates &&
+      accuracy != null &&
+      accuracy! > 0 &&
+      accuracy! <= maxAllowedLoginAccuracyMeters;
+
+  /// هل الهاتف يرسل "موقع تقريبي / Approximate" مرفوض (> 300 متر)؟
   bool get isApproximateLocation =>
-      accuracy != null && accuracy! > maxAllowedPreciseAccuracyMeters;
+      accuracy != null && accuracy! > maxAllowedLoginAccuracyMeters;
 
   /// هل دقة التحديد ممتازة (GPS أقمار صناعية <= 35 متر)
   bool get isHighPrecision => hasValidCoordinates && (accuracy != null && accuracy! <= 35.0);
@@ -100,9 +109,11 @@ class GeoLocationResult {
 }
 
 class LocationService {
-  /// جلب الموقع الجغرافي الدقيق فقط (GPS أقمار صناعية <= 150 متر) — يرفض الموقع التقريبي تماماً
-  static Future<GeoLocationResult?> getCurrentLocation() async {
-    return await platform.getPlatformLocation();
+  /// جلب الموقع الجغرافي الدقيق (افتراضياً <= 150م للحضور، أو 300م لدخول المباني المغلقة) — يرفض الموقع التقريبي تماماً
+  static Future<GeoLocationResult?> getCurrentLocation({
+    double maxAccuracyMeters = GeoLocationResult.maxAllowedPreciseAccuracyMeters,
+  }) async {
+    return await platform.getPlatformLocation(maxAccuracyMeters: maxAccuracyMeters);
   }
 
   /// فتح إحداثيات الموقع على خرائط Google Maps
