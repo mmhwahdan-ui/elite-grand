@@ -11,6 +11,7 @@ class FinancialSettingsModel {
   final bool singleInstallmentPerPartner; // خصم قسط واحد موحّد شهرياً لكل شريك حتى لو لديه أكثر من قرض
   final bool assistantEnabledForZezo; // إظهار المساعد الذكي لحساب أ/ زيزو (بتحكم أ/ وهدان)
   final bool assistantEnabledForShimaa; // إظهار المساعد الذكي لحساب أ/ شيماء (بتحكم أ/ وهدان)
+  final bool autoSendFinancialToWhatsAppAccountsGroup; // إرسال الحركات المالية تلقائياً لجروب «حسابات Elite»
   final String updatedAt;
   final String updatedBy;
 
@@ -25,6 +26,7 @@ class FinancialSettingsModel {
     this.singleInstallmentPerPartner = true,
     this.assistantEnabledForZezo = true,
     this.assistantEnabledForShimaa = true,
+    this.autoSendFinancialToWhatsAppAccountsGroup = true,
     this.updatedAt = '',
     this.updatedBy = '',
   });
@@ -42,6 +44,7 @@ class FinancialSettingsModel {
     bool? singleInstallmentPerPartner,
     bool? assistantEnabledForZezo,
     bool? assistantEnabledForShimaa,
+    bool? autoSendFinancialToWhatsAppAccountsGroup,
     String? updatedAt,
     String? updatedBy,
   }) {
@@ -56,6 +59,8 @@ class FinancialSettingsModel {
       singleInstallmentPerPartner: singleInstallmentPerPartner ?? this.singleInstallmentPerPartner,
       assistantEnabledForZezo: assistantEnabledForZezo ?? this.assistantEnabledForZezo,
       assistantEnabledForShimaa: assistantEnabledForShimaa ?? this.assistantEnabledForShimaa,
+      autoSendFinancialToWhatsAppAccountsGroup:
+          autoSendFinancialToWhatsAppAccountsGroup ?? this.autoSendFinancialToWhatsAppAccountsGroup,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedBy: updatedBy ?? this.updatedBy,
     );
@@ -73,6 +78,7 @@ class FinancialSettingsModel {
       'singleInstallmentPerPartner': singleInstallmentPerPartner,
       'assistantEnabledForZezo': assistantEnabledForZezo,
       'assistantEnabledForShimaa': assistantEnabledForShimaa,
+      'autoSendFinancialToWhatsAppAccountsGroup': autoSendFinancialToWhatsAppAccountsGroup,
       'updatedAt': updatedAt,
       'updatedBy': updatedBy,
     };
@@ -91,6 +97,7 @@ class FinancialSettingsModel {
       singleInstallmentPerPartner: map['singleInstallmentPerPartner'] != false,
       assistantEnabledForZezo: map['assistantEnabledForZezo'] != false,
       assistantEnabledForShimaa: map['assistantEnabledForShimaa'] != false,
+      autoSendFinancialToWhatsAppAccountsGroup: map['autoSendFinancialToWhatsAppAccountsGroup'] != false,
       updatedAt: map['updatedAt']?.toString() ?? '',
       updatedBy: map['updatedBy']?.toString() ?? '',
     );

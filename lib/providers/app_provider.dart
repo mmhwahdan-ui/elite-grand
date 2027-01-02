@@ -4954,6 +4954,7 @@ class AppProvider extends ChangeNotifier {
     String notes = '',
   }) async {
     final client = _clients.firstWhere((c) => c.id == clientId);
+    final double balanceBefore = getClientBalance(client);
     final newPayment = PaymentModel(
       id: 'pay_${_uuid.v4().substring(0, 8)}',
       clientId: clientId,
@@ -4981,6 +4982,18 @@ class AppProvider extends ChangeNotifier {
       },
     );
     await _persistAndSync();
+
+    // إرسال تلقائي فوري إلى جروب واتساب «حسابات Elite» بالحركة المالية
+    final double balanceAfter = getClientBalance(client);
+    unawaited(_sendClientFinancialAutoReportToAccountsGroup(
+      client: client,
+      balanceBefore: balanceBefore,
+      operationTitle: 'استلام دفعة مالية (${_getChannelArabic(paymentChannel)})',
+      operationAmount: amount,
+      balanceAfter: balanceAfter,
+      eventDate: paymentDate,
+      notes: notes.trim(),
+    ));
   }
 
   Future<void> updatePayment({
@@ -5869,6 +5882,208 @@ class AppProvider extends ChangeNotifier {
       return (success: true, message: '✅ تم إرسال ملخص اليوم بنجاح إلى جروب واتساب «${target.name}»!');
     }
     return (success: false, message: 'تعذر إرسال ملخص اليوم — تأكد أن جسر واتساب متصل.');
+  }
+
+  // =========================================================================
+  // الإرسال المالي التلقائي إلى جروب واتساب «حسابات Elite» (الحركات المالية فقط!)
+  // =========================================================================
+  static String _arDayNameOnly(DateTime d) {
+    const days = ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    return days[(d.weekday - 1).clamp(0, 6)];
+  }
+
+  static String _ymdOnly(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}/$m/$day';
+  }
+
+  static String _fmtWaMoney(double v) {
+    final f = NumberFormat('#,##0', 'en_US');
+    return '${f.format(v.round())} ج.م';
+  }
+
+  static String _fmtSignedBalance(double bal, {bool isClient = true}) {
+    if (bal.abs() < 0.5) return '0 ج.م (خالص ✓)';
+    if (isClient) {
+      return bal > 0
+          ? '${_fmtWaMoney(bal)} (رصيد دائن مقدم)'
+          : '${_fmtWaMoney(bal.abs())} (مديونية على العميل)';
+    }
+    return bal > 0
+        ? '${_fmtWaMoney(bal)} (متبقي للممرض طرف الشركة)'
+        : '${_fmtWaMoney(bal.abs())} (سلفة زائدة على الممرض)';
+  }
+
+  Future<void> _dispatchToAccountsWhatsAppGroup(String text) async {
+    try {
+      if (!_financialSettings.autoSendFinancialToWhatsAppAccountsGroup) return;
+      if (_whatsappBridge.groupRooms.isEmpty) {
+        await refreshWhatsAppBridgeState();
+      }
+      final rooms = _whatsappBridge.groupRooms;
+      if (rooms.isEmpty) return;
+
+      final target = rooms
+          .where((r) => _normalizeArabic(r.name).contains('حسابات'))
+          .firstOrNull;
+      if (target == null) return;
+
+      await cloudSyncService.sendWhatsAppBridgeCommand({
+        'id': 'cmd_${_uuid.v4().substring(0, 8)}',
+        'action': 'send_group_message',
+        'groupJid': target.groupJid,
+        'roomId': target.id,
+        'roomName': target.name,
+        'text': text,
+        'senderUsername': _currentUser?.username ?? 'wahdan',
+        'senderDisplayName': _currentUser?.displayName ?? 'الإدارة',
+        'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _sendClientFinancialAutoReportToAccountsGroup({
+    required ClientModel client,
+    required double balanceBefore,
+    required String operationTitle,
+    required double operationAmount,
+    required double balanceAfter,
+    required DateTime eventDate,
+    String notes = '',
+  }) async {
+    final allDays = getEffectiveClientServiceDays(client).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final currentNurseRaw = (client.nurseAssigned ?? '').trim();
+    final canonicalNurse = currentNurseRaw.isNotEmpty
+        ? getCanonicalNurseName(currentNurseRaw)
+        : (allDays.isNotEmpty ? getCanonicalNurseName(allDays.last.nurseName) : 'غير محدد');
+
+    final nurseDays = canonicalNurse != 'غير محدد'
+        ? allDays.where((d) => isNurseNameMatch(d.nurseName, canonicalNurse)).toList()
+        : allDays;
+    final rangeDays = nurseDays.isNotEmpty ? nurseDays : allDays;
+
+    String periodLine = 'لم تُسجّل أيام خدمة بعد';
+    if (rangeDays.isNotEmpty) {
+      final first = rangeDays.first;
+      final last = rangeDays.last;
+      final fromTime = (first.startTime ?? '').trim().isNotEmpty ? first.startTime!.trim() : '—';
+      final toTime = (last.endTime ?? '').trim().isNotEmpty
+          ? last.endTime!.trim()
+          : ((last.startTime ?? '').trim().isNotEmpty ? last.startTime!.trim() : '—');
+      periodLine = 'من يوم ${_arDayNameOnly(first.date)} الساعة $fromTime تاريخ ${_ymdOnly(first.date)}\n'
+          'إلى يوم ${_arDayNameOnly(last.date)} الساعة $toTime تاريخ ${_ymdOnly(last.date)}';
+    }
+
+    final double nurseBal = canonicalNurse != 'غير محدد'
+        ? getNurseElapsedRemainingBalance(canonicalNurse)
+        : 0.0;
+
+    final buf = StringBuffer();
+    buf.writeln('📋 *حركة مالية — عميل (حسابات Elite)*');
+    buf.writeln('• اليوم: ${_arDayNameOnly(eventDate)}');
+    buf.writeln('• التاريخ: ${_ymdOnly(eventDate)}');
+    buf.writeln('• العميل: *${client.name}*');
+    buf.writeln('• الرصيد قبل العملية: ${_fmtSignedBalance(balanceBefore, isClient: true)}');
+    buf.writeln('• عدد أيام الخدمة المقدمة: ${allDays.length} يوم');
+    buf.writeln('• اسم مقدم الخدمة: $canonicalNurse');
+    buf.writeln('• عدد الأيام (لمقدم الخدمة): ${nurseDays.length} يوم');
+    buf.writeln(periodLine);
+    buf.writeln('• $operationTitle:');
+    buf.writeln('  مبلغ: *${_fmtWaMoney(operationAmount)}*');
+    buf.writeln('• الرصيد بعد العملية:');
+    buf.writeln('  مبلغ: *${_fmtSignedBalance(balanceAfter, isClient: true)}*');
+    if (canonicalNurse != 'غير محدد') {
+      buf.writeln('• رصيد مقدم الخدمة ($canonicalNurse) الآن: ${_fmtSignedBalance(nurseBal, isClient: false)}');
+    }
+    if (notes.isNotEmpty) {
+      buf.writeln('• ملاحظة: $notes');
+    }
+    buf.writeln('— مسجّل بواسطة: ${_currentUser?.displayName ?? 'الإدارة'}');
+
+    await _dispatchToAccountsWhatsAppGroup(buf.toString().trim());
+  }
+
+  Future<void> _sendNurseFinancialAutoReportToAccountsGroup({
+    required String nurseName,
+    required String txType, // 'advance' | 'payout' | 'adjustment'
+    required double amount,
+    required DateTime eventDate,
+    String? clientId,
+    String? clientName,
+    String paymentChannel = 'bank',
+    String notes = '',
+  }) async {
+    final canonicalNurse = getCanonicalNurseName(nurseName);
+    ClientModel? resolvedClient;
+    if (clientId != null && clientId.isNotEmpty) {
+      resolvedClient = _clients.where((c) => c.id == clientId).firstOrNull;
+    }
+    if (resolvedClient == null && clientName != null && clientName.isNotEmpty) {
+      resolvedClient = _clients.where((c) => _normalizeArabic(c.name) == _normalizeArabic(clientName)).firstOrNull;
+    }
+    if (resolvedClient == null) {
+      final activeCaseName = getCaregiverCurrentCase(canonicalNurse);
+      if (activeCaseName != null) {
+        resolvedClient = _clients.where((c) => _normalizeArabic(c.name) == _normalizeArabic(activeCaseName)).firstOrNull;
+      }
+    }
+
+    final allNurseShifts = getNurseElapsedShifts(canonicalNurse).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final clientShifts = resolvedClient != null
+        ? allNurseShifts.where((s) => s.clientId == resolvedClient!.id).toList()
+        : allNurseShifts;
+    final usedShifts = clientShifts.isNotEmpty ? clientShifts : allNurseShifts;
+
+    final double dailyRate = usedShifts.isNotEmpty
+        ? usedShifts.last.nursePrice
+        : (resolvedClient?.nurseDailyPrice ?? findCaregiverByName(canonicalNurse)?.dailyPrice ?? 0.0);
+
+    String periodLine = 'لم تُسجّل ورديات مكتملة بعد';
+    if (usedShifts.isNotEmpty) {
+      final first = usedShifts.first;
+      final last = usedShifts.last;
+      final fromTime = (first.startTime ?? '').trim().isNotEmpty ? first.startTime!.trim() : '—';
+      final toTime = (last.endTime ?? '').trim().isNotEmpty
+          ? last.endTime!.trim()
+          : ((last.startTime ?? '').trim().isNotEmpty ? last.startTime!.trim() : '—');
+      periodLine = 'من يوم ${_arDayNameOnly(first.date)} الساعة $fromTime تاريخ ${_ymdOnly(first.date)}\n'
+          'إلى يوم ${_arDayNameOnly(last.date)} الساعة $toTime تاريخ ${_ymdOnly(last.date)}';
+    }
+
+    final double remaining = getNurseElapsedRemainingBalance(canonicalNurse);
+    final String remainingLine = remaining.abs() < 0.5
+        ? '✅ تصفية حساب الأسبوع (الباقي 0 ج.م)'
+        : 'باقي مبلغ: *${_fmtSignedBalance(remaining, isClient: false)}*';
+
+    final String txLabel = txType == 'advance'
+        ? 'سلفة (${_getChannelArabic(paymentChannel)})'
+        : (txType == 'adjustment' ? 'تسوية / ضبط حساب يدوي' : 'مستحقات الأسبوع (${_getChannelArabic(paymentChannel)})');
+
+    final buf = StringBuffer();
+    buf.writeln('🩺 *حركة مالية — مقدم خدمة (حسابات Elite)*');
+    buf.writeln('• اليوم: ${_arDayNameOnly(eventDate)}');
+    buf.writeln('• التاريخ: ${_ymdOnly(eventDate)}');
+    buf.writeln('• مقدم الخدمة: *$canonicalNurse*');
+    buf.writeln('• $txLabel:');
+    buf.writeln('  مبلغ: *${_fmtWaMoney(amount)}*');
+    buf.writeln('• سعر اليومية: ${_fmtWaMoney(dailyRate)}');
+    buf.writeln('• عدد الأيام: ${usedShifts.length} يوم');
+    buf.writeln(periodLine);
+    buf.writeln('• $remainingLine');
+    final displayClientName = resolvedClient?.name ?? clientName ?? 'غير محدد';
+    buf.writeln('• اسم العميل: *$displayClientName*');
+    if (resolvedClient != null) {
+      buf.writeln('• رصيد العميل ($displayClientName) الآن: ${_fmtSignedBalance(getClientBalance(resolvedClient), isClient: true)}');
+    }
+    if (notes.isNotEmpty) {
+      buf.writeln('• ملاحظة: $notes');
+    }
+    buf.writeln('— مسجّل بواسطة: ${_currentUser?.displayName ?? 'الإدارة'}');
+
+    await _dispatchToAccountsWhatsAppGroup(buf.toString().trim());
   }
 
   Future<void> logSystemAction({
@@ -6952,6 +7167,7 @@ class AppProvider extends ChangeNotifier {
     final index = _clients.indexWhere((c) => c.id == clientId);
     if (index == -1) return;
     final current = _clients[index];
+    final double balanceBefore = getClientBalance(current);
     final oldBalance = current.openingBalance;
     final updated = current.copyWith(
       openingBalance: newOpeningBalance,
@@ -6978,6 +7194,17 @@ class AppProvider extends ChangeNotifier {
 
     await _persistAndSync();
     notifyListeners();
+
+    final double balanceAfter = getClientBalance(updated);
+    unawaited(_sendClientFinancialAutoReportToAccountsGroup(
+      client: updated,
+      balanceBefore: balanceBefore,
+      operationTitle: 'ضبط وتسوية رصيد العميل يدوياً',
+      operationAmount: (balanceAfter - balanceBefore).abs(),
+      balanceAfter: balanceAfter,
+      eventDate: DateTime.now(),
+      notes: reason,
+    ));
   }
 
   /// ضبط وتسوية رصيد مقدم الخدمة / الممرض يدوياً (تعديل الرصيد الافتتاحي أو مستحقات خدمة قديمة)
@@ -7037,6 +7264,14 @@ class AppProvider extends ChangeNotifier {
 
     await _persistAndSync();
     notifyListeners();
+
+    unawaited(_sendNurseFinancialAutoReportToAccountsGroup(
+      nurseName: cleanNurse,
+      txType: 'adjustment',
+      amount: (newOpeningBalance - oldBalance).abs(),
+      eventDate: DateTime.now(),
+      notes: reason,
+    ));
   }
 
   /// تبديل مقدم الخدمة لحالة في وسط الأسبوع بسلاسة مع تسوية المنقضي وتحويل المتبقي
@@ -7541,6 +7776,18 @@ class AppProvider extends ChangeNotifier {
       },
     );
     await _persistAndSync();
+
+    // إرسال تلقائي فوري إلى جروب واتساب «حسابات Elite» بحركة مقدم الخدمة المالية
+    unawaited(_sendNurseFinancialAutoReportToAccountsGroup(
+      nurseName: canonicalNurse,
+      txType: type,
+      amount: amount,
+      eventDate: date,
+      clientId: resolvedClientId,
+      clientName: resolvedClientName,
+      paymentChannel: paymentChannel,
+      notes: notes.trim(),
+    ));
   }
 
   /// صرف حساب تمريض بنفس بساطة شيت الإكسيل:

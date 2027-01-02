@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/user_model.dart';
@@ -56,9 +57,11 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showDesktopSidebarInWindowsMode = false;
   bool _hasFullScreenWindow = false;
   final DesktopWindowsController _windowsController = DesktopWindowsController();
+  Timer? _onlineBadgeTimer;
 
   @override
   void dispose() {
+    _onlineBadgeTimer?.cancel();
     _windowsController.dispose();
     super.dispose();
   }
@@ -66,6 +69,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // تحديث عداد «أونلاين» كل 30 ثانية ليبقى الشريط العلوي مطابقاً 100% لنافذة المتواجدين الآن
+    _onlineBadgeTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         PwaInstallService.promptNotificationsOnFirstStandaloneOpen(context);

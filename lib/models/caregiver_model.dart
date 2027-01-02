@@ -117,10 +117,19 @@ class CaregiverModel {
       lastLongitude!.abs() > 0.001;
   String? get locationMapsUrl => hasLocation ? 'https://www.google.com/maps?q=$lastLatitude,$lastLongitude' : null;
 
-  /// هل مقدم الخدمة متواجد أونلاين على النظام حالياً (خلال آخر 15 دقيقة)
+  /// هل مقدم الخدمة متواجد أونلاين على النظام حالياً (خلال آخر 15 دقيقة من آخر ظهور أو دخول أو موقع)
   bool get isOnline {
-    if (lastSeenOnline == null) return false;
-    return DateTime.now().difference(lastSeenOnline!).inMinutes < 15;
+    DateTime? latest = lastSeenOnline;
+    if (lastLoginAt != null && (latest == null || lastLoginAt!.isAfter(latest))) {
+      latest = lastLoginAt;
+    }
+    if (lastLocationUpdate != null &&
+        lastLocationSource != 'simulation_test' &&
+        (latest == null || lastLocationUpdate!.isAfter(latest))) {
+      latest = lastLocationUpdate;
+    }
+    if (latest == null) return false;
+    return DateTime.now().difference(latest).inMinutes < 15;
   }
 
   /// هل يتوفر موقع موثق لتسجيل الدخول

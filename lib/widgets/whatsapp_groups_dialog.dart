@@ -554,28 +554,34 @@ class _WhatsAppGroupsDialogState extends State<WhatsAppGroupsDialog> {
 
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.amber.shade300),
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF6EE7B7), width: 1.3),
                         ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.tips_and_updates_rounded, color: Colors.amber.shade900, size: 19),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'الخطوة القادمة: بعد ما تضيف جروباتكم المشتركة هنا، قولي إيه الرسائل والتقارير التلقائية اللي عايزها تتبعت لكل جروب وهفعّلهالك فوراً.',
-                                style: TextStyle(
-                                  fontFamily: 'Cairo',
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.brown.shade900,
-                                ),
-                              ),
-                            ),
-                          ],
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          activeColor: const Color(0xFF059669),
+                          title: const Text(
+                            '📊 إرسال الحركات المالية تلقائياً لجروب «حسابات Elite»',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                          ),
+                          subtitle: const Text(
+                            'يرسل تلقائياً تقرير العميل أو مقدم الخدمة (اليوم، التاريخ، الفترة، المبلغ، الرصيد بعد العملية) عند تسجيل تحصيل أو سلفة أو صرف مستحقات أو تسوية رصيد فقط.',
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF047857)),
+                          ),
+                          value: provider.financialSettings.autoSendFinancialToWhatsAppAccountsGroup,
+                          onChanged: (provider.isManager || provider.isAccountant)
+                              ? (val) async {
+                                  await provider.updateFinancialSettings(
+                                    provider.financialSettings.copyWith(
+                                      autoSendFinancialToWhatsAppAccountsGroup: val,
+                                    ),
+                                  );
+                                }
+                              : null,
                         ),
                       ),
                     ],
