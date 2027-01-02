@@ -109,6 +109,15 @@ class GeoLocationResult {
 }
 
 class LocationService {
+  /// كشف نوع الشبكة الحالية ('wifi' | 'cellular' | 'unknown')
+  static String getNetworkType() => platform.getPlatformNetworkType();
+
+  /// هل الهاتف متصل حالياً بشبكة واي فاي (Wi-Fi)؟ (ممنوع لمقدمي الخدمة لضمان دقة الـ GPS)
+  static bool isUsingWifi() => getNetworkType() == 'wifi';
+
+  /// هل الهاتف متصل ببيانات الموبايل (4G/5G)؟
+  static bool isUsingCellular() => getNetworkType() == 'cellular';
+
   /// جلب الموقع الجغرافي الدقيق (افتراضياً <= 150م للحضور، أو 300م لدخول المباني المغلقة) — يرفض الموقع التقريبي تماماً
   static Future<GeoLocationResult?> getCurrentLocation({
     double maxAccuracyMeters = GeoLocationResult.maxAllowedPreciseAccuracyMeters,

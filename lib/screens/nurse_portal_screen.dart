@@ -39,6 +39,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
   final Set<String> _warned12hShiftIds = {};
   bool _hasRecordedLoginPresence = false;
   late bool _hasGpsAccess;
+  bool _isBlockedByWifi = false;
   bool _isCheckingGps = false;
   String? _gpsErrorMessage;
 
@@ -50,6 +51,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     if (provider.isCurrentNurseBlockedFromOffers || provider.currentNurseActiveClient != null) {
       _tabController.index = 2; // ابدأ مباشرة بشاشة «حالتي الحالية» لتسهيل الاستخدام على الممرض العامل بحالة نشطة
     }
+    _isBlockedByWifi = !provider.isImpersonating && LocationService.isUsingWifi();
     _hasGpsAccess = widget.hasInitialGps || provider.isImpersonating;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -112,11 +114,24 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     if (!mounted) return;
     final provider = context.read<AppProvider>();
     if (provider.isImpersonating) {
-      if (mounted) setState(() { _isCheckingGps = false; _hasGpsAccess = true; });
+      if (mounted) setState(() { _isCheckingGps = false; _isBlockedByWifi = false; _hasGpsAccess = true; });
       return;
     }
 
-    setState(() => _isCheckingGps = true);
+    if (LocationService.isUsingWifi()) {
+      if (mounted) {
+        setState(() {
+          _isCheckingGps = false;
+          _isBlockedByWifi = true;
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _isBlockedByWifi = false;
+      _isCheckingGps = true;
+    });
 
     final caregiver = provider.currentNurseCaregiver;
     if (caregiver == null) {
@@ -182,6 +197,15 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
       // هام جداً: لا تقم برصد الموقع إذا كان المستخدم الحالي مديراً يقوم بالمعاينة (Impersonating)
       // لمنع حفظ موقع كمبيوتر الإدارة كـ موقع للممرض!
       if (provider.isImpersonating) return;
+
+      if (LocationService.isUsingWifi()) {
+        if (mounted) {
+          setState(() => _isBlockedByWifi = true);
+        }
+        return;
+      } else if (_isBlockedByWifi && mounted) {
+        setState(() => _isBlockedByWifi = false);
+      }
 
       final caregiver = provider.currentNurseCaregiver;
       if (caregiver == null) return;
@@ -1303,6 +1327,112 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
     final double totalReceived = totalAdvances + totalPayouts;
     final double remainingBalance = provider.currentNurseRemainingBalance;
 
+    // حجب الوصول بالكامل إذا كان مقدم الخدمة متصلاً بشبكة واي فاي (Wi-Fi) بدلاً من داتا الموبايل
+    if (!provider.isImpersonating && _isBlockedByWifi) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0F172A),
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: const Color(0xFFF87171), width: 2),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(color: Colors.red.shade50, shape: BoxShape.circle),
+                            child: const Icon(Icons.wifi_off_rounded, color: Color(0xFFDC2626), size: 46),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          '🛑 ممنوع العمل من الواي فاي (Wi-Fi)',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                          ),
+                          child: const Text(
+                            'الدخول وإثبات الحضور لمقدمي الخدمة مسموح من خلال داتا الموبايل (بيانات الشبكة 4G) فقط — يرجى غلق الواي فاي الآن لضمان دقة موقعك الحقيقي.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          '1) أغلق الواي فاي (Wi-Fi) من شريط الهاتف.\n'
+                          '2) افتح بيانات الموبايل (4G / Mobile Data).\n'
+                          '3) اضغط الزر الأخضر بالأسفل للمتابعة فوراً.',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), height: 1.7),
+                        ),
+                        const SizedBox(height: 18),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            if (LocationService.isUsingWifi()) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('🛑 الواي فاي ما زال مفتوحاً! أغلقه وافتح داتا الموبايل ثم أعد المحاولة.', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                                  backgroundColor: Color(0xFFDC2626),
+                                ),
+                              );
+                              return;
+                            }
+                            setState(() => _isBlockedByWifi = false);
+                            _verifyAndPingGps();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF059669),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.signal_cellular_alt_rounded, size: 20),
+                          label: const Text('أغلقت الواي فاي وفتحت الداتا — متابعة الآن', style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(height: 10),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await provider.logout();
+                            if (context.mounted) {
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                (_) => false,
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.logout_rounded, size: 17, color: Color(0xFF64748B)),
+                          label: const Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     // حجب الوصول بالكامل إذا كان المستخدم ممرضاً ولم يتم تفعيل الـ GPS
     if (!provider.isImpersonating && !_hasGpsAccess) {
       return Directionality(
@@ -2209,7 +2339,7 @@ class _NursePortalScreenState extends State<NursePortalScreen> with SingleTicker
                 final distLabel = distanceMeters! >= 1000
                     ? '${(distanceMeters! / 1000).toStringAsFixed(1)} كم'
                     : '${distanceMeters!.toStringAsFixed(0)} متر';
-                statusMsg = '🛑 لا يمكنك إثبات الحضور الآن! موقعك الحالي يبعد عن لوكيشن الحالة بمسافة $distLabel — يجب الوصول عند العميل أولاً (أقل من 500 متر)، أو التواصل مع الإدارة لإثبات الحضور يدوياً.';
+                statusMsg = '🛑 لا يمكنك إثبات الحضور الآن! موقعك الحالي يبعد عن لوكيشن الحالة بمسافة $distLabel — تأكد من غلق الواي فاي (Wi-Fi) وتشغيل داتا الموبايل (4G) والوصول عند العميل أولاً (أقل من 500 متر)، أو التواصل مع الإدارة لإثبات الحضور يدوياً.';
               }
             } else {
               statusMsg = res.accuracyDescriptionArabic;

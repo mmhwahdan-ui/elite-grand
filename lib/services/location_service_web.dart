@@ -1,7 +1,29 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 import 'location_service.dart';
+
+/// كشف نوع اتصال الشبكة على متصفحات أندرويد Chrome (wifi / cellular / unknown)
+/// في آيفون Safari يعيد 'unknown' لأن أبل تحجب Network Information API للخصوصية
+String getPlatformNetworkType() {
+  try {
+    final nav = web.window.navigator as JSObject;
+    final connAny = nav.getProperty('connection'.toJS) ??
+        nav.getProperty('mozConnection'.toJS) ??
+        nav.getProperty('webkitConnection'.toJS);
+    if (connAny == null || connAny.isUndefinedOrNull) return 'unknown';
+    final conn = connAny as JSObject;
+    final typeAny = conn.getProperty('type'.toJS);
+    if (typeAny != null && !typeAny.isUndefinedOrNull && typeAny.isA<JSString>()) {
+      final t = (typeAny as JSString).toDart.toLowerCase().trim();
+      if (t == 'wifi' || t == 'cellular' || t == 'none' || t == 'ethernet') {
+        return t;
+      }
+    }
+  } catch (_) {}
+  return 'unknown';
+}
 
 /// التقاط الموقع الجغرافي الدقيق فقط (GPS حقيقي <= 150 متر).
 /// - ممنوع تماماً استخدام الموقع التقريبي (enableHighAccuracy: false) أو الكاش القديم (maximumAge: 0).

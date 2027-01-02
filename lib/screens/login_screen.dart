@@ -78,7 +78,17 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) {
       if (success) {
         if (provider.isNurse) {
-          // فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة (يسمح حتى 300م داخل المباني المغلقة ويرفض الموقع التقريبي تماماً)
+          // 1. منع دخول مقدم الخدمة من الواي فاي (Wi-Fi) — الدخول من داتا الموبايل (بيانات الشبكة 4G) فقط!
+          if (LocationService.isUsingWifi()) {
+            await provider.logout();
+            if (mounted) {
+              setState(() => _isLoading = false);
+              _showWifiBlockedDialog(context);
+            }
+            return;
+          }
+
+          // 2. فحص الـ GPS قبل السماح لمقدم الخدمة بفتح البوابة (يسمح حتى 300م داخل المباني المغلقة ويرفض الموقع التقريبي تماماً)
           final loc = await LocationService.getCurrentLocation(
             maxAccuracyMeters: GeoLocationResult.maxAllowedLoginAccuracyMeters,
           );
@@ -132,6 +142,76 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     }
+  }
+
+  void _showWifiBlockedDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.red.shade50, shape: BoxShape.circle),
+                child: const Icon(Icons.wifi_off_rounded, color: Color(0xFFDC2626), size: 24),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  '🛑 ممنوع الدخول من الواي فاي (Wi-Fi)',
+                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900, fontSize: 15.5, color: Color(0xFF991B1B)),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: const Text(
+                  'الدخول لمقدمي الخدمة مسموح من خلال «داتا الموبايل / بيانات الشبكة (4G)» فقط، لأن الواي فاي قد يرسل موقعاً جغرافياً خاطئاً.',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'الخطوات المطلوبة الآن:\n'
+                '1) أغلق الواي فاي (Wi-Fi) تماماً من هاتفك.\n'
+                '2) افتح بيانات الهاتف (داتا الشبكة / 4G).\n'
+                '3) اضغط على الزر الأخضر بالأسفل للدخول فوراً.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A), height: 1.6),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.pop(c);
+                _handleLogin();
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+              icon: const Icon(Icons.signal_cellular_alt_rounded, size: 18),
+              label: const Text('أغلقت الواي فاي — دخول بالداتا الآن', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showGpsRequiredDialog(BuildContext context, AppProvider provider, {String? gpsError}) {
@@ -351,6 +431,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                   helperStyle: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppTheme.accentBright, fontWeight: FontWeight.bold),
                                 ),
                                 validator: (v) => v == null || v.trim().isEmpty ? 'يرجى إدخال الكود أو رقم التليفون أو اسم المستخدم' : null,
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBEB),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFF59E0B)),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.signal_cellular_alt_rounded, color: Color(0xFFB45309), size: 18),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '📶 تنبيه لمقدمي الخدمة: يجب غلق الواي فاي (Wi-Fi) والدخول من خلال داتا الموبايل (بيانات الشبكة) فقط.',
+                                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 16),
 
