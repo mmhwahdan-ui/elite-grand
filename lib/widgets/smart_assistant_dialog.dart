@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../services/smart_assistant_service.dart';
 import '../services/voice_dictation_service.dart';
+import '../services/location_service.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/arabic_date_format.dart';
@@ -1106,13 +1107,37 @@ class _SmartAssistantDialogState extends State<SmartAssistantDialog> {
                 ),
               ),
             ],
-            // Action bar for every Assistant response: Send to WhatsApp (Management) + Copy
+            // Action bar for every Assistant response: Open Map (if GPS) + Send to WhatsApp (Management) + Copy
             if (!isUser && msg.id != 'welcome') ...[
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
+                  if (msg.mapUrl != null && msg.mapUrl!.isNotEmpty)
+                    InkWell(
+                      onTap: () => LocationService.openMapUrl(msg.mapUrl!),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFF1D4ED8)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFF1D4ED8)),
+                            const SizedBox(width: 4),
+                            Text(
+                              msg.mapLabel ?? '📍 فتح الموقع على خرائط جوجل',
+                              style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF1E40AF)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   InkWell(
                     onTap: () => _showWhatsAppAdminPicker(msg),
                     borderRadius: BorderRadius.circular(8),

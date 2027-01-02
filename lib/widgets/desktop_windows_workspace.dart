@@ -18,6 +18,7 @@ import '../screens/team_chat_screen.dart';
 import '../screens/users_permissions_screen.dart';
 import '../theme/app_theme.dart';
 import '../services/sound_service.dart';
+import '../services/location_service.dart';
 import 'add_edit_client_dialog.dart';
 import 'caregiver_matrix_ledger_dialog.dart';
 import 'client_matrix_ledger_dialog.dart';
@@ -1769,10 +1770,29 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, idx) {
                       final a = alerts[idx];
+                      final rawCg = provider.findCaregiverByName(a.nurseName);
+                      final effCg = rawCg != null ? provider.getEffectiveCaregiver(rawCg) : null;
+                      final bool hasLiveOrLast = (effCg != null && (effCg.hasLocation || effCg.hasLoginLocation)) ||
+                          (a.nurseLatitude != 0.0 && a.nurseLongitude != 0.0);
+                      final double? targetLat = effCg != null && effCg.hasLocation
+                          ? effCg.lastLatitude
+                          : (effCg != null && effCg.hasLoginLocation
+                              ? effCg.lastLoginLatitude
+                              : (a.nurseLatitude != 0.0 ? a.nurseLatitude : null));
+                      final double? targetLng = effCg != null && effCg.hasLocation
+                          ? effCg.lastLongitude
+                          : (effCg != null && effCg.hasLoginLocation
+                              ? effCg.lastLoginLongitude
+                              : (a.nurseLongitude != 0.0 ? a.nurseLongitude : null));
+                      final bool isOnlineNow = effCg?.isOnline == true;
+                      final DateTime? lastLocAt = effCg?.lastLocationUpdate ?? effCg?.lastLoginAt;
+                      final double? lastAcc = effCg?.lastLocationAccuracy ?? effCg?.lastLoginAccuracy;
+
                       return Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFCA5A5))),
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Expanded(
                               child: Column(
@@ -1780,6 +1800,19 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                                 children: [
                                   Text('${a.nurseName} ← ${a.clientName}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF991B1B))),
                                   Text('المسافة: ${a.distanceMeters.toStringAsFixed(0)} متر • ${ArabicDateFmt.dateTime.format(a.detectedAt)}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7F1D1D))),
+                                  if (lastLocAt != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Text(
+                                        '${isOnlineNow ? "🟢 متصل الآن" : "🕒 آخر موقع GPS"}: ${ArabicDateFmt.dateTime.format(lastLocAt)}${lastAcc != null ? " (±${lastAcc.round()}م)" : ""}',
+                                        style: TextStyle(
+                                          fontFamily: 'Cairo',
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: isOnlineNow ? const Color(0xFF047857) : const Color(0xFF1D4ED8),
+                                        ),
+                                      ),
+                                    ),
                                   if (a.notes.isNotEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 4),
@@ -1789,17 +1822,40 @@ class _DesktopWindowsWorkspaceState extends State<DesktopWindowsWorkspace> {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            ElevatedButton.icon(
-                              onPressed: () => provider.dismissLeakageAlert(a.id),
-                              icon: const Icon(Icons.check_rounded, size: 15),
-                              label: const Text('إغلاق الإنذار', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF047857),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              alignment: WrapAlignment.end,
+                              children: [
+                                if (hasLiveOrLast && targetLat != null && targetLng != null)
+                                  ElevatedButton.icon(
+                                    onPressed: () => LocationService.openCoordinatesOnMap(targetLat, targetLng),
+                                    icon: Icon(isOnlineNow ? Icons.my_location_rounded : Icons.location_on_rounded, size: 15),
+                                    label: Text(
+                                      isOnlineNow ? '📍 موقع مقدم الخدمة الآن' : '📍 آخر موقع لمقدم الخدمة',
+                                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: isOnlineNow ? const Color(0xFF0F766E) : const Color(0xFF1D4ED8),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                  ),
+                                ElevatedButton.icon(
+                                  onPressed: () => provider.dismissLeakageAlert(a.id),
+                                  icon: const Icon(Icons.check_rounded, size: 15),
+                                  label: const Text('إغلاق الإنذار', style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF047857),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

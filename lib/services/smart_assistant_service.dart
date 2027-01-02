@@ -61,6 +61,8 @@ class AssistantMessage {
   final String text;
   final DateTime timestamp;
   final AssistantTableData? table;
+  final String? mapUrl;
+  final String? mapLabel;
   final List<AssistantAction> proposedActions;
   bool isExecuted;
   bool isCancelled;
@@ -72,6 +74,8 @@ class AssistantMessage {
     required this.text,
     required this.timestamp,
     this.table,
+    this.mapUrl,
+    this.mapLabel,
     this.proposedActions = const [],
     this.isExecuted = false,
     this.isCancelled = false,
@@ -643,8 +647,37 @@ class SmartAssistantService {
     );
   }
 
-  /// بناء بطاقة تعريف كاملة لأي كادر من الـ 284 كادر
-  static AssistantMessage _buildCaregiverProfileReply(AppProvider provider, CaregiverModel? cg, String nurseName) {
+  static Future<String?> _reverseGeocodeArabic(double lat, double lng) async {
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=16&accept-language=ar',
+      );
+      final resp = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 3));
+      if (resp.statusCode != 200) return null;
+      final map = jsonDecode(resp.body) as Map<String, dynamic>;
+      final addr = map['address'];
+      if (addr is Map<String, dynamic>) {
+        final parts = <String>[
+          if ((addr['road'] ?? '').toString().trim().isNotEmpty) addr['road'].toString().trim(),
+          if ((addr['suburb'] ?? addr['neighbourhood'] ?? addr['quarter'] ?? '').toString().trim().isNotEmpty)
+            (addr['suburb'] ?? addr['neighbourhood'] ?? addr['quarter']).toString().trim(),
+          if ((addr['city'] ?? addr['town'] ?? addr['state'] ?? '').toString().trim().isNotEmpty)
+            (addr['city'] ?? addr['town'] ?? addr['state']).toString().trim(),
+        ];
+        if (parts.isNotEmpty) return parts.join('، ');
+      }
+      final disp = (map['display_name'] ?? '').toString().trim();
+      if (disp.isNotEmpty) return disp.split('،').take(3).join('،');
+    } catch (_) {}
+    return null;
+  }
+
+  static String _arabicizeAmPm(String s) {
+    return s.replaceAll('AM', 'ص').replaceAll('PM', 'م').replaceAll('am', 'ص').replaceAll('pm', 'م');
+  }
+
+  /// بناء بطاقة تعريف كاملة لأي كادر من الـ 284 كادر (شامل الموقع الجغرافي بالعربي وزر خرائط جوجل)
+  static Future<AssistantMessage> _buildCaregiverProfileReply(AppProvider provider, CaregiverModel? cg, String nurseName) async {
     final now = DateTime.now();
     final canonical = provider.getCanonicalNurseName(nurseName);
     final effCg = cg != null ? provider.getEffectiveCaregiver(cg) : null;
@@ -675,6 +708,17 @@ class SmartAssistantService {
       }
     }
 
+    String? mapUrl;
+    String? mapLabel;
+    String? placeNameAr;
+    if (effCg != null && (effCg.hasLocation || effCg.hasLoginLocation)) {
+      final lat = effCg.hasLocation ? effCg.lastLatitude! : effCg.lastLoginLatitude!;
+      final lng = effCg.hasLocation ? effCg.lastLongitude! : effCg.lastLoginLongitude!;
+      mapUrl = 'https://www.google.com/maps?q=$lat,$lng';
+      mapLabel = effCg.isOnline ? '📍 موقع مقدم الخدمة الآن (خرائط جوجل)' : '📍 آخر موقع لمقدم الخدمة (خرائط جوجل)';
+      placeNameAr = await _reverseGeocodeArabic(lat, lng);
+    }
+
     final buf = StringBuffer();
     buf.writeln('🩺 ملف الكادر الكامل: $canonical${effCg != null && effCg.code.isNotEmpty ? ' (${effCg.code})' : ''}');
     if (effCg != null) {
@@ -682,8 +726,12 @@ class SmartAssistantService {
       buf.writeln('• النوع: ${effCg.isMale ? 'شاب' : 'بنت'} | المؤهل: ${effCg.qualification.isNotEmpty ? effCg.qualification : '—'} | الشيفت: ${effCg.shiftPreferenceArabic} | ${effCg.isSmoker ? 'مدخن 🚬' : 'غير مدخن ✓'}');
       buf.writeln('• الهاتف: ${effCg.phone.isNotEmpty ? effCg.phone : 'غير مسجل'} | الرقم القومي: ${effCg.nationalId.isNotEmpty ? effCg.nationalId : 'غير مسجل'}');
       if (effCg.address.isNotEmpty) buf.writeln('• العنوان: ${effCg.address}');
-      if (effCg.hasLocation) {
-        buf.writeln('• آخر موقع GPS: ${effCg.lastLocationUpdate != null ? ArabicDateFmt.dateTime.format(effCg.lastLocationUpdate!) : 'مسجل'} (${effCg.lastLocationAccuracy != null ? '±${effCg.lastLocationAccuracy!.round()}م' : ''})');
+      if (effCg.hasLocation || effCg.hasLoginLocation) {
+        final locAt = effCg.lastLocationUpdate ?? effCg.lastLoginAt;
+        final acc = effCg.lastLocationAccuracy ?? effCg.lastLoginAccuracy;
+        buf.writeln(
+          '• ${effCg.isOnline ? "🟢 الموقع الآن (أونلاين)" : "📍 آخر موقع GPS"}: ${placeNameAr != null ? "$placeNameAr — " : ""}${locAt != null ? ArabicDateFmt.dateTime.format(locAt) : 'مسجل'}${acc != null ? ' (±${acc.round()}م)' : ''}',
+        );
       }
       if ((effCg.notes ?? '').isNotEmpty) buf.writeln('• الملاحظات: ${effCg.notes}');
     }
@@ -698,7 +746,12 @@ class SmartAssistantService {
     if (shifts.isNotEmpty || txs.isNotEmpty) {
       final rows = <List<String>>[];
       for (final s in shifts.take(10)) {
-        rows.add([ArabicDateFmt.date.format(s.date), 'وردية (${s.clientName})', '+${_fmtM(s.nursePrice)}', s.timeRangeDisplay.isNotEmpty ? s.timeRangeDisplay : s.shiftTypeArabic]);
+        rows.add([
+          ArabicDateFmt.date.format(s.date),
+          'وردية (${s.clientName})',
+          '+${_fmtM(s.nursePrice)}',
+          _arabicizeAmPm(s.timeRangeDisplay.isNotEmpty ? s.timeRangeDisplay : s.shiftTypeArabic),
+        ]);
       }
       for (final t in txs.take(10)) {
         rows.add([ArabicDateFmt.date.format(t.date), t.type == 'advance' ? 'سلفة' : 'صرف مستحقات', '-${_fmtM(t.amount)}', t.clientName ?? t.notes]);
@@ -717,6 +770,8 @@ class SmartAssistantService {
       text: buf.toString().trim(),
       timestamp: now,
       table: table,
+      mapUrl: mapUrl,
+      mapLabel: mapLabel,
     );
   }
 
@@ -1594,7 +1649,7 @@ class SmartAssistantService {
     }
 
     if (cgFull != null || nurse != null) {
-      return _buildCaregiverProfileReply(provider, cgFull, nurse ?? cgFull!.name);
+      return await _buildCaregiverProfileReply(provider, cgFull, nurse ?? cgFull!.name);
     }
 
     // =====================================================================

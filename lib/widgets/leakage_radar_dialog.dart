@@ -511,13 +511,17 @@ class _LeakageRadarDialogState extends State<LeakageRadarDialog> with SingleTick
                   // 3. Open Map
                   TextButton.icon(
                     onPressed: () {
-                      final mapUrl = 'https://www.google.com/maps?q=${alert.nurseLatitude},${alert.nurseLongitude}';
+                      final rawCg = provider.findCaregiverByName(alert.nurseName);
+                      final effCg = rawCg != null ? provider.getEffectiveCaregiver(rawCg) : null;
+                      final lat = (effCg != null && effCg.hasLocation) ? effCg.lastLatitude! : ((effCg != null && effCg.hasLoginLocation) ? effCg.lastLoginLatitude! : alert.nurseLatitude);
+                      final lng = (effCg != null && effCg.hasLocation) ? effCg.lastLongitude! : ((effCg != null && effCg.hasLoginLocation) ? effCg.lastLoginLongitude! : alert.nurseLongitude);
+                      final mapUrl = 'https://www.google.com/maps?q=$lat,$lng';
                       if (kIsWeb) {
                         web.window.open(mapUrl, '_blank');
                       }
                     },
                     icon: const Icon(Icons.map_rounded, size: 14),
-                    label: const Text('عرض الخريطة 🗺️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold)),
+                    label: const Text('📍 موقع مقدم الخدمة الآن / آخر موقع', style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF1D4ED8))),
                   ),
 
                   // 4. Dismiss
